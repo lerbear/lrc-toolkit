@@ -1,0 +1,1771 @@
+import { SEGMENT_CONFIG } from './config.js';
+
+function _katakanaToHiragana(str) {
+  if (!str) return '';
+  var result = '';
+  for (var i = 0; i < str.length; i++) {
+    var code = str.charCodeAt(i);
+    if (0x30A1 <= code && code <= 0x30F6) {
+      result += String.fromCharCode(code - 0x60);
+    } else {
+      result += str[i];
+    }
+  }
+  return result;
+}
+
+function _hasKanji(str) {
+  if (!str) return false;
+  for (var i = 0; i < str.length; i++) {
+    var code = str.charCodeAt(i);
+    if (0x4E00 <= code && code <= 0x9FAF) return true;
+  }
+  return false;
+}
+
+function smartCharTimestamps(chars, startTime, endTime) {
+  if (!chars || chars.length === 0) return [];
+  if (chars.length === 1) return [startTime];
+  var duration = endTime - startTime;
+  if (duration <= 0) return chars.map(function() { return startTime; });
+  var timestamps = [];
+  var charDuration = duration / chars.length;
+  var currentTime = startTime;
+  for (var i = 0; i < chars.length; i++) {
+    timestamps.push(Math.round(currentTime));
+    currentTime += charDuration;
+  }
+  if (timestamps[timestamps.length - 1] > endTime) {
+    timestamps[timestamps.length - 1] = Math.round(endTime);
+  }
+  return timestamps;
+}
+
+export function parseJson3(data, langHint) {
+  var events = data.events || [];
+  var allBlocks = [];
+
+  for (var eventIdx = 0; eventIdx < events.length; eventIdx++) {
+    var event = events[eventIdx];
+    if (!event.segs) continue;
+    var tStart = event.tStartMs || 0;
+    var segs = event.segs;
+    var eventDuration = event.dDurationMs || 0;
+    var textSegs = segs.filter(function(s) { return s.utf8 && s.utf8 !== '\n'; });
+    if (!textSegs.length) continue;
+    var text = textSegs.map(function(s) { return s.utf8; }).join('');
+    var charCount = text.replace(/\n/g, '').replace(/ /g, '').length;
+    allBlocks.push({
+      index: eventIdx,
+      startMs: tStart,
+      durationMs: eventDuration,
+      textSegs: textSegs,
+      text: text,
+      charCount: charCount
+    });
+  }
+
+  allBlocks.sort(function(a, b) { return a.startMs - b.startMs; });
+
+  var language = langHint || 'auto';
+  if (language === 'auto') {
+    var sampleText = '';
+    for (var si = 0; si < allBlocks.length && sampleText.length < 5000; si++) {
+      sampleText += allBlocks[si].text;
+    }
+    var yueChars = new Set(['係', '嘅', '咁', '嚟', '唔', '乜', '啲', '嗰', '呢', '喺', '咗']);
+    var hasYue = false;
+    var hasKana = false;
+    for (var ci = 0; ci < sampleText.length; ci++) {
+      var code = sampleText.charCodeAt(ci);
+      if ((0x3040 <= code && code <= 0x309F) || (0x30A0 <= code && code <= 0x30FF)) { hasKana = true; break; }
+    }
+    if (!hasKana) {
+      for (var ci2 = 0; ci2 < sampleText.length; ci2++) {
+        if (yueChars.has(sampleText[ci2])) { hasYue = true; break; }
+      }
+    }
+    if (hasKana) language = 'ja';
+    else if (hasYue) language = 'yue';
+    else language = 'en';
+  }
+
+  var wordsWithTime = [];
+
+  for (var blockIdx = 0; blockIdx < allBlocks.length; blockIdx++) {
+    var block = allBlocks[blockIdx];
+    var tStart = block.startMs;
+    var eventDuration = block.durationMs;
+    var textSegs = block.textSegs;
+    var text = block.text;
+    var charCount = block.charCount;
+
+    var nextStart = null;
+    if (blockIdx + 1 < allBlocks.length) {
+      nextStart = allBlocks[blockIdx + 1].startMs;
+    }
+    var actualDuration = nextStart ? (nextStart - tStart) : eventDuration;
+
+    var hasCharTimestamps = textSegs.some(function(seg) { return (seg.tOffsetMs || 0) > 0; });
+
+    if (hasCharTimestamps) {
+      var segTimes = textSegs.map(function(seg) { return tStart + (seg.tOffsetMs || 0); });
+
+      if (language === 'en') {
+        for (var i = 0; i < textSegs.length; i++) {
+          var textSeg = textSegs[i].utf8;
+          var absStart = segTimes[i];
+          var absEnd = (i + 1 < segTimes.length) ? segTimes[i + 1] : (absStart + 500);
+          var segWords = textSeg.split(/\s+/).filter(function(w) { return w; });
+          if (!segWords.length) continue;
+          var wordTimestamps = smartCharTimestamps(segWords, absStart, absEnd);
+          for (var j = 0; j < segWords.length; j++) {
+            wordsWithTime.push({
+              char: segWords[j],
+              tStart: wordTimestamps[j],
+              isPrecise: true,
+              isEstimated: false,
+              isSeverelyEstimated: false
+            });
+          }
+        }
+      } else {
+        for (var i2 = 0; i2 < textSegs.length; i2++) {
+          var textSeg2 = textSegs[i2].utf8;
+          var absStart2 = segTimes[i2];
+          for (var ci3 = 0; ci3 < textSeg2.length; ci3++) {
+            var ch = textSeg2[ci3];
+            if (ch && ch !== '\n') {
+              wordsWithTime.push({
+                char: ch,
+                tStart: absStart2,
+                isPrecise: true,
+                isEstimated: false,
+                isSeverelyEstimated: false
+              });
+            }
+          }
+        }
+      }
+    } else {
+      if (language === 'en') {
+        var allWords = [];
+        for (var si = 0; si < textSegs.length; si++) {
+          var segText = (textSegs[si].utf8 || '').trim();
+          if (segText) allWords.push.apply(allWords, segText.split(/\s+/));
+        }
+        if (allWords.length) {
+          var msPerWord = allWords.length > 0 ? eventDuration / allWords.length : eventDuration;
+          for (var j2 = 0; j2 < allWords.length; j2++) {
+            wordsWithTime.push({
+              char: allWords[j2],
+              tStart: tStart + j2 * msPerWord,
+              isPrecise: false,
+              isEstimated: true,
+              isSeverelyEstimated: false
+            });
+          }
+        }
+      } else {
+        var msPerChar = charCount > 0 ? eventDuration / charCount : eventDuration;
+        var isSeverelyEstimated = false;
+        if (actualDuration > eventDuration * 1.5) {
+          eventDuration = actualDuration;
+          msPerChar = charCount > 0 ? eventDuration / charCount : eventDuration;
+          isSeverelyEstimated = true;
+        }
+        var charDuration = charCount > 0 ? eventDuration / charCount : eventDuration;
+        for (var j3 = 0; j3 < text.length; j3++) {
+          var ch2 = text[j3];
+          if (ch2 && ch2 !== '\n') {
+            wordsWithTime.push({
+              char: ch2,
+              tStart: tStart + j3 * charDuration,
+              isPrecise: false,
+              isEstimated: true,
+              isSeverelyEstimated: isSeverelyEstimated
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (wordsWithTime.length > 0 && language === 'ja') {
+    var deduplicated = [];
+    for (var di = 0; di < wordsWithTime.length; di++) {
+      var item = wordsWithTime[di];
+      if (deduplicated.length > 0) {
+        var last = deduplicated[deduplicated.length - 1];
+        if (last.char === item.char && Math.abs(last.tStart - item.tStart) < 30) continue;
+      }
+      deduplicated.push(item);
+    }
+
+    var OVERLAP_WINDOW = 20;
+    var finalDedup = [deduplicated[0]];
+    for (var fi = 1; fi < deduplicated.length; fi++) {
+      var curr = deduplicated[fi];
+      var tailLen = Math.min(OVERLAP_WINDOW, finalDedup.length);
+      var tailChars = '';
+      for (var ti2 = finalDedup.length - tailLen; ti2 < finalDedup.length; ti2++) {
+        tailChars += finalDedup[ti2].char;
+      }
+      var headChars = '';
+      var headCount = 0;
+      for (var hi2 = fi; hi2 < deduplicated.length && headCount < OVERLAP_WINDOW; hi2++) {
+        headChars += deduplicated[hi2].char;
+        headCount++;
+      }
+      var overlapLen = 0;
+      for (var ol = Math.min(tailChars.length, headChars.length); ol >= 2; ol--) {
+        var tailEnd = tailChars.substring(tailChars.length - ol);
+        var headStart = headChars.substring(0, ol);
+        if (tailEnd === headStart) {
+          overlapLen = ol;
+          break;
+        }
+      }
+      if (overlapLen >= 2) {
+        var skipCount = 0;
+        while (fi < deduplicated.length && skipCount < overlapLen) {
+          fi++;
+          skipCount++;
+        }
+        fi--;
+        continue;
+      }
+      finalDedup.push(curr);
+    }
+    deduplicated = finalDedup;
+
+    var idx = 0;
+    while (idx < deduplicated.length) {
+      if (idx === 0) { idx++; continue; }
+      if (deduplicated[idx].tStart <= deduplicated[idx - 1].tStart) {
+        var regionStart = idx - 1;
+        var regionEnd = idx;
+        while (regionEnd < deduplicated.length) {
+          if (deduplicated[regionEnd].tStart <= deduplicated[regionStart].tStart) {
+            regionEnd++;
+          } else {
+            break;
+          }
+        }
+        var charCount2 = regionEnd - regionStart - 1;
+        var minDuration = charCount2 * 10 + 10;
+        var nextValidTime = null;
+        var searchIdx = regionEnd;
+        while (searchIdx < deduplicated.length) {
+          var candidateTime = deduplicated[searchIdx].tStart;
+          if (candidateTime - deduplicated[regionStart].tStart >= minDuration) {
+            nextValidTime = candidateTime;
+            break;
+          }
+          searchIdx++;
+        }
+        if (nextValidTime === null) {
+          nextValidTime = deduplicated[regionStart].tStart + Math.max(1000, minDuration);
+        }
+        var baseTime = deduplicated[regionStart].tStart;
+        var duration2 = nextValidTime - baseTime;
+        var charDur2 = duration2 / (charCount2 + 1);
+        for (var k = 0; k < charCount2; k++) {
+          var fixIdx = regionStart + 1 + k;
+          deduplicated[fixIdx].tStart = Math.round(baseTime + charDur2 * (k + 1));
+        }
+        idx = regionStart;
+      }
+      idx++;
+    }
+    wordsWithTime = deduplicated;
+  }
+
+  return { wordsWithTime: wordsWithTime, language: language };
+}
+
+export function detectLanguage(parseResult) {
+  return parseResult.language || 'en';
+}
+
+export function segmentEnglishSubtitles(parseResult) {
+  var wordsData = parseResult.wordsWithTime;
+  if (!wordsData || wordsData.length === 0) return [];
+
+  var sentences = [];
+  var currentSentence = [];
+
+  for (var i = 0; i < wordsData.length; i++) {
+    var wordData = wordsData[i];
+    var word = wordData.char;
+    var wordStripped = word.trim();
+    currentSentence.push({ word: word, tStart: wordData.tStart });
+    if (wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1) {
+      sentences.push(currentSentence);
+      currentSentence = [];
+    }
+  }
+  if (currentSentence.length > 0) {
+    sentences.push(currentSentence);
+  }
+
+  var maxLineWords = 15;
+  var maxCurrentWords = 10;
+  var shortThresholdWords = 5;
+  var singleSentenceLimitWords = 15;
+
+  var sentenceLengths = sentences.map(function(s) { return s.length; });
+
+  var mergedLines = [];
+  var currentLineWords = [];
+  var currentLineWordCount = 0;
+
+  for (var si = 0; si < sentences.length; si++) {
+    var sentence = sentences[si];
+    var sentenceWordCount = sentence.length;
+    var shouldSplit = false;
+
+    if (currentLineWords.length > 0) {
+      if (sentenceWordCount > singleSentenceLimitWords) {
+        shouldSplit = true;
+      } else if (currentLineWordCount > maxCurrentWords) {
+        shouldSplit = true;
+      } else if (currentLineWordCount + sentenceWordCount > maxLineWords) {
+        var lastWordStripped = currentLineWords[currentLineWords.length - 1].word.trim();
+        if (lastWordStripped && '.!?,;:'.indexOf(lastWordStripped[lastWordStripped.length - 1]) !== -1) {
+          shouldSplit = true;
+        } else if (currentLineWordCount + sentenceWordCount > maxLineWords + 3) {
+          shouldSplit = true;
+        }
+      } else if (si < sentences.length - 1) {
+        var nextWordCount = sentenceLengths[si + 1];
+        var sentenceHasEnding = sentence.length > 0 && (function() {
+          var lastW = sentence[sentence.length - 1].word.trim();
+          return lastW && '.!?'.indexOf(lastW[lastW.length - 1]) !== -1;
+        })();
+        if (sentenceHasEnding && nextWordCount > shortThresholdWords) {
+          shouldSplit = true;
+        }
+      }
+    }
+
+    if (shouldSplit) {
+      mergedLines.push(currentLineWords);
+      currentLineWords = [];
+      currentLineWordCount = 0;
+    }
+
+    currentLineWords = currentLineWords.concat(sentence);
+    currentLineWordCount += sentenceWordCount;
+  }
+  if (currentLineWords.length > 0) {
+    mergedLines.push(currentLineWords);
+  }
+
+  function splitLongLine(lineWords, maxWords) {
+    maxWords = maxWords || 15;
+    if (lineWords.length <= maxWords) return [lineWords];
+    var result = [];
+    var queue = [lineWords];
+    var iterations = 0;
+    while (queue.length > 0 && iterations < 1000) {
+      iterations++;
+      var current = queue.shift();
+      if (current.length <= maxWords) { result.push(current); continue; }
+      var splitPositions = [];
+      for (var pi = 0; pi < current.length; pi++) {
+        var ws = current[pi].word.trim();
+        var weight = 0;
+        if (ws && '.!?'.indexOf(ws[ws.length - 1]) !== -1) weight = 3;
+        else if (ws && ws[ws.length - 1] === ',') weight = 2;
+        else if (ws && ';:'.indexOf(ws[ws.length - 1]) !== -1) weight = 1;
+        if (weight > 0 && pi >= 3) {
+          splitPositions.push({ idx: pi, weight: weight });
+        }
+      }
+      splitPositions.sort(function(a, b) {
+        if (b.weight !== a.weight) return b.weight - a.weight;
+        return Math.abs(a.idx - Math.floor(current.length / 2)) - Math.abs(b.idx - Math.floor(current.length / 2));
+      });
+      var bestSplitPos = null;
+      for (var sp = 0; sp < splitPositions.length; sp++) {
+        if (splitPositions[sp].idx >= current.length - 1) continue;
+        if (splitPositions[sp].idx >= 3) { bestSplitPos = splitPositions[sp].idx; break; }
+      }
+      if (bestSplitPos === null || bestSplitPos >= maxWords) {
+        bestSplitPos = maxWords - 1;
+        if (bestSplitPos < 1) bestSplitPos = 1;
+      }
+      var part1 = current.slice(0, bestSplitPos + 1);
+      var part2 = current.slice(bestSplitPos + 1);
+      queue.push(part1);
+      if (part2.length > 0) queue.push(part2);
+    }
+    return result;
+  }
+
+  var finalLines = [];
+  for (var li = 0; li < mergedLines.length; li++) {
+    var splitResults = splitLongLine(mergedLines[li], maxLineWords);
+    for (var ri = 0; ri < splitResults.length; ri++) {
+      finalLines.push(splitResults[ri]);
+    }
+  }
+
+  return finalLines.map(function(lineWords) {
+    var tStartMs = lineWords[0].tStart;
+    var text = lineWords.map(function(w) { return w.word; }).join(' ');
+    return {
+      text: text,
+      tStartMs: tStartMs,
+      words: lineWords.map(function(w, idx) {
+        var nextWord = lineWords[idx + 1];
+        var surface = w.word;
+        var isPunct = surface.length <= 2 && /^[.,!?;:'"()\[\]{}\-–—…]+$/.test(surface);
+        return {
+          surface: surface,
+          dictionaryForm: surface.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+          readingForm: '',
+          partOfSpeech: [isPunct ? 'Punctuation' : 'EN', '*', '*', '*'],
+          isOov: false,
+          tStartMs: w.tStart,
+          tEndMs: nextWord ? nextWord.tStart : (w.tStart + 500)
+        };
+      })
+    };
+  });
+}
+
+var OPENING_BRACKETS = new Set(['「', '『', '（', '(', '【', '[', '<', '〈']);
+var CLOSING_BRACKETS = new Set(['」', '』', '）', ')', '】', ']', '>', '〉']);
+
+var POS_COLORS_MAP = {
+  '名詞': 'green', '動詞': 'blue', '形容詞': 'yellow', '形容動詞': 'purple',
+  '助詞': 'orange', '助動詞': 'blue', '副詞': 'brown', '連体詞': 'gray',
+  '接続詞': 'light_orange', '感動詞': 'light_green', '補助記号': 'light_gray',
+  '記号': 'light_gray', '接頭詞': 'purple_gray', '接尾詞': 'deep_purple', 'その他': 'white'
+};
+
+function getPosColor(pos) {
+  return POS_COLORS_MAP[pos] || 'white';
+}
+
+function _enforceMonotonicity(alignedData, minDurationMs) {
+  minDurationMs = minDurationMs || 0;
+  if (!alignedData || alignedData.length === 0) return;
+  var prevT = -minDurationMs;
+  for (var i = 0; i < alignedData.length; i++) {
+    if (alignedData[i].tStart !== null && alignedData[i].tStart !== undefined) {
+      prevT = alignedData[i].tStart - minDurationMs;
+      break;
+    }
+  }
+  for (var j = 0; j < alignedData.length; j++) {
+    var currentT = alignedData[j].tStart;
+    if (currentT === null || currentT === undefined) {
+      currentT = prevT + minDurationMs;
+      alignedData[j].tStart = currentT;
+    }
+    var minAllowed = prevT + minDurationMs;
+    if (currentT < minAllowed) {
+      currentT = Math.round(minAllowed);
+      alignedData[j].tStart = currentT;
+    }
+    prevT = currentT;
+  }
+}
+
+function _alignText(sourceCharsData, targetText) {
+  var isWordMode = false;
+  if (sourceCharsData && sourceCharsData.length > 0 && sourceCharsData[0].char.length > 1) {
+    isWordMode = true;
+  }
+
+  var workingData = sourceCharsData;
+  if (isWordMode) {
+    var expandedChars = [];
+    for (var wordIdx = 0; wordIdx < sourceCharsData.length; wordIdx++) {
+      var word = sourceCharsData[wordIdx].char;
+      var wordTime = sourceCharsData[wordIdx].tStart;
+      for (var ci = 0; ci < word.length; ci++) {
+        expandedChars.push({
+          char: word[ci],
+          tStart: wordTime
+        });
+      }
+    }
+    workingData = expandedChars;
+  }
+
+  var sourceStr = workingData.map(function(x) { return x.char; }).join('');
+  var sourceSafe = sourceStr.replace(/\n/g, ' ');
+  var targetSafe = targetText.replace(/\n/g, ' ');
+
+  if (sourceSafe === targetSafe) {
+    return workingData.slice();
+  }
+
+  // 使用 LCS 最优匹配算法替代贪心算法
+  var m = sourceSafe.length;
+  var n = targetSafe.length;
+
+  // 构建 DP 表
+  var dp = [];
+  for (var i = 0; i <= m; i++) {
+    dp[i] = new Uint16Array(n + 1);
+  }
+
+  for (var si = 1; si <= m; si++) {
+    for (var ti = 1; ti <= n; ti++) {
+      if (sourceSafe[si - 1] === targetSafe[ti - 1]) {
+        dp[si][ti] = dp[si - 1][ti - 1] + 1;
+      } else {
+        dp[si][ti] = Math.max(dp[si - 1][ti], dp[si][ti - 1]);
+      }
+    }
+  }
+
+  // 回溯找到匹配位置
+  var matches = []; // { srcIdx, tgtIdx }
+  var si = m, ti = n;
+  while (si > 0 && ti > 0) {
+    if (sourceSafe[si - 1] === targetSafe[ti - 1]) {
+      matches.push({ srcIdx: si - 1, tgtIdx: ti - 1 });
+      si--;
+      ti--;
+    } else if (dp[si - 1][ti] >= dp[si][ti - 1]) {
+      si--;
+    } else {
+      ti--;
+    }
+  }
+  matches.reverse();
+
+  // 构建对齐结果
+  var alignedData = [];
+  for (var k = 0; k < targetText.length; k++) {
+    alignedData.push({ char: targetText[k], tStart: null });
+  }
+
+  // 将匹配的源字符时间戳映射到目标字符
+  for (var mi = 0; mi < matches.length; mi++) {
+    var match = matches[mi];
+    // sourceSafe[match.srcIdx] 对应 workingData 中的某个位置
+    // 需要找到 sourceSafe 中第 match.srcIdx 个字符对应的 workingData 索引
+    var srcCharIdx = 0;
+    var workingIdx = 0;
+    for (var wi = 0; wi < workingData.length; wi++) {
+      var wChar = workingData[wi].char;
+      if (wChar === '\n') {
+        // 换行符在 sourceSafe 中被替换为空格
+        if (srcCharIdx === match.srcIdx) {
+          workingIdx = wi;
+          break;
+        }
+        srcCharIdx++;
+        if (srcCharIdx > match.srcIdx) {
+          workingIdx = wi;
+          break;
+        }
+      } else {
+        if (srcCharIdx === match.srcIdx) {
+          workingIdx = wi;
+          break;
+        }
+        srcCharIdx++;
+        if (srcCharIdx > match.srcIdx) {
+          workingIdx = wi;
+          break;
+        }
+      }
+    }
+    if (workingIdx < workingData.length) {
+      alignedData[match.tgtIdx].tStart = workingData[workingIdx].tStart;
+    }
+  }
+
+  // 填充未匹配位置的时间戳
+  var len = alignedData.length;
+  var idx = 0;
+  while (idx < len) {
+    if (alignedData[idx].tStart === null) {
+      var j = idx;
+      while (j < len && alignedData[j].tStart === null) j++;
+      var prevT = idx > 0 ? alignedData[idx - 1].tStart : 0;
+      var nextT = j < len ? alignedData[j].tStart : null;
+      if (nextT !== null) {
+        var duration = Math.max(nextT - prevT, 0);
+        var count = j - idx;
+        var step = duration / (count + 1);
+        for (var k = 0; k < count; k++) {
+          alignedData[idx + k].tStart = Math.round(prevT + step * (k + 1));
+        }
+      } else {
+        for (var k2 = 0; k2 < j - idx; k2++) {
+          alignedData[idx + k2].tStart = Math.round(prevT + 50 * (k2 + 1));
+        }
+      }
+      idx = j;
+    } else {
+      idx++;
+    }
+  }
+
+  _enforceMonotonicity(alignedData);
+  return alignedData;
+}
+
+function _cleanLines(lines) {
+  var cleaned = [];
+  var keptIndices = [];
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].slice();
+    if (!line || line.length === 0) continue;
+    while (line.length > 0 && line[0].char.trim() === '') line.shift();
+    while (line.length > 0 && line[line.length - 1].char.trim() === '') line.pop();
+    if (line.length > 0) {
+      cleaned.push(line);
+      keptIndices.push(i);
+    }
+  }
+  return { lines: cleaned, keptIndices: keptIndices };
+}
+
+function getSplitScore(splitIdx, currentWords, currentLen, minChars, maxChars) {
+  var word = currentWords[splitIdx];
+  var nextWord = splitIdx + 1 < currentWords.length ? currentWords[splitIdx + 1] : null;
+  var score = 0;
+  if (word.text.endsWith('、') || word.text.endsWith(',')) {
+    score += 200;
+  }
+  if (nextWord) {
+    var currentColor = getPosColor(word.pos || '');
+    var nextColor = getPosColor(nextWord.pos || '');
+    if (currentColor === nextColor && currentColor !== 'white') {
+      score -= 50;
+    }
+  }
+  var testLen = 0;
+  for (var w = 0; w <= splitIdx; w++) {
+    testLen += currentWords[w].text.replace(/ /g, '').length;
+  }
+  var remainingLen = currentLen - testLen;
+  var balance = Math.abs(testLen - remainingLen);
+  score += Math.max(0, 50 - balance);
+  if (minChars <= testLen && testLen <= maxChars) {
+    score += 30;
+  }
+  return score;
+}
+
+export async function segmentJapaneseSubtitlesAsync(parseResult, tokenizeFn) {
+  var wordsData = parseResult.wordsWithTime;
+  if (!wordsData || wordsData.length === 0) return [];
+
+  var maxChars = 35;
+  var minChars = 20;
+  var CHUNK_SIZE = 2000;
+  var totalChars = wordsData.length;
+
+  if (totalChars <= CHUNK_SIZE) {
+    var fullText = wordsData.map(function(w) { return w.char; }).join('');
+    var tokens = await tokenizeFn(fullText);
+    if (!tokens) {
+      return segmentByTimeGap(wordsData, 500, maxChars);
+    }
+    return _segmentJapaneseChunkWithTokens(wordsData, tokens, maxChars, minChars);
+  }
+
+  var chunks = _splitIntoChunks(wordsData, CHUNK_SIZE);
+
+  var allLines = [];
+  for (var ci = 0; ci < chunks.length; ci++) {
+    var chunk = chunks[ci];
+    var chunkText = chunk.map(function(w) { return w.char; }).join('');
+
+    try {
+      var tokens = await tokenizeFn(chunkText);
+      if (tokens) {
+        var chunkLines = _segmentJapaneseChunkWithTokens(chunk, tokens, maxChars, minChars);
+        allLines = allLines.concat(chunkLines);
+      } else {
+        var fallbackLines = segmentByTimeGap(chunk, 500, maxChars);
+        allLines = allLines.concat(fallbackLines);
+      }
+    } catch (e) {
+      console.warn('[LRC Toolkit] Chunk tokenize failed:', e);
+      var fallbackLines = segmentByTimeGap(chunk, 500, maxChars);
+      allLines = allLines.concat(fallbackLines);
+    }
+  }
+
+  return allLines;
+}
+
+function _splitIntoChunks(wordsData, chunkSize) {
+  var chunks = [];
+  var chunkStart = 0;
+  var totalChars = wordsData.length;
+
+  while (chunkStart < totalChars) {
+    var chunkEnd = Math.min(chunkStart + chunkSize, totalChars);
+
+    if (chunkEnd < totalChars) {
+      var found = false;
+      var searchBack = chunkEnd;
+      var safetyLimit = Math.max(chunkStart + Math.floor(chunkSize * 0.6), chunkStart + 200);
+
+      while (searchBack > safetyLimit) {
+        var ch = wordsData[searchBack].char;
+        if (ch === '。' || ch === '！' || ch === '？' || ch === '！' || ch === '？' || ch === '.' || ch === '!' || ch === '?') {
+          chunkEnd = searchBack + 1;
+          found = true;
+          break;
+        }
+        searchBack--;
+      }
+
+      if (!found) {
+        searchBack = chunkEnd;
+        safetyLimit = Math.max(chunkStart + Math.floor(chunkSize * 0.6), chunkStart + 200);
+        while (searchBack > safetyLimit) {
+          var ch2 = wordsData[searchBack].char;
+          if (ch2 === '、' || ch2 === ',' || ch2 === ' ' || ch2 === '　') {
+            chunkEnd = searchBack + 1;
+            break;
+          }
+          searchBack--;
+        }
+      }
+    }
+
+    chunks.push(wordsData.slice(chunkStart, chunkEnd));
+    chunkStart = chunkEnd;
+  }
+
+  return chunks;
+}
+
+function _segmentJapaneseChunkWithTokens(wordsData, tokens, maxChars, minChars) {
+  var fullText = wordsData.map(function(w) { return w.char; }).join('');
+  var alignedData = _alignText(wordsData, fullText);
+
+  var words = [];
+  var searchPos = 0;
+  var prevPosTag = null;
+  var prevPosDetail = null;
+  var pendingPrefix = '';
+  var pendingPrefixRawLen = 0;
+
+  for (var ti = 0; ti < tokens.length; ti++) {
+    var token = tokens[ti];
+    var rawSurface = token.surface_form || token.surface || '';
+    var posTag = token.pos || 'その他';
+    var posDetail = token.pos_detail_1 || token.posDetail1 || '*';
+
+    if (OPENING_BRACKETS.has(rawSurface)) {
+      pendingPrefix += rawSurface;
+      pendingPrefixRawLen += rawSurface.length;
+      var openIdx = fullText.indexOf(rawSurface, searchPos);
+      if (openIdx >= 0) {
+        searchPos = openIdx + rawSurface.length;
+      }
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      continue;
+    }
+
+    if (CLOSING_BRACKETS.has(rawSurface)) {
+      if (words.length > 0) {
+        words[words.length - 1].text += rawSurface;
+        var closeIdx = fullText.indexOf(rawSurface, words[words.length - 1].end);
+        if (closeIdx >= 0) {
+          words[words.length - 1].end = closeIdx + rawSurface.length;
+          searchPos = closeIdx + rawSurface.length;
+        }
+      } else {
+        var closeIdx2 = fullText.indexOf(rawSurface, searchPos);
+        if (closeIdx2 >= 0) {
+          searchPos = closeIdx2 + rawSurface.length;
+        }
+      }
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      continue;
+    }
+
+    var shouldAddBoundary = true;
+
+    if (prevPosTag !== null) {
+      var isPunctuation = ['補助記号', '記号', '空白'].indexOf(posTag) !== -1;
+      var isTeParticle = posTag === '助詞' && posDetail === '接続助詞' && (rawSurface === 'て' || rawSurface === 'で' || rawSurface === 'ば');
+      var isSuffix = posTag === '接尾辞' || (posTag === '名詞' && posDetail === '接尾');
+      var isKeiyoudoushiGokan = posTag === '名詞' && (posDetail === '形容動詞語幹' || posDetail === 'ナイ形容詞語幹');
+      var prevIsKeiyoudoushiGokan = prevPosTag === '名詞' && (prevPosDetail === '形容動詞語幹' || prevPosDetail === 'ナイ形容詞語幹');
+
+      if (posTag === '助動詞' && (['動詞', '形容詞', '形容動詞'].indexOf(prevPosTag) !== -1 || prevIsKeiyoudoushiGokan)) {
+        shouldAddBoundary = false;
+      } else if (prevPosTag === '動詞' && isTeParticle) {
+        shouldAddBoundary = false;
+      } else if (isPunctuation) {
+        shouldAddBoundary = false;
+      } else if (isSuffix && ['名詞', '接頭辞'].indexOf(prevPosTag) !== -1) {
+        shouldAddBoundary = false;
+      } else if (posTag === '助動詞' && prevPosTag === '助動詞') {
+        shouldAddBoundary = false;
+      }
+    }
+
+    var surface = rawSurface;
+    if (pendingPrefix) {
+      surface = pendingPrefix + rawSurface;
+    }
+
+    var searchFrom = pendingPrefix ? Math.max(0, searchPos - pendingPrefixRawLen) : searchPos;
+    var foundIdx = fullText.indexOf(surface, searchFrom);
+    if (foundIdx < 0) {
+      foundIdx = fullText.indexOf(rawSurface, searchPos);
+      if (foundIdx >= 0) {
+        surface = rawSurface;
+        pendingPrefix = '';
+        pendingPrefixRawLen = 0;
+      }
+    }
+
+    if (foundIdx < 0) {
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      pendingPrefix = '';
+      pendingPrefixRawLen = 0;
+      continue;
+    }
+
+    var startPos = foundIdx;
+    var endPos = foundIdx + surface.length;
+    searchPos = endPos;
+
+    var isSentenceEnd = surface.length > 0 && '。！？!?'.indexOf(surface[surface.length - 1]) !== -1;
+
+    if (shouldAddBoundary) {
+      words.push({
+        start: startPos,
+        end: endPos,
+        text: surface,
+        pos: posTag,
+        isSentenceEnd: isSentenceEnd,
+        dictionaryForm: token.basic_form || token.basicForm || surface,
+        readingForm: _hasKanji(surface) ? _katakanaToHiragana(token.reading || '') : '',
+        partOfSpeech: [posTag, posDetail, (token.pos_detail_2 || token.posDetail2 || '*'), '*'],
+        isOov: !token.isKnown
+      });
+    } else {
+      if (words.length > 0) {
+        words[words.length - 1].text += surface;
+        words[words.length - 1].end = endPos;
+        if (isSentenceEnd) {
+          words[words.length - 1].isSentenceEnd = true;
+        }
+        var isPunct = ['補助記号', '記号', '空白'].indexOf(posTag) !== -1;
+        if (!isPunct && (token.reading || '')) {
+          words[words.length - 1].readingForm += _katakanaToHiragana(token.reading || '');
+        }
+      }
+    }
+
+    pendingPrefix = '';
+    pendingPrefixRawLen = 0;
+    prevPosTag = posTag;
+    prevPosDetail = posDetail;
+  }
+
+  if (words.length === 0) {
+    return alignedData.map(function(item) {
+      return { text: item.char, tStartMs: item.tStart, words: [] };
+    });
+  }
+
+  var buildResult = _buildLinesFromWords(words, alignedData, maxChars, minChars);
+  var lines = buildResult.lines;
+  var lineWordRanges = buildResult.lineWordRanges;
+  var cleanResult = _cleanLines(lines);
+  lines = cleanResult.lines;
+  var keptIndices = cleanResult.keptIndices;
+  var cleanedWordRanges = keptIndices.map(function(idx) { return lineWordRanges[idx]; });
+
+  var mergedLines = [];
+  var mergedWordRanges = [];
+  var mi2 = 0;
+  while (mi2 < lines.length) {
+    var currentLine = lines[mi2];
+    var currentText = currentLine.map(function(x) { return x.char; }).join('');
+    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
+    var isShort = currentLineLen < 8;
+
+    if (isShort && mi2 + 1 < lines.length) {
+      var nextLine = lines[mi2 + 1];
+      var nextText = nextLine.map(function(x) { return x.char; }).join('');
+      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
+      var nextIsShort = nextLen < 8;
+      var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
+      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
+      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
+      var isClose = timeGap !== null && timeGap < 2000;
+      if (nextIsShort && isClose && mi2 < cleanedWordRanges.length && mi2 + 1 < cleanedWordRanges.length) {
+        mergedLines.push(currentLine.concat(nextLine));
+        mergedWordRanges.push({
+          start: cleanedWordRanges[mi2].start,
+          end: cleanedWordRanges[mi2 + 1].end
+        });
+        mi2 += 2;
+        continue;
+      }
+    }
+
+    mergedLines.push(currentLine);
+    if (mi2 < cleanedWordRanges.length) {
+      mergedWordRanges.push(cleanedWordRanges[mi2]);
+    }
+    mi2++;
+  }
+
+  return mergedLines.map(function(line, lineIdx) {
+    var lineText = line.map(function(x) { return x.char; }).join('');
+    var tStartMs = line.length > 0 ? line[0].tStart : 0;
+    var range = mergedWordRanges[lineIdx] || { start: 0, end: 0 };
+    var lineWordsInfo = words.slice(range.start, range.end);
+
+    return {
+      text: lineText,
+      tStartMs: tStartMs,
+      words: lineWordsInfo.map(function(w, idx) {
+        var nextW = idx + 1 < lineWordsInfo.length ? lineWordsInfo[idx + 1] : null;
+        var wordStartChar = alignedData[w.start];
+        var wordEndChar = nextW ? alignedData[nextW.start] : (w.end > 0 ? alignedData[w.end - 1] : null);
+        return {
+          surface: w.text,
+          dictionaryForm: w.dictionaryForm || w.text,
+          readingForm: w.readingForm || '',
+          partOfSpeech: w.partOfSpeech || [w.pos || 'その他', '*', '*', '*'],
+          isOov: w.isOov || false,
+          tStartMs: wordStartChar ? wordStartChar.tStart : tStartMs,
+          tEndMs: wordEndChar ? wordEndChar.tStart : (tStartMs + 500)
+        };
+      })
+    };
+  });
+}
+
+function _buildLinesFromWords(words, alignedData, maxChars, minChars) {
+  var lines = [];
+  var lineWordRanges = [];
+  var currentWords = [];
+  var currentLen = 0;
+  var wordStartIdx = 0;
+
+  function flushLine(startIdx, endIdx) {
+    var lineChars = [];
+    for (var w = startIdx; w < endIdx; w++) {
+      lineChars = lineChars.concat(alignedData.slice(words[w].start, words[w].end));
+    }
+    lines.push(lineChars);
+    lineWordRanges.push({ start: startIdx, end: endIdx });
+  }
+
+  for (var wi = 0; wi < words.length; wi++) {
+    var word = words[wi];
+    var wordLen = word.text.replace(/ /g, '').length;
+    currentWords.push(word);
+    currentLen += wordLen;
+
+    if (word.isSentenceEnd) {
+      if (currentLen > maxChars && currentWords.length > 1) {
+        var bestSplitIdx = -1;
+        var bestScore = -1;
+        for (var idx = currentWords.length - 1; idx > 0; idx--) {
+          var testLen = 0;
+          for (var w = 0; w <= idx; w++) {
+            testLen += currentWords[w].text.replace(/ /g, '').length;
+          }
+          if (minChars <= testLen && testLen <= maxChars) {
+            var score = getSplitScore(idx, currentWords, currentLen, minChars, maxChars);
+            if (score > bestScore) {
+              bestScore = score;
+              bestSplitIdx = idx;
+            }
+          }
+        }
+        if (bestSplitIdx >= 0) {
+          // Bug A fix: flush first part only, keep second part in currentWords for continued accumulation
+          flushLine(wordStartIdx, wordStartIdx + bestSplitIdx + 1);
+          wordStartIdx = wordStartIdx + bestSplitIdx + 1;
+          currentWords = currentWords.slice(bestSplitIdx + 1);
+          currentLen = 0;
+          for (var wA = 0; wA < currentWords.length; wA++) {
+            currentLen += currentWords[wA].text.replace(/ /g, '').length;
+          }
+        } else {
+          // Bug D fix: no good split point found, hard split at middle position (aligned with Python split_long_line)
+          var midIdx = Math.floor(currentWords.length / 2);
+          if (midIdx < 1) midIdx = 1;
+          flushLine(wordStartIdx, wordStartIdx + midIdx);
+          wordStartIdx = wordStartIdx + midIdx;
+          currentWords = currentWords.slice(midIdx);
+          currentLen = 0;
+          for (var wD1 = 0; wD1 < currentWords.length; wD1++) {
+            currentLen += currentWords[wD1].text.replace(/ /g, '').length;
+          }
+        }
+      } else {
+        flushLine(wordStartIdx, wi + 1);
+        wordStartIdx = wi + 1;
+        currentWords = [];
+        currentLen = 0;
+      }
+    } else if (currentLen >= maxChars) {
+      var bestSplitIdx2 = -1;
+      var bestScore2 = -1;
+      for (var idx2 = currentWords.length - 1; idx2 > 0; idx2--) {
+        if (currentWords[idx2].text.endsWith('、') || currentWords[idx2].text.endsWith(',')) {
+          var testLen2 = 0;
+          for (var w6 = 0; w6 <= idx2; w6++) {
+            testLen2 += currentWords[w6].text.replace(/ /g, '').length;
+          }
+          if (testLen2 >= 10 && testLen2 <= maxChars) {
+            bestSplitIdx2 = idx2;
+            bestScore2 = 1000;
+            break;
+          }
+        }
+      }
+      if (bestSplitIdx2 < 0) {
+        for (var idx3 = currentWords.length - 1; idx3 > 0; idx3--) {
+          var testLen3 = 0;
+          for (var w7 = 0; w7 <= idx3; w7++) {
+            testLen3 += currentWords[w7].text.replace(/ /g, '').length;
+          }
+          if (minChars <= testLen3 && testLen3 <= maxChars) {
+            var score2 = getSplitScore(idx3, currentWords, currentLen, minChars, maxChars);
+            if (score2 > bestScore2) {
+              bestScore2 = score2;
+              bestSplitIdx2 = idx3;
+            }
+          }
+        }
+      }
+      if (bestSplitIdx2 >= 0) {
+        flushLine(wordStartIdx, wordStartIdx + bestSplitIdx2 + 1);
+        wordStartIdx = wordStartIdx + bestSplitIdx2 + 1;
+        currentWords = currentWords.slice(bestSplitIdx2 + 1);
+        currentLen = 0;
+        for (var w9 = 0; w9 < currentWords.length; w9++) {
+          currentLen += currentWords[w9].text.replace(/ /g, '').length;
+        }
+      } else {
+        // Bug D fix: no good split point found, hard split at middle position (aligned with Python split_long_line)
+        var midIdx2 = Math.floor(currentWords.length / 2);
+        if (midIdx2 < 1) midIdx2 = 1;
+        flushLine(wordStartIdx, wordStartIdx + midIdx2);
+        wordStartIdx = wordStartIdx + midIdx2;
+        currentWords = currentWords.slice(midIdx2);
+        currentLen = 0;
+        for (var wD2 = 0; wD2 < currentWords.length; wD2++) {
+          currentLen += currentWords[wD2].text.replace(/ /g, '').length;
+        }
+      }
+    }
+  }
+
+  if (wordStartIdx < words.length) {
+    flushLine(wordStartIdx, words.length);
+  }
+
+  return { lines: lines, lineWordRanges: lineWordRanges };
+}
+
+function _mergeShortLines(lines) {
+  var mergedLines = [];
+  var mi = 0;
+  while (mi < lines.length) {
+    var currentLine = lines[mi];
+    var currentText = currentLine.map(function(x) { return x.char; }).join('');
+    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
+    var currentStart = currentLine.length > 0 ? currentLine[0].tStart : null;
+    var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
+    var isShort = currentLineLen < 8;
+
+    if (isShort && mi + 1 < lines.length) {
+      var nextLine = lines[mi + 1];
+      var nextText = nextLine.map(function(x) { return x.char; }).join('');
+      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
+      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
+      var nextIsShort = nextLen < 8;
+      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
+      var isClose = timeGap !== null && timeGap < 2000;
+      if (nextIsShort && isClose) {
+        mergedLines.push(currentLine.concat(nextLine));
+        mi += 2;
+        continue;
+      }
+    }
+
+    mergedLines.push(currentLine);
+    mi++;
+  }
+  return mergedLines;
+}
+
+export function segmentJapaneseSubtitles(parseResult, tokenizer) {
+  var wordsData = parseResult.wordsWithTime;
+  if (!wordsData || wordsData.length === 0) return [];
+
+  var maxChars = 35;
+  var minChars = 20;
+
+  if (!tokenizer) {
+    return segmentByTimeGap(wordsData, 500, maxChars);
+  }
+
+  var CHUNK_SIZE = 2000;
+  var totalChars = wordsData.length;
+
+  if (totalChars <= CHUNK_SIZE) {
+    return _segmentJapaneseChunk(wordsData, tokenizer, maxChars, minChars);
+  }
+
+  var chunks = _splitIntoChunks(wordsData, CHUNK_SIZE);
+  var allLines = [];
+
+  for (var ci = 0; ci < chunks.length; ci++) {
+    var chunkLines = _segmentJapaneseChunk(chunks[ci], tokenizer, maxChars, minChars);
+    allLines = allLines.concat(chunkLines);
+  }
+
+  return allLines;
+}
+
+function _segmentJapaneseChunk(wordsData, tokenizer, maxChars, minChars) {
+  var fullText = wordsData.map(function(w) { return w.char; }).join('');
+  var alignedData = _alignText(wordsData, fullText);
+
+  var words = [];
+  var tokens = tokenizer.tokenize(fullText);
+  var searchPos = 0;
+  var prevPosTag = null;
+  var prevPosDetail = null;
+  var pendingPrefix = '';
+  var pendingPrefixRawLen = 0;
+
+  for (var ti = 0; ti < tokens.length; ti++) {
+    var token = tokens[ti];
+    var rawSurface = token.surface_form || token.surface || '';
+    var posTag = token.pos || 'その他';
+    var posDetail = token.pos_detail_1 || token.posDetail1 || '*';
+
+    if (OPENING_BRACKETS.has(rawSurface)) {
+      pendingPrefix += rawSurface;
+      pendingPrefixRawLen += rawSurface.length;
+      var openIdx = fullText.indexOf(rawSurface, searchPos);
+      if (openIdx >= 0) {
+        searchPos = openIdx + rawSurface.length;
+      }
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      continue;
+    }
+
+    if (CLOSING_BRACKETS.has(rawSurface)) {
+      if (words.length > 0) {
+        words[words.length - 1].text += rawSurface;
+        var closeIdx = fullText.indexOf(rawSurface, words[words.length - 1].end);
+        if (closeIdx >= 0) {
+          words[words.length - 1].end = closeIdx + rawSurface.length;
+          searchPos = closeIdx + rawSurface.length;
+        }
+      } else {
+        var closeIdx2 = fullText.indexOf(rawSurface, searchPos);
+        if (closeIdx2 >= 0) {
+          searchPos = closeIdx2 + rawSurface.length;
+        }
+      }
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      continue;
+    }
+
+    var shouldAddBoundary = true;
+
+    if (prevPosTag !== null) {
+      var isPunctuation = ['補助記号', '記号', '空白'].indexOf(posTag) !== -1;
+      var isTeParticle = posTag === '助詞' && posDetail === '接続助詞' && (rawSurface === 'て' || rawSurface === 'で' || rawSurface === 'ば');
+      var isSuffix = posTag === '接尾辞' || (posTag === '名詞' && posDetail === '接尾');
+      var isKeiyoudoushiGokan = posTag === '名詞' && (posDetail === '形容動詞語幹' || posDetail === 'ナイ形容詞語幹');
+      var prevIsKeiyoudoushiGokan = prevPosTag === '名詞' && (prevPosDetail === '形容動詞語幹' || prevPosDetail === 'ナイ形容詞語幹');
+
+      if (posTag === '助動詞' && (['動詞', '形容詞', '形容動詞'].indexOf(prevPosTag) !== -1 || prevIsKeiyoudoushiGokan)) {
+        shouldAddBoundary = false;
+      } else if (prevPosTag === '動詞' && isTeParticle) {
+        shouldAddBoundary = false;
+      } else if (isPunctuation) {
+        shouldAddBoundary = false;
+      } else if (isSuffix && ['名詞', '接頭辞'].indexOf(prevPosTag) !== -1) {
+        shouldAddBoundary = false;
+      } else if (posTag === '助動詞' && prevPosTag === '助動詞') {
+        shouldAddBoundary = false;
+      }
+    }
+
+    var surface = rawSurface;
+    if (pendingPrefix) {
+      surface = pendingPrefix + rawSurface;
+    }
+
+    var searchFrom = pendingPrefix ? Math.max(0, searchPos - pendingPrefixRawLen) : searchPos;
+    var foundIdx = fullText.indexOf(surface, searchFrom);
+    if (foundIdx < 0) {
+      foundIdx = fullText.indexOf(rawSurface, searchPos);
+      if (foundIdx >= 0) {
+        surface = rawSurface;
+        pendingPrefix = '';
+        pendingPrefixRawLen = 0;
+      }
+    }
+
+    if (foundIdx < 0) {
+      prevPosTag = posTag;
+      prevPosDetail = posDetail;
+      pendingPrefix = '';
+      pendingPrefixRawLen = 0;
+      continue;
+    }
+
+    var startPos = foundIdx;
+    var endPos = foundIdx + surface.length;
+    searchPos = endPos;
+
+    var isSentenceEnd = surface.length > 0 && '。！？!?'.indexOf(surface[surface.length - 1]) !== -1;
+
+    if (shouldAddBoundary) {
+      words.push({
+        start: startPos,
+        end: endPos,
+        text: surface,
+        pos: posTag,
+        isSentenceEnd: isSentenceEnd,
+        dictionaryForm: token.basic_form || token.basicForm || surface,
+        readingForm: _hasKanji(surface) ? _katakanaToHiragana(token.reading || '') : '',
+        partOfSpeech: [posTag, posDetail, (token.pos_detail_2 || token.posDetail2 || '*'), '*'],
+        isOov: !token.isKnown
+      });
+    } else {
+      if (words.length > 0) {
+        words[words.length - 1].text += surface;
+        words[words.length - 1].end = endPos;
+        if (isSentenceEnd) {
+          words[words.length - 1].isSentenceEnd = true;
+        }
+        var isPunct = ['補助記号', '記号', '空白'].indexOf(posTag) !== -1;
+        if (!isPunct && (token.reading || '')) {
+          words[words.length - 1].readingForm += _katakanaToHiragana(token.reading || '');
+        }
+      }
+    }
+
+    pendingPrefix = '';
+    pendingPrefixRawLen = 0;
+    prevPosTag = posTag;
+    prevPosDetail = posDetail;
+  }
+
+  if (words.length === 0) {
+    return alignedData.map(function(item) {
+      return { char: item.char, tStart: item.tStart };
+    });
+  }
+
+  var buildResult = _buildLinesFromWords(words, alignedData, maxChars, minChars);
+  var lines = buildResult.lines;
+  var lineWordRanges = buildResult.lineWordRanges;
+  var cleanResult = _cleanLines(lines);
+  lines = cleanResult.lines;
+  var keptIndices = cleanResult.keptIndices;
+  var cleanedWordRanges = keptIndices.map(function(idx) { return lineWordRanges[idx]; });
+
+  var mergedLines = [];
+  var mergedWordRanges = [];
+  var mi = 0;
+  while (mi < lines.length) {
+    var currentLine = lines[mi];
+    var currentText = currentLine.map(function(x) { return x.char; }).join('');
+    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
+    var currentStart = currentLine.length > 0 ? currentLine[0].tStart : null;
+    var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
+    var isShort = currentLineLen < 8;
+
+    if (isShort && mi + 1 < lines.length) {
+      var nextLine = lines[mi + 1];
+      var nextText = nextLine.map(function(x) { return x.char; }).join('');
+      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
+      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
+      var nextIsShort = nextLen < 8;
+      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
+      var isClose = timeGap !== null && timeGap < 2000;
+      if (nextIsShort && isClose && mi < cleanedWordRanges.length && mi + 1 < cleanedWordRanges.length) {
+        mergedLines.push(currentLine.concat(nextLine));
+        mergedWordRanges.push({
+          start: cleanedWordRanges[mi].start,
+          end: cleanedWordRanges[mi + 1].end
+        });
+        mi += 2;
+        continue;
+      }
+    }
+
+    mergedLines.push(currentLine);
+    if (mi < cleanedWordRanges.length) {
+      mergedWordRanges.push(cleanedWordRanges[mi]);
+    }
+    mi++;
+  }
+
+  return mergedLines.map(function(line, lineIdx) {
+    var lineText = line.map(function(x) { return x.char; }).join('');
+    var tStartMs = line.length > 0 ? line[0].tStart : 0;
+    var range = mergedWordRanges[lineIdx] || { start: 0, end: 0 };
+    var lineWordsInfo = words.slice(range.start, range.end);
+
+    return {
+      text: lineText,
+      tStartMs: tStartMs,
+      words: lineWordsInfo.map(function(w, idx) {
+        var nextW = idx + 1 < lineWordsInfo.length ? lineWordsInfo[idx + 1] : null;
+        var wordStartChar = alignedData[w.start];
+        var wordEndChar = nextW ? alignedData[nextW.start] : (w.end > 0 ? alignedData[w.end - 1] : null);
+        return {
+          surface: w.text,
+          dictionaryForm: w.dictionaryForm || w.text,
+          readingForm: w.readingForm || '',
+          partOfSpeech: w.partOfSpeech || [w.pos || 'その他', '*', '*', '*'],
+          isOov: w.isOov || false,
+          tStartMs: wordStartChar ? wordStartChar.tStart : tStartMs,
+          tEndMs: wordEndChar ? wordEndChar.tStart : (tStartMs + 500)
+        };
+      })
+    };
+  });
+}
+
+function segmentByTimeGap(wordsData, gapMs, maxChars) {
+  if (!wordsData || wordsData.length === 0) return [];
+  var lines = [];
+  var lineChars = [wordsData[0]];
+
+  for (var i = 1; i < wordsData.length; i++) {
+    var gap = wordsData[i].tStart - wordsData[i - 1].tStart;
+    var currentLen = lineChars.map(function(c) { return c.char; }).join('').length;
+    if (gap > gapMs || currentLen >= maxChars) {
+      lines.push(lineChars);
+      lineChars = [wordsData[i]];
+    } else {
+      lineChars.push(wordsData[i]);
+    }
+  }
+  if (lineChars.length > 0) lines.push(lineChars);
+
+  return lines.map(function(lc, lineIdx, allLines) {
+    var nextLine = allLines[lineIdx + 1];
+    var lineEndMs = nextLine ? nextLine[0].tStart : (lc[lc.length - 1].tStart + 1000);
+    return {
+      text: lc.map(function(c) { return c.char; }).join(''),
+      tStartMs: lc[0].tStart,
+      words: lc.map(function(c, idx) {
+        return {
+          surface: c.char,
+          dictionaryForm: c.char,
+          readingForm: c.char,
+          partOfSpeech: ['Unknown', '*', '*', '*'],
+          isOov: true,
+          tStartMs: c.tStart,
+          tEndMs: (idx + 1 < lc.length) ? lc[idx + 1].tStart : lineEndMs
+        };
+      })
+    };
+  });
+}
+
+/**
+ * 使用 BudouX + Intl.Segmenter 的统一断句函数
+ * 替代原有的日/英双轨逻辑
+ * @param {object} parseResult - 解析结果，包含 wordsWithTime 和 language
+ * @param {string} lang - 语言代码 ('ja', 'en', 'zh-hans')
+ * @param {object} segmenter - SubtitleSegmenter 实例
+ * @returns {Array} 断句后的行数组
+ */
+export function segmentSubtitlesUnified(parseResult, lang, segmenter) {
+  var wordsData = parseResult.wordsWithTime;
+  if (!wordsData || wordsData.length === 0) return [];
+
+  var maxChars = SEGMENT_CONFIG.maxChars;
+  var minChars = SEGMENT_CONFIG.minChars;
+  if (lang === 'ja') {
+    maxChars = SEGMENT_CONFIG.ja.maxChars;
+    minChars = SEGMENT_CONFIG.ja.minChars;
+  }
+
+  // 英语：直接用 wordsWithTime（每项 char 是单词），走专用英语断句逻辑
+  // 不走 Intl.Segmenter 路径，避免空格/标点被标记为独立词段
+  if (lang === 'en') {
+    return _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter);
+  }
+
+  // 日语/中文：wordsWithTime 的 char 是单字符
+  var fullText = wordsData.map(function(w) { return w.char; }).join('');
+  var charTimeMap = _buildCharTimeMap(wordsData, fullText, '');
+
+  // 使用 SubtitleSegmenter 进行语义断句
+  var chunks = segmenter.getVisualChunks(fullText, lang, maxChars, minChars);
+
+  // 使用 Intl.Segmenter 进行词法分词
+  var intlWords = segmenter.getWords(fullText, lang);
+
+  // 将断句结果映射回带时间戳的行
+  var lines = [];
+  var charOffset = 0;
+
+  for (var ci = 0; ci < chunks.length; ci++) {
+    var chunkText = chunks[ci];
+    var chunkStart = charOffset;
+    var chunkEnd = charOffset + chunkText.length;
+
+    var lineStartMs = _getTimeAtPosition(charTimeMap, chunkStart);
+    var lineEndMs = _getTimeAtPosition(charTimeMap, chunkEnd - 1);
+
+    var lineWords = _getWordsInRange(intlWords, chunkStart, chunkEnd, lineStartMs, lineEndMs, lang);
+
+    lines.push({
+      text: chunkText,
+      tStartMs: lineStartMs,
+      words: lineWords
+    });
+
+    charOffset = chunkEnd;
+  }
+
+  lines = _mergeShortLinesUnified(lines, maxChars);
+
+  return lines;
+}
+
+/**
+ * 英语统一断句 — 基于 wordsWithTime 的单词级断句
+ * 直接使用原始单词数据，不经过 Intl.Segmenter
+ */
+function _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter) {
+  var maxWords = SEGMENT_CONFIG.en.maxWords;
+  var cfg = SEGMENT_CONFIG.enHeuristic;
+
+  // 1. 按句号分句
+  var sentences = [];
+  var currentSentence = [];
+  for (var i = 0; i < wordsData.length; i++) {
+    var wd = wordsData[i];
+    var word = wd.char;
+    var wordStripped = word.trim();
+    currentSentence.push(wd);
+    if (wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1) {
+      sentences.push(currentSentence);
+      currentSentence = [];
+    }
+  }
+  if (currentSentence.length > 0) sentences.push(currentSentence);
+
+  // 2. 合并短句为行
+  var mergedLines = [];
+  var currentLine = [];
+  var currentLineWordCount = 0;
+
+  for (var si = 0; si < sentences.length; si++) {
+    var sentence = sentences[si];
+    var sentenceWordCount = sentence.length;
+    var shouldSplit = false;
+
+    if (currentLine.length > 0) {
+      if (sentenceWordCount > SEGMENT_CONFIG.en.singleSentenceLimitWords) {
+        shouldSplit = true;
+      } else if (currentLineWordCount > SEGMENT_CONFIG.en.maxCurrentWords) {
+        shouldSplit = true;
+      } else if (currentLineWordCount + sentenceWordCount > maxWords) {
+        var lastWordStripped = currentLine[currentLine.length - 1].char.trim();
+        if (lastWordStripped && '.!?,;:'.indexOf(lastWordStripped[lastWordStripped.length - 1]) !== -1) {
+          shouldSplit = true;
+        } else if (currentLineWordCount + sentenceWordCount > maxWords + 3) {
+          shouldSplit = true;
+        }
+      }
+    }
+
+    if (shouldSplit) {
+      mergedLines.push(currentLine);
+      currentLine = [];
+      currentLineWordCount = 0;
+    }
+
+    currentLine = currentLine.concat(sentence);
+    currentLineWordCount += sentenceWordCount;
+  }
+  if (currentLine.length > 0) mergedLines.push(currentLine);
+
+  // 3. 拆分超长行
+  var finalLines = [];
+  for (var li = 0; li < mergedLines.length; li++) {
+    var splitResults = _splitLongEnglishLine(mergedLines[li], maxWords);
+    for (var ri = 0; ri < splitResults.length; ri++) {
+      finalLines.push(splitResults[ri]);
+    }
+  }
+
+  // 4. 转换为输出格式
+  return finalLines.map(function(lineWords) {
+    var tStartMs = lineWords[0].tStart;
+    var text = lineWords.map(function(w) { return w.char; }).join(' ');
+    return {
+      text: text,
+      tStartMs: tStartMs,
+      words: lineWords.map(function(w, idx) {
+        var nextWord = lineWords[idx + 1];
+        var surface = w.char;
+        var isPunct = surface.length <= 2 && /^[.,!?;:'"()\[\]{}\-–—…]+$/.test(surface);
+        return {
+          surface: surface,
+          dictionaryForm: surface.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+          readingForm: '',
+          partOfSpeech: [isPunct ? 'Punctuation' : 'EN', '*', '*', '*'],
+          isOov: false,
+          tStartMs: w.tStart,
+          tEndMs: nextWord ? nextWord.tStart : (w.tStart + 500)
+        };
+      })
+    };
+  });
+}
+
+/**
+ * 拆分超长英语行（BFS 方式，对齐 Python split_long_line 英语版）
+ */
+function _splitLongEnglishLine(lineWords, maxWords) {
+  if (lineWords.length <= maxWords) return [lineWords];
+  var result = [];
+  var queue = [lineWords];
+  var iterations = 0;
+  while (queue.length > 0 && iterations < 1000) {
+    iterations++;
+    var current = queue.shift();
+    if (current.length <= maxWords) { result.push(current); continue; }
+    var splitPositions = [];
+    for (var pi = 0; pi < current.length; pi++) {
+      var ws = current[pi].char.trim();
+      var weight = 0;
+      if (ws && '.!?'.indexOf(ws[ws.length - 1]) !== -1) weight = 3;
+      else if (ws && ws[ws.length - 1] === ',') weight = 2;
+      else if (ws && ';:'.indexOf(ws[ws.length - 1]) !== -1) weight = 1;
+      if (weight > 0 && pi >= 3) {
+        splitPositions.push({ idx: pi, weight: weight });
+      }
+    }
+    splitPositions.sort(function(a, b) {
+      if (b.weight !== a.weight) return b.weight - a.weight;
+      return Math.abs(a.idx - Math.floor(current.length / 2)) - Math.abs(b.idx - Math.floor(current.length / 2));
+    });
+    var bestSplitPos = null;
+    for (var sp = 0; sp < splitPositions.length; sp++) {
+      if (splitPositions[sp].idx >= current.length - 1) continue;
+      if (splitPositions[sp].idx >= 3) { bestSplitPos = splitPositions[sp].idx; break; }
+    }
+    if (bestSplitPos === null || bestSplitPos >= maxWords) {
+      bestSplitPos = maxWords - 1;
+      if (bestSplitPos < 1) bestSplitPos = 1;
+    }
+    var part1 = current.slice(0, bestSplitPos + 1);
+    var part2 = current.slice(bestSplitPos + 1);
+    queue.push(part1);
+    if (part2.length > 0) queue.push(part2);
+  }
+  return result;
+}
+
+/**
+ * 构建字符→时间戳映射
+ * @param {Array} wordsData - 原始词数据
+ * @param {string} fullText - 拼接后的全文
+ * @param {string} separator - 词间分隔符（英语为空格，日语为空）
+ */
+function _buildCharTimeMap(wordsData, fullText, separator) {
+  var map = [];
+  for (var i = 0; i < wordsData.length; i++) {
+    var wd = wordsData[i];
+    var wordChars = wd.char;
+    // 为该词的每个字符添加时间映射
+    for (var j = 0; j < wordChars.length; j++) {
+      map.push({ char: wordChars[j], tStart: wd.tStart });
+    }
+    // 词间分隔符的时间戳 = 下一个词的时间（或当前词时间）
+    if (separator && i < wordsData.length - 1) {
+      var nextT = wordsData[i + 1].tStart;
+      map.push({ char: separator, tStart: nextT != null ? nextT : wd.tStart });
+    }
+  }
+  return map;
+}
+
+/**
+ * 获取指定位置的时间戳
+ */
+function _getTimeAtPosition(charTimeMap, pos) {
+  if (pos < 0) return 0;
+  if (pos >= charTimeMap.length) pos = charTimeMap.length - 1;
+
+  // 从 charTimeMap 找到最近的有时间戳的位置
+  for (var offset = 0; offset <= Math.max(pos, charTimeMap.length - pos); offset++) {
+    if (pos - offset >= 0 && charTimeMap[pos - offset].tStart != null) {
+      return charTimeMap[pos - offset].tStart;
+    }
+    if (pos + offset < charTimeMap.length && charTimeMap[pos + offset].tStart != null) {
+      return charTimeMap[pos + offset].tStart;
+    }
+  }
+  return 0;
+}
+
+/**
+ * 获取指定范围内的词信息
+ */
+function _getWordsInRange(intlWords, start, end, lineStartMs, lineEndMs, lang) {
+  var words = [];
+  for (var i = 0; i < intlWords.length; i++) {
+    var w = intlWords[i];
+    if (w.index >= end) break;
+    if (w.index + w.segment.length <= start) continue;
+
+    // 词在行范围内
+    var wordStart = Math.max(w.index, start);
+    var wordEnd = Math.min(w.index + w.segment.length, end);
+    var wordText = w.segment;
+
+    // 计算词的时间戳（基于字符位置比例插值）
+    var lineLen = end - start;
+    var wordStartRatio = lineLen > 0 ? (wordStart - start) / lineLen : 0;
+    var wordEndRatio = lineLen > 0 ? (wordEnd - start) / lineLen : 1;
+    var wordDuration = lineEndMs - lineStartMs;
+    var wordStartMs = Math.round(lineStartMs + wordDuration * wordStartRatio);
+    var wordEndMsCalc = Math.round(lineStartMs + wordDuration * wordEndRatio);
+
+    var isPunct = !w.isWordLike;
+
+    words.push({
+      surface: wordText,
+      dictionaryForm: wordText.toLowerCase().replace(/[.,!?;:'"()\[\]{}\-–—…]+$/, ''),
+      readingForm: '',
+      partOfSpeech: isPunct ? ['記号', '*', '*', '*'] : [lang === 'ja' ? 'その他' : 'EN', '*', '*', '*'],
+      isOov: false,
+      tStartMs: wordStartMs,
+      tEndMs: wordEndMsCalc
+    });
+  }
+  return words;
+}
+
+/**
+ * 统一短行合并（用于 BudouX 断句后的行）
+ */
+function _mergeShortLinesUnified(lines, maxChars) {
+  var shortThreshold = SEGMENT_CONFIG.shortLineThreshold;
+  var maxTimeGap = SEGMENT_CONFIG.shortLineTimeGap;
+  var merged = [];
+  var i = 0;
+
+  while (i < lines.length) {
+    var current = lines[i];
+    var currentLen = current.text.replace(/\s/g, '').length;
+    var isShort = currentLen < shortThreshold;
+
+    if (isShort && i + 1 < lines.length) {
+      var next = lines[i + 1];
+      var nextLen = next.text.replace(/\s/g, '').length;
+      var nextIsShort = nextLen < shortThreshold;
+      var combinedLen = currentLen + nextLen;
+      var timeGap = next.tStartMs - current.tStartMs;
+      var isClose = timeGap < maxTimeGap;
+
+      // 两个短行且时间接近，且合并后不超过 maxChars
+      if (nextIsShort && isClose && combinedLen <= maxChars) {
+        merged.push({
+          text: current.text + next.text,
+          tStartMs: current.tStartMs,
+          words: current.words.concat(next.words)
+        });
+        i += 2;
+        continue;
+      }
+
+      // 当前短行但下一行不短，尝试合并到下一行
+      if (!nextIsShort && combinedLen <= maxChars && isClose) {
+        merged.push({
+          text: current.text + next.text,
+          tStartMs: current.tStartMs,
+          words: current.words.concat(next.words)
+        });
+        i += 2;
+        continue;
+      }
+    }
+
+    merged.push(current);
+    i++;
+  }
+
+  return merged;
+}
+
+export function msToLrcTime(ms) {
+  var totalSeconds = Math.floor(ms / 1000);
+  var minutes = Math.floor(totalSeconds / 60);
+  var seconds = totalSeconds % 60;
+  var centiseconds = Math.floor((ms % 1000) / 10);
+  return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0') + '.' + String(centiseconds).padStart(2, '0');
+}
+
+export function msToSrtTime(ms) {
+  var totalSeconds = Math.floor(ms / 1000);
+  var hours = Math.floor(totalSeconds / 3600);
+  var minutes = Math.floor((totalSeconds % 3600) / 60);
+  var seconds = totalSeconds % 60;
+  var milliseconds = ms % 1000;
+  return String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0') + ',' + String(milliseconds).padStart(3, '0');
+}
+
+export function msToVttTime(ms) {
+  return msToSrtTime(ms).replace(',', '.');
+}
+
+export function exportToLrc(lines) {
+  return lines.map(function(line) {
+    var time = msToLrcTime(line.tStartMs);
+    return '[' + time + ']' + line.text;
+  }).join('\n');
+}
+
+export function exportToSrt(lines) {
+  return lines.map(function(line, idx) {
+    var startTime = msToSrtTime(line.tStartMs);
+    var endTime = msToSrtTime(line.tStartMs + (line.durationMs || 3000));
+    return (idx + 1) + '\n' + startTime + ' --> ' + endTime + '\n' + line.text + '\n';
+  }).join('\n');
+}
+
+export function exportToVtt(lines) {
+  var content = lines.map(function(line) {
+    var startTime = msToVttTime(line.tStartMs);
+    var endTime = msToVttTime(line.tStartMs + (line.durationMs || 3000));
+    return startTime + ' --> ' + endTime + '\n' + line.text;
+  }).join('\n\n');
+  return 'WEBVTT\n\n' + content;
+}

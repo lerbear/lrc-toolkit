@@ -1,0 +1,17 @@
+{
+  "name": "lrc-toolkit-extension",
+  "version": "1.0.0",
+  "description": "LRC Toolkit Chrome Extension POC",
+  "type": "module",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@patdx/kuromoji": "^1.0.4",
+    "budoux": "^0.8.4",
+    "sudachi-ts": "^0.1.22"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
+  }
+}

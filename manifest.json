@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "LRC Toolkit",
+  "version": "0.4.1",
+  "description": "YouTube字幕学习工具 - 日语分词注音、生词标注、AB复读、CC字幕覆盖",
+  "permissions": [
+    "offscreen",
+    "sidePanel",
+    "activeTab",
+    "scripting",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/content-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "src/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["dict/*", "dicts/*", "src/pageScript.js"],
+      "matches": ["https://www.youtube.com/*"]
+    }
+  ]
+}

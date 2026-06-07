@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LRC Toolkit - 设置</title>
+    <link rel="stylesheet" href="options.css">
+</head>
+
+<body>
+
+    <div class="options-layout">
+        <nav class="options-sidebar">
+            <div class="sidebar-logo">
+                <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span>LRC Toolkit</span>
+            </div>
+
+            <div class="sidebar-nav">
+                <button class="nav-item active" data-section="appearance">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+                    </svg>
+                    <span>外观</span>
+                </button>
+
+                <button class="nav-item" data-section="cc-subtitles">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                        <path d="M7 12h2M15 12h2M10 12h4"></path>
+                    </svg>
+                    <span>CC 字幕</span>
+                </button>
+
+                <button class="nav-item" data-section="mask">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                        <line x1="2" y1="2" x2="22" y2="22"></line>
+                    </svg>
+                    <span>遮罩与背诵</span>
+                </button>
+
+                <button class="nav-item" data-section="dictionary">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    </svg>
+                    <span>字典管理</span>
+                </button>
+
+                <button class="nav-item" data-section="data">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                    <span>数据与缓存</span>
+                </button>
+
+                <button class="nav-item" data-section="about">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>关于</span>
+                </button>
+            </div>
+
+            <div class="sidebar-footer">
+                <span class="version-text">v0.4.1</span>
+            </div>
+        </nav>
+
+        <main class="options-main">
+            <div class="section active" id="section-appearance">
+                <h2 class="section-title">外观</h2>
+                <p class="section-desc">自定义插件的外观和显示偏好</p>
+
+                <div class="setting-card">
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">深色模式</div>
+                            <div class="setting-hint">切换亮色/暗色主题</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-dark-mode">
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">卡片字号缩放</div>
+                            <div class="setting-hint">调整字幕卡片的文字大小</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-font-scale" class="setting-range" min="0.8" max="1.4" step="0.05" value="1.0">
+                            <span class="setting-value" id="opt-font-scale-val">1.0</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">卡片最大宽度</div>
+                            <div class="setting-hint">调整字幕卡片的列表宽度</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-card-width" class="setting-range" min="400" max="1600" step="50" value="800">
+                            <span class="setting-value" id="opt-card-width-val">800px</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">显示开关</h3>
+                    <p class="card-desc">控制字幕卡片中各元素的显示与隐藏</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">标注（假名注音）</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-ruby" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">说话人</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-speaker" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">翻译</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-translation" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">笔记</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-notes" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">词性底色</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-pos-color" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">生词下划线</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-underline" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">播放高亮</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-show-highlight" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">生词标注等级</h3>
+                    <p class="card-desc">只标注所选等级及以上的生词，未选中的等级不会显示生词标注</p>
+
+                    <div class="level-grid">
+                        <div class="level-item" data-level="N5">
+                            <label class="level-checkbox">
+                                <input type="checkbox" id="opt-level-n5" checked>
+                                <span class="level-badge level-n5">N5</span>
+                            </label>
+                            <span class="level-label">入门</span>
+                        </div>
+                        <div class="level-item" data-level="N4">
+                            <label class="level-checkbox">
+                                <input type="checkbox" id="opt-level-n4" checked>
+                                <span class="level-badge level-n4">N4</span>
+                            </label>
+                            <span class="level-label">基础</span>
+                        </div>
+                        <div class="level-item" data-level="N3">
+                            <label class="level-checkbox">
+                                <input type="checkbox" id="opt-level-n3" checked>
+                                <span class="level-badge level-n3">N3</span>
+                            </label>
+                            <span class="level-label">中级</span>
+                        </div>
+                        <div class="level-item" data-level="N2">
+                            <label class="level-checkbox">
+                                <input type="checkbox" id="opt-level-n2" checked>
+                                <span class="level-badge level-n2">N2</span>
+                            </label>
+                            <span class="level-label">中高级</span>
+                        </div>
+                        <div class="level-item" data-level="N1">
+                            <label class="level-checkbox">
+                                <input type="checkbox" id="opt-level-n1" checked>
+                                <span class="level-badge level-n1">N1</span>
+                            </label>
+                            <span class="level-label">高级</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row" style="margin-top: 12px;">
+                        <div class="setting-info">
+                            <div class="setting-label">标注未知等级的词</div>
+                            <div class="setting-hint">词典中未标记 JLPT 等级的词是否也标注为生词</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-level-unknown" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-cc-subtitles">
+                <h2 class="section-title">CC 字幕</h2>
+                <p class="section-desc">配置 YouTube 播放器上的 CC 字幕覆盖层</p>
+
+                <div class="setting-card">
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">普通模式字号</div>
+                            <div class="setting-hint">CC 字幕在普通模式下的字体大小</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-cc-font-size" class="setting-range" min="12" max="36" step="1" value="18">
+                            <span class="setting-value" id="opt-cc-font-size-val">18px</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">全屏模式字号</div>
+                            <div class="setting-hint">CC 字幕在全屏模式下的字体大小</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-cc-fs-font-size" class="setting-range" min="24" max="72" step="2" value="36">
+                            <span class="setting-value" id="opt-cc-fs-font-size-val">36px</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">字幕垂直位置</div>
+                            <div class="setting-hint">CC 字幕距底部的距离比例</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-cc-vertical-pos" class="setting-range" min="0" max="80" step="5" value="10">
+                            <span class="setting-value" id="opt-cc-vertical-pos-val">10%</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">字幕背景透明度</div>
+                            <div class="setting-hint">CC 字幕背景的透明程度</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="opt-cc-bg-opacity" class="setting-range" min="0" max="100" step="5" value="50">
+                            <span class="setting-value" id="opt-cc-bg-opacity-val">50%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-mask">
+                <h2 class="section-title">遮罩与背诵</h2>
+                <p class="section-desc">配置背诵遮罩模式的行为</p>
+
+                <div class="setting-card">
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">遮罩时显示假名</div>
+                            <div class="setting-hint">开启后，背诵遮罩模式下仍显示假名读音</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-mask-show-reading">
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">遮罩时显示翻译</div>
+                            <div class="setting-hint">开启后，背诵遮罩模式下仍显示翻译文本</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-mask-show-translation">
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">说话人遮罩</h3>
+                    <p class="card-desc">按说话人筛选字幕，未选中的说话人内容将被遮罩</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">遮罩时自动静音</div>
+                            <div class="setting-hint">当遮罩说话人的字幕出现时，自动将视频静音</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-speaker-mask-mute">
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-dictionary">
+                <h2 class="section-title">字典管理</h2>
+                <p class="section-desc">管理分词引擎和词典数据</p>
+
+                <div class="setting-card">
+                    <h3 class="card-title">分词引擎</h3>
+                    <div id="dict-status-area">
+                        <div class="status-indicator" id="opt-dict-status">
+                            <span class="status-dot loading"></span>
+                            <span>正在检查状态...</span>
+                        </div>
+                        <div class="progress-bar" id="opt-dict-progress" style="display: none;">
+                            <div class="progress-fill" id="opt-dict-progress-fill"></div>
+                            <span class="progress-text" id="opt-dict-progress-text"></span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row" style="margin-top: 12px;">
+                        <div class="setting-info">
+                            <div class="setting-label">缓存信息</div>
+                            <div class="setting-hint" id="opt-dict-cache-info">加载中...</div>
+                        </div>
+                        <div class="setting-actions">
+                            <button class="btn-secondary" id="opt-btn-download-dict" style="display:none;">下载字典</button>
+                            <button class="btn-danger" id="opt-btn-clear-dict" style="display:none;">清理缓存</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">词典数据</h3>
+                    <p class="card-desc">查看和管理内置词典</p>
+
+                    <div class="dict-list" id="opt-dict-list">
+                        <div class="dict-item">
+                            <div class="dict-info">
+                                <span class="dict-name">日语词典 (JMdict + JLPT)</span>
+                                <span class="dict-path">dicts/ja/jmdict_with_jlpt.csv</span>
+                            </div>
+                            <span class="dict-badge built-in">内置</span>
+                        </div>
+                        <div class="dict-item">
+                            <div class="dict-info">
+                                <span class="dict-name">英语短语词典</span>
+                                <span class="dict-path">dicts/en/phrases.csv</span>
+                            </div>
+                            <span class="dict-badge built-in">内置</span>
+                        </div>
+                        <div class="dict-item">
+                            <div class="dict-info">
+                                <span class="dict-name">游戏俚语词典</span>
+                                <span class="dict-path">dicts/en/gaming_slang.csv</span>
+                            </div>
+                            <span class="dict-badge built-in">内置</span>
+                        </div>
+                        <div class="dict-item">
+                            <div class="dict-info">
+                                <span class="dict-name">粤语词汇词典</span>
+                                <span class="dict-path">dicts/yue/vocab.csv</span>
+                            </div>
+                            <span class="dict-badge built-in">内置</span>
+                        </div>
+                        <div class="dict-item">
+                            <div class="dict-info">
+                                <span class="dict-name">粤拼词典</span>
+                                <span class="dict-path">dicts/yue/jyutping.csv</span>
+                            </div>
+                            <span class="dict-badge built-in">内置</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row" style="margin-top: 16px;">
+                        <div class="setting-info">
+                            <div class="setting-label">词典缓存</div>
+                            <div class="setting-hint" id="opt-dict-cache-size">加载中...</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-dict-cache">清理词典缓存</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-data">
+                <h2 class="section-title">数据与缓存</h2>
+                <p class="section-desc">管理插件数据和存储空间</p>
+
+                <div class="setting-card">
+                    <h3 class="card-title">存储使用情况</h3>
+
+                    <div class="storage-overview" id="opt-storage-overview">
+                        <div class="storage-bar">
+                            <div class="storage-fill" id="opt-storage-fill" style="width: 0%"></div>
+                        </div>
+                        <div class="storage-detail" id="opt-storage-detail">正在计算...</div>
+                    </div>
+
+                    <div class="storage-breakdown" id="opt-storage-breakdown">
+                        <div class="storage-item">
+                            <span class="storage-item-label">分词引擎字典</span>
+                            <span class="storage-item-size" id="opt-storage-kuromoji">-</span>
+                        </div>
+                        <div class="storage-item">
+                            <span class="storage-item-label">词典缓存 (IndexedDB)</span>
+                            <span class="storage-item-size" id="opt-storage-dict-cache">-</span>
+                        </div>
+                        <div class="storage-item">
+                            <span class="storage-item-label">插件设置</span>
+                            <span class="storage-item-size" id="opt-storage-settings">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">缓存管理</h3>
+                    <p class="card-desc">清理缓存可以释放存储空间，但可能需要重新下载或重新处理</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">分词引擎缓存</div>
+                            <div class="setting-hint">清理后需要重新下载才能使用分词功能</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-tokenizer-cache">清理</button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">词典查询缓存</div>
+                            <div class="setting-hint">清理后下次查询会重新加载词典文件</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-dict-query-cache">清理</button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">全部缓存</div>
+                            <div class="setting-hint">清理所有缓存数据，恢复到初始状态</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-all-cache">全部清理</button>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">设置管理</h3>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">导出设置</div>
+                            <div class="setting-hint">将当前设置导出为 JSON 文件</div>
+                        </div>
+                        <button class="btn-secondary" id="opt-btn-export-settings">导出</button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">导入设置</div>
+                            <div class="setting-hint">从 JSON 文件恢复设置</div>
+                        </div>
+                        <button class="btn-secondary" id="opt-btn-import-settings">导入</button>
+                        <input type="file" id="opt-import-settings-input" accept=".json" style="display:none">
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">重置所有设置</div>
+                            <div class="setting-hint">恢复所有设置到默认值（不会清理缓存）</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-reset-settings">重置</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-about">
+                <h2 class="section-title">关于</h2>
+                <p class="section-desc">LRC Toolkit 版本信息</p>
+
+                <div class="setting-card about-card">
+                    <div class="about-logo">
+                        <svg viewBox="0 0 24 24" width="48" height="48" stroke="var(--accent-primary)" stroke-width="1.5" fill="none"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </div>
+                    <h3 class="about-name">LRC Toolkit</h3>
+                    <p class="about-version">版本 0.4.1</p>
+                    <p class="about-desc">YouTube 字幕学习工具 — 日语分词注音、生词标注、AB 复读、CC 字幕覆盖</p>
+
+                    <div class="about-links">
+                        <a class="about-link" href="https://github.com" target="_blank">
+                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+                                <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+                            </svg>
+                            GitHub
+                        </a>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">功能特性</h3>
+                    <div class="feature-list">
+                        <div class="feature-item">
+                            <span class="feature-icon">🔤</span>
+                            <span>日语分词注音（Kuromoji / Sudachi）</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">📖</span>
+                            <span>生词标注（JLPT N5-N1 / CEFR A1-C2）</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🔁</span>
+                            <span>AB 复读循环播放</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">📺</span>
+                            <span>CC 字幕覆盖层（可拖拽）</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">📦</span>
+                            <span>多格式导出（HTML / CSV / SRT / ASS / LRC）</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🎭</span>
+                            <span>说话人筛选与遮罩模式</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script type="module" src="options.js"></script>
+</body>
+
+</html>

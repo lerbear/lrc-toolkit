@@ -1,0 +1,4638 @@
+import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from './modules/subtitle-processor.js';
+import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from './modules/ui-utils.js';
+import { DictManager } from './modules/dict-manager.js';
+import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
+
+// ============================================================
+// Constants (inlined from state.js)
+// ============================================================
+const DEBUG = false;
+function _log(...args) { if (DEBUG) console.log('[LRC]', ...args); }
+
+const BATCH_SIZE = 50;
+const MAX_CARDS = 200;
+const SCROLL_LOCK_TIME = 2000;
+const SCROLL_THROTTLE = 100;
+const RERENDER_COOLDOWN = 500;
+const TIMING = { IMMEDIATE: 0 };
+const COLOR_PALETTE = [
+    '#ffccd5', '#ffe0b2', '#fff9c4', '#bbdefb', '#b2ebf2',
+    '#d1c4e9', '#f8bbd0', '#c8e6c9', '#ffecb3', '#cfd8dc',
+    '#d7ccc8', '#f0f4c3',
+];
+const posColors = {
+    '名詞': '#D1F2EB', '動詞': '#D6EAF8', '形容詞': '#FCF3CF',
+    '形容動詞': '#EBDEF0', '助詞': '#FAE5D3', '助動詞': '#D6EAF8',
+    '副詞': '#E6D6D0', '連体詞': '#EBEDEF', '接続詞': '#FFF0D0',
+    '感動詞': '#E8F8F5', '補助記号': '#F2F3F4', '記号': '#F2F3F4',
+    '接頭詞': '#E8DAEF', '接尾詞': '#D2B4DE', 'その他': '#FAFAFA',
+    'EN': 'transparent', 'Punctuation': 'transparent',
+};
+
+// ============================================================
+// State (inlined from state.js, converted to module-level vars)
+// ============================================================
+let subtitlesData = [];
+let chaptersData = [];
+let currentLanguage = 'ja';
+
+let cachedCards = [];
+let allCardElements = [];
+let renderedEndIndex = 0;
+let scrollSentinel = null;
+let observer = null;
+let lastActiveLineIndex = -1;
+let vocabPrototypeMap = new Map();
+let cards = [];
+
+let allTypes = [];
+let allLevels = [];
+const filterState = {
+    type: new Set(),
+    level: new Set(),
+    selectedSpeakers: null,
+};
+
+let isRubyVisible = true;
+let isTranslationVisible = true;
+let showSpeakerTags = true;
+
+let isSpeakerMaskMode = false;
+let isMuteOnSpeakerMask = false;
+let isMutedByMask = false;
+
+let isRepeatMode = false;
+let repeatStart = 0;
+let repeatEnd = 0;
+let repeatCardIndex = -1;
+let lastVolume = 0.5;
+
+let autoScrollEnabled = true;
+let userScrolling = false;
+let scrollTimeout = null;
+let lastScrollTime = 0;
+let userScrollingSidebar = false;
+let ignoreNextScroll = false;
+let lastReRenderTime = 0;
+let ignoreSidebarScroll = false;
+
+let isChapterFilterMode = false;
+let filteredChapterIndex = -1;
+let chapterStartTime = 0;
+let chapterEndTime = 0;
+
+let studylistRenderedCount = 0;
+let studylistFilteredItems = [];
+let isSearching = false;
+let studylistObserver = null;
+let studylistSentinel = null;
+let currentSearchQuery = '';
+
+let currentCardIndex = -1;
+let keyboardControlActive = false;
+let keyboardIndicatorTimeout = null;
+
+let controlsTimer = null;
+
+let subtitlesContainer;
+
+const dictManager = new DictManager();
+
+// ============================================================
+// mediaEngine - YouTube Player API Adapter
+// ============================================================
+const mediaEngine = {
+    type: 'youtube',
+    _tabId: null,
+    _currentTime: 0,
+    _duration: 0,
+    _paused: true,
+    _volume: 1,
+    _muted: false,
+    _playbackRate: 1,
+
+    setTabId(tabId) { this._tabId = tabId; },
+
+    async _executeInMainWorld(fn, args = []) {
+        if (!this._tabId) return null;
+        try {
+            const results = await chrome.scripting.executeScript({
+                target: { tabId: this._tabId },
+                world: 'MAIN',
+                func: fn,
+                args: args,
+            });
+            return results?.[0]?.result;
+        } catch (e) { return null; }
+    },
+
+    async play() {
+        await this._executeInMainWorld(() => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player && player.playVideo) player.playVideo();
+        });
+        this._paused = false;
+        updatePlayState();
+    },
+
+    async pause() {
+        await this._executeInMainWorld(() => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player && player.pauseVideo) player.pauseVideo();
+        });
+        this._paused = true;
+        updatePlayState();
+    },
+
+    async togglePlay() {
+        if (this._paused) { await this.play(); } else { await this.pause(); }
+    },
+
+    getCurrentTime() { return this._currentTime; },
+    getDuration() { return this._duration; },
+    isPaused() { return this._paused; },
+    hasMedia() { return this._tabId !== null; },
+    getVolume() { return this._volume; },
+    getMuted() { return this._muted; },
+
+    async setCurrentTime(time) {
+        await this._executeInMainWorld((t) => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player && player.seekTo) player.seekTo(t, true);
+        }, [time]);
+        this._currentTime = time;
+    },
+
+    async seekTo(time) { await this.setCurrentTime(time); },
+
+    async setVolume(vol) {
+        await this._executeInMainWorld((v) => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player && player.setVolume) player.setVolume(Math.round(v * 100));
+        }, [vol]);
+        this._volume = vol;
+    },
+
+    async setMuted(muted) {
+        await this._executeInMainWorld((m) => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player) { m ? player.mute() : player.unMute(); }
+        }, [muted]);
+        this._muted = muted;
+    },
+
+    async isMuted() {
+        const result = await this._executeInMainWorld(() => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            return player && player.isMuted ? player.isMuted() : false;
+        });
+        this._muted = result || false;
+        return this._muted;
+    },
+
+    async setPlaybackRate(rate) {
+        await this._executeInMainWorld((r) => {
+            const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+            if (player && player.setPlaybackRate) player.setPlaybackRate(r);
+        }, [rate]);
+        this._playbackRate = rate;
+    },
+
+    async refreshState() {
+        const result = await this._executeInMainWorld(() => {
+            try {
+                const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                if (!player) return null;
+                return {
+                    currentTime: player.getCurrentTime ? player.getCurrentTime() : 0,
+                    duration: player.getDuration ? player.getDuration() : 0,
+                    state: player.getPlayerState ? player.getPlayerState() : -1,
+                    volume: player.getVolume ? player.getVolume() / 100 : 1,
+                    muted: player.isMuted ? player.isMuted() : false,
+                };
+            } catch (e) { return null; }
+        });
+        if (result) {
+            this._currentTime = result.currentTime || 0;
+            this._duration = result.duration || 0;
+            this._paused = result.state !== 1;
+            this._volume = result.volume || 1;
+            this._muted = result.muted || false;
+        }
+    },
+};
+
+// ============================================================
+// Helper: executeInMainWorld (standalone, for non-mediaEngine use)
+// ============================================================
+function executeInMainWorld(tabId, func, args = []) {
+    return chrome.scripting.executeScript({
+        target: { tabId },
+        func,
+        args,
+        world: 'MAIN'
+    }).then(results => {
+        if (results && results.length > 0) return results[0].result;
+        return null;
+    }).catch(e => {
+        console.error('[LRC Toolkit] executeInMainWorld FAILED:', e.message);
+        return null;
+    });
+}
+
+function sendToTab(tabId, message) {
+    return chrome.tabs.sendMessage(tabId, message).catch(e => null);
+}
+
+// ============================================================
+// DOMAIN: Theme / Fullscreen
+// ============================================================
+function toggleTheme() {
+    const body = document.body;
+    const sunIcon = document.getElementById('theme-icon-sun');
+    const moonIcon = document.getElementById('theme-icon-moon');
+
+    if (body.classList.contains('dark-mode')) {
+        body.classList.remove('dark-mode');
+        if (sunIcon) sunIcon.style.display = 'none';
+        if (moonIcon) moonIcon.style.display = 'block';
+        localStorage.setItem('theme', 'light');
+    } else {
+        body.classList.add('dark-mode');
+        if (sunIcon) sunIcon.style.display = 'block';
+        if (moonIcon) moonIcon.style.display = 'none';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme');
+    const sunIcon = document.getElementById('theme-icon-sun');
+    const moonIcon = document.getElementById('theme-icon-moon');
+
+    if (savedTheme === 'dark') {
+        document.body.classList.add('dark-mode');
+        if (sunIcon) sunIcon.style.display = 'block';
+        if (moonIcon) moonIcon.style.display = 'none';
+    } else if (savedTheme === 'light') {
+        document.body.classList.remove('dark-mode');
+        if (sunIcon) sunIcon.style.display = 'none';
+        if (moonIcon) moonIcon.style.display = 'block';
+    } else {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (prefersDark) {
+            document.body.classList.add('dark-mode');
+            if (sunIcon) sunIcon.style.display = 'block';
+            if (moonIcon) moonIcon.style.display = 'none';
+        } else {
+            if (sunIcon) sunIcon.style.display = 'none';
+            if (moonIcon) moonIcon.style.display = 'block';
+        }
+    }
+}
+
+function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+            console.error(`Error attempting to enable fullscreen: ${err.message}`);
+        });
+    } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+    }
+}
+
+document.addEventListener('fullscreenchange', () => {
+    const body = document.body;
+    if (document.fullscreenElement) {
+        body.classList.add('fullscreen-mode');
+        body.classList.add('show-controls');
+        startControlsTimer();
+    } else {
+        body.classList.remove('fullscreen-mode');
+        body.classList.remove('show-controls');
+        clearControlsTimer();
+    }
+});
+
+function startControlsTimer() {
+    clearTimeout(controlsTimer);
+    document.body.classList.add('show-controls');
+    controlsTimer = setTimeout(() => {
+        if (document.fullscreenElement) {
+            document.body.classList.remove('show-controls');
+        }
+    }, 3000);
+}
+
+function clearControlsTimer() {
+    clearTimeout(controlsTimer);
+}
+
+// ============================================================
+// DOMAIN: Markdown Helpers
+// ============================================================
+function renderMarkdown(text) {
+    if (!text) return '';
+    let html = text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+    const codeBlockRegex = /```([\s\S]*?)```/g;
+    const codeBlocks = [];
+    html = html.replace(codeBlockRegex, (match, code) => {
+        codeBlocks.push(code);
+        return `__CODE_BLOCK_${codeBlocks.length - 1}__`;
+    });
+
+    const inlineCodeRegex = /`([^`]+)`/g;
+    const inlineCodes = [];
+    html = html.replace(inlineCodeRegex, (match, code) => {
+        inlineCodes.push(code);
+        return `__INLINE_CODE_${inlineCodes.length - 1}__`;
+    });
+
+    html = html.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+    html = html.replace(/==(.*?)==/g, '<mark>$1</mark>');
+    html = html.replace(/__(.*?)__/g, '<u>$1</u>');
+    html = html.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u>$1</u>');
+
+    html = html.replace(/__INLINE_CODE_(\d+)__/g, (match, index) => {
+        return `<code>${inlineCodes[index]}</code>`;
+    });
+    html = html.replace(/__CODE_BLOCK_(\d+)__/g, (match, index) => {
+        return `<pre><code>${codeBlocks[index]}</code></pre>`;
+    });
+
+    html = html.replace(/\n/g, '<br>');
+    return html;
+}
+
+function insertMarkdownSyntax(textarea, prefix, suffix) {
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    const before = text.substring(0, start);
+    const selected = text.substring(start, end);
+    const after = text.substring(end);
+    textarea.value = before + prefix + selected + suffix + after;
+    textarea.selectionStart = start + prefix.length;
+    textarea.selectionEnd = end + prefix.length;
+    textarea.focus();
+}
+
+function simpleMarkdown(text) {
+    if (!text) return "";
+    let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    html = html.replace(/`(.*?)`/g, '<span class="md-code">$1</span>');
+    html = html.replace(/==(.*?)==/g, '<span class="md-highlight">$1</span>');
+    html = html.replace(/\*\*(.*?)\*\*/g, '<span class="md-bold">$1</span>');
+    html = html.replace(/\*(.*?)\*/g, '<span class="md-italic">$1</span>');
+    html = html.replace(/__(.*?)__/g, '<u>$1</u>');
+    return html;
+}
+
+function escapeRegExp(string) {
+    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function debounce(fn, ms) {
+    let timer;
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), ms);
+    };
+}
+
+// ============================================================
+// DOMAIN: YouTube Interaction (Extension-specific)
+// ============================================================
+async function findYouTubeVideoTab() {
+    try {
+        const allYtTabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+        const videoTabs = allYtTabs.filter(t =>
+            t.url.includes('/watch?') || t.url.includes('/shorts/') || t.url.includes('/live/')
+        );
+        if (videoTabs.length > 0) return videoTabs[0];
+        if (allYtTabs.length > 0) return { id: null, url: allYtTabs[0].url, noVideoId: true };
+    } catch (e) {
+        console.error('[LRC Toolkit] findYouTubeVideoTab error:', e);
+    }
+    return null;
+}
+
+async function getCaptionTracks(tabId) {
+    let result = await executeInMainWorld(tabId, () => {
+        try {
+            if (window.__lrcToolkit && typeof window.__lrcToolkit.extractCaptionTracks === 'function') {
+                var trackResult = window.__lrcToolkit.extractCaptionTracks();
+                if (trackResult && !trackResult.error && trackResult.tracks) {
+                    var timedtextUrls = window.__lrcToolkit.getTimedtextUrls();
+                    trackResult.timedtextUrls = timedtextUrls;
+                }
+                return trackResult;
+            }
+            return null;
+        } catch (e) {
+            return { error: '__lrcToolkit error: ' + e.message };
+        }
+    });
+    if (result && !result.error && result.tracks && result.tracks.length > 0) return result;
+
+    result = await executeInMainWorld(tabId, () => {
+        var debugInfo = {};
+        var urlParams = new URLSearchParams(window.location.search);
+        var videoId = urlParams.get('v')
+            || (window.location.pathname.match(/\/shorts\/([a-zA-Z0-9_-]+)/) || [])[1]
+            || (window.location.pathname.match(/\/watch\/([a-zA-Z0-9_-]+)/) || [])[1];
+        debugInfo.videoId = videoId;
+        debugInfo.href = window.location.href;
+        if (!videoId) return { error: 'Cannot find video ID', debugInfo };
+
+        var title = '';
+        var captionTracks = [];
+        var timedtextUrls = {};
+
+        try {
+            if (window.__lrcToolkit && typeof window.__lrcToolkit.getTimedtextUrls === 'function') {
+                timedtextUrls = window.__lrcToolkit.getTimedtextUrls();
+                debugInfo.timedtextUrlsCount = Object.keys(timedtextUrls).length;
+            }
+        } catch (e) {
+            debugInfo.timedtextUrlsError = e.message;
+        }
+
+        try {
+            var player = document.querySelector('#movie_player');
+            debugInfo.playerFound = !!player;
+            if (player && player.getPlayerResponse) {
+                var response = player.getPlayerResponse();
+                debugInfo.playerResponseFound = !!response;
+                if (response) {
+                    title = response.videoDetails?.title || '';
+                    var captions = response.captions?.playerCaptionsTracklistRenderer;
+                    debugInfo.captionsFound = !!captions;
+                    debugInfo.captionTracksCount = captions?.captionTracks?.length || 0;
+                    if (captions?.captionTracks?.length) {
+                        captionTracks = captions.captionTracks.map(function(t) {
+                            return {
+                                languageCode: t.languageCode || '',
+                                name: (t.name && (t.name.simpleText || (t.name.runs && t.name.runs.map(r => r.text).join('')))) || '',
+                                url: (t.baseUrl && (!t.baseUrl.includes('://') ? location.origin + t.baseUrl : t.baseUrl)) || '',
+                                kind: t.kind || ''
+                            };
+                        });
+                    }
+                }
+            }
+        } catch (e) {
+            debugInfo.method1Error = e.message;
+        }
+
+        if (captionTracks.length === 0) {
+            try {
+                if (typeof ytInitialPlayerResponse !== 'undefined') {
+                    title = title || (ytInitialPlayerResponse && ytInitialPlayerResponse.videoDetails && ytInitialPlayerResponse.videoDetails.title) || '';
+                    var captions2 = ytInitialPlayerResponse && ytInitialPlayerResponse.captions && ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer;
+                    debugInfo.ytInitialCaptionsFound = !!captions2;
+                    if (captions2 && captions2.captionTracks && captions2.captionTracks.length) {
+                        captionTracks = captions2.captionTracks.map(function(t) {
+                            return {
+                                languageCode: t.languageCode || '',
+                                name: (t.name && (t.name.simpleText || (t.name.runs && t.name.runs.map(function(r) { return r.text; }).join('')))) || '',
+                                url: (t.baseUrl && (!t.baseUrl.includes('://') ? location.origin + t.baseUrl : t.baseUrl)) || '',
+                                kind: t.kind || ''
+                            };
+                        });
+                    }
+                }
+            } catch (e) {
+                debugInfo.method2Error = e.message;
+            }
+        }
+
+        if (captionTracks.length === 0) return { error: 'No caption tracks found', debugInfo: debugInfo };
+
+        var sorted = captionTracks.slice().sort(function(a, b) {
+            if (a.kind === 'asr' && b.kind !== 'asr') return 1;
+            if (a.kind !== 'asr' && b.kind === 'asr') return -1;
+            return 0;
+        });
+
+        return { videoId: videoId, title: title, tracks: sorted, timedtextUrls: timedtextUrls, debugInfo: debugInfo };
+    });
+    if (result && !result.error && result.tracks && result.tracks.length > 0) return result;
+
+    result = await sendToTab(tabId, { type: 'GET_CAPTION_TRACKS' });
+    if (result && !result.error && result.tracks && result.tracks.length > 0) return result;
+
+    return result || { error: 'All methods failed to get caption tracks' };
+}
+
+async function fetchJson3(tabId, baseUrl, timedtextUrls, videoId, langCode) {
+    var cachedUrl = null;
+    if (timedtextUrls && videoId && timedtextUrls[videoId]) {
+        cachedUrl = timedtextUrls[videoId];
+    }
+
+    if (cachedUrl) {
+        var result = await executeInMainWorld(tabId, (url) => {
+            return fetch(url, { credentials: 'include' })
+                .then(function(resp) {
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return resp.text();
+                })
+                .then(function(text) {
+                    if (!text || text.length < 5) throw new Error('Empty response body');
+                    if (text.trim().startsWith('{')) {
+                        try { var data = JSON.parse(text); if (data.events || data.xml || data.body) return { data: data, format: 'json3' }; } catch (e) {}
+                    }
+                    if (text.trim().startsWith('<')) return { data: text, format: 'xml' };
+                    throw new Error('Unknown response format');
+                })
+                .catch(function(err) { return { error: err.message }; });
+        }, [cachedUrl]);
+        if (result && result.data) return result;
+    }
+
+    result = await executeInMainWorld(tabId, (url) => {
+        var json3Url = url;
+        if (json3Url.indexOf('fmt=') !== -1) {
+            json3Url = json3Url.replace(/fmt=[^&]*/, 'fmt=json3');
+        } else {
+            json3Url += (json3Url.indexOf('?') !== -1 ? '&' : '?') + 'fmt=json3';
+        }
+        return fetch(json3Url, { credentials: 'include' })
+            .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.text(); })
+            .then(function(text) {
+                if (!text || text.length < 10) throw new Error('Empty response body');
+                if (text.trim().startsWith('{')) { var data = JSON.parse(text); if (data.events || data.xml || data.body) return { data: data, format: 'json3' }; }
+                if (text.trim().startsWith('<')) return { data: text, format: 'xml' };
+                throw new Error('No valid subtitle data');
+            })
+            .catch(function(err) { return { error: err.message }; });
+    }, [baseUrl]);
+    if (result && result.data) return result;
+
+    result = await executeInMainWorld(tabId, (url) => {
+        return fetch(url, { credentials: 'include' })
+            .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.text(); })
+            .then(function(text) {
+                if (!text || text.length < 5) throw new Error('Empty response body');
+                if (text.trim().startsWith('{')) { try { var data = JSON.parse(text); if (data.events || data.xml || data.body) return { data: data, format: 'json3' }; } catch (e) {} }
+                if (text.trim().startsWith('<')) return { data: text, format: 'xml' };
+                throw new Error('Unknown format');
+            })
+            .catch(function(err) { return { error: err.message }; });
+    }, [baseUrl]);
+    if (result && result.data) return result;
+
+    return { error: 'All fetch methods failed' };
+}
+
+// ============================================================
+// DOMAIN: Subtitle Processing (Extension-specific)
+// ============================================================
+async function processSubtitles(jsonData, lang) {
+    // 将 languageCode 传入 parseJson3，避免字符检测误判
+    const parseResult = parseJson3(jsonData, lang);
+    if (!parseResult.wordsWithTime || parseResult.wordsWithTime.length === 0) {
+        alert('未找到字幕内容');
+        return;
+    }
+
+    if (lang === 'auto') lang = detectLanguage(parseResult);
+    currentLanguage = lang;
+
+    const totalChars = parseResult.wordsWithTime.length;
+    const LARGE_THRESHOLD = 50000;
+
+    let lines;
+    if (lang === 'ja') {
+        // 优先使用 BudouX + Intl.Segmenter 统一断句
+        try {
+            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+        } catch (e) {
+            console.warn('[LRC Toolkit] BudouX segmentation failed, falling back:', e);
+            // fallback: 尝试 kuromoji
+            const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
+            if (statusResp?.ready) {
+                lines = await segmentWithTokenizer(parseResult);
+            } else {
+                lines = segmentJapaneseSubtitles(parseResult, null);
+            }
+        }
+    } else {
+        // 英语: 使用 SubtitleSegmenter 统一断句
+        try {
+            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+        } catch (e) {
+            console.warn('[LRC Toolkit] Unified segmentation failed, falling back:', e);
+            lines = segmentEnglishSubtitles(parseResult);
+        }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+        if (i + 1 < lines.length) {
+            lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
+        } else {
+            lines[i].durationMs = 3000;
+        }
+    }
+
+    if (lang === 'ja') {
+        await annotateVocab(lines);
+    }
+
+    subtitlesData = convertLinesToSubtitlesData(lines);
+    _renderSubtitleCards();
+    _initAfterDataLoaded();
+    showPlayer();
+
+    if (mediaEngine._tabId && ccActive) {
+        activateCC();
+    }
+}
+
+async function processXmlSubtitles(xmlText, lang) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlText, 'text/xml');
+    const textNodes = doc.querySelectorAll('text');
+
+    var wordsWithTime = [];
+    var detectedLang = 'en';
+
+    for (const node of textNodes) {
+        const startMs = Math.round(parseFloat(node.getAttribute('start')) * 1000);
+        const durMs = Math.round(parseFloat(node.getAttribute('dur') || '3') * 1000);
+        const text = (node.textContent || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+        if (!text) continue;
+
+        var words = text.split(/\s+/).filter(function(w) { return w; });
+        if (words.length === 0) continue;
+
+        var isEnglishWord = /^[a-zA-Z]/.test(words[0]);
+        if (isEnglishWord) {
+            var msPerWord = durMs / words.length;
+            for (var j = 0; j < words.length; j++) {
+                wordsWithTime.push({ char: words[j], tStart: startMs + Math.round(j * msPerWord), isPrecise: false, isEstimated: true, isSeverelyEstimated: false });
+            }
+        } else {
+            detectedLang = 'ja';
+            var charCount = text.replace(/ /g, '').length;
+            var msPerChar = charCount > 0 ? durMs / charCount : durMs;
+            var charIdx = 0;
+            for (var ci = 0; ci < text.length; ci++) {
+                var ch = text[ci];
+                if (ch !== ' ') {
+                    wordsWithTime.push({ char: ch, tStart: startMs + Math.round(charIdx * msPerChar), isPrecise: false, isEstimated: true, isSeverelyEstimated: false });
+                    charIdx++;
+                }
+            }
+        }
+    }
+
+    const parseResult = { wordsWithTime: wordsWithTime, language: detectedLang };
+    if (parseResult.wordsWithTime.length === 0) { alert('未找到字幕内容'); return; }
+
+    if (lang === 'auto') lang = detectLanguage(parseResult);
+    currentLanguage = lang;
+
+    let lines;
+    if (lang === 'ja') {
+        try {
+            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+        } catch (e) {
+            console.warn('[LRC Toolkit] BudouX segmentation failed, falling back:', e);
+            const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
+            if (statusResp?.ready) {
+                lines = await segmentWithTokenizer(parseResult);
+            } else {
+                lines = segmentJapaneseSubtitles(parseResult, null);
+            }
+        }
+    } else {
+        try {
+            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+        } catch (e) {
+            console.warn('[LRC Toolkit] Unified segmentation failed, falling back:', e);
+            lines = segmentEnglishSubtitles(parseResult);
+        }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+        if (i + 1 < lines.length) {
+            lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
+        } else {
+            lines[i].durationMs = 3000;
+        }
+    }
+
+    if (lang === 'ja') {
+        await annotateVocab(lines);
+    }
+
+    subtitlesData = convertLinesToSubtitlesData(lines);
+    _renderSubtitleCards();
+    _initAfterDataLoaded();
+    showPlayer();
+
+    if (mediaEngine._tabId && ccActive) {
+        activateCC();
+    }
+}
+
+async function segmentWithTokenizer(parseResult) {
+    try {
+        return await segmentJapaneseSubtitlesAsync(parseResult, async (text) => {
+            const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+            return resp?.tokens || null;
+        });
+    } catch (e) {
+        console.warn('[LRC Toolkit] Tokenizer failed:', e);
+    }
+    return segmentJapaneseSubtitles(parseResult, null);
+}
+
+const SKIP_POS_JA = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+
+const SKIP_WORDS_JA = new Set([
+    'する', 'いる', 'ある', 'なる', 'できる', 'くる', 'いく', 'みる', 'いう',
+    'これ', 'それ', 'あれ', 'ここ', 'そこ', 'あそこ', 'こちら', 'そちら', 'あちら',
+    'この', 'その', 'あの', 'どの', 'こんな', 'そんな', 'あんな',
+    'わたし', '私', 'あなた', '彼', '彼女',
+    'もの', 'こと', 'ところ', 'とき', 'ひと', 'まえ', 'なか', 'うえ', 'した', 'そと', 'よこ',
+    'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ', 'とお',
+    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
+    '百', '千', '万',
+    '大きい', '小さい', '長い', '短い', '高い', '低い', '多い', '少ない', '新しい', '古い',
+    '良い', '悪い', '早い', '遅い', '近い', '遠い', '広い', '狭い', '厚い', '薄い',
+    '暑い', '寒い', '暖かい', '涼しい', '甘い', '辛い', '苦い', '酸っぱい', '美味しい',
+    '行く', '来る', '帰る', '見る', '聞く', '読む', '書く', '話す', '食べる', '飲む',
+    '買う', '売る', '作る', '使う', '持つ', '待つ', '立つ', '座る', '歩く', '走る',
+    '寝る', '起きる', '入る', '出る', '開ける', '閉める', '始まる', '終わる',
+    '思う', '知る', '教える', '学ぶ', '習う', '考える', '分かる', '忘れる',
+    '好き', '嫌い', '上手', '下手', '元気', '大丈夫', '綺麗',
+    '今日', '明日', '昨日', '毎日', '毎週', '毎月', '今年', '去年', '来年',
+    '朝', '昼', '夜', '午前', '午後',
+    '人', '日', '月', '年', '時', '分', '秒',
+    '大', '小', '上', '下', '中', '外', '前', '後', '左', '右',
+    '何', 'だれ', 'どこ', 'いつ', 'なぜ', 'どう',
+    'はい', 'いいえ', 'そうです', 'いい',
+    'ない', 'ある', 'いる', 'する', 'なる', 'できる',
+    'です', 'ます', 'でした', 'ました', 'ではない', 'ません',
+]);
+
+async function annotateVocab(lines) {
+    const levelSettings = await new Promise((resolve) => {
+        chrome.storage.local.get(OPTIONS_STORAGE_KEY, (result) => {
+            resolve(result[OPTIONS_STORAGE_KEY] || {});
+        });
+    });
+
+    const enabledLevels = new Set();
+    if (levelSettings.levelN5 !== false) enabledLevels.add('N5');
+    if (levelSettings.levelN4 !== false) enabledLevels.add('N4');
+    if (levelSettings.levelN3 !== false) enabledLevels.add('N3');
+    if (levelSettings.levelN2 !== false) enabledLevels.add('N2');
+    if (levelSettings.levelN1 !== false) enabledLevels.add('N1');
+    const allowUnknown = levelSettings.levelUnknown !== false;
+
+    for (const line of lines) {
+        for (const word of line.words || []) {
+            const pos = Array.isArray(word.partOfSpeech) ? word.partOfSpeech[0] : (word.partOfSpeech || '');
+            if (SKIP_POS_JA.has(pos)) continue;
+
+            const surface = word.surface || '';
+            const dictForm = word.dictionaryForm || surface;
+            if (SKIP_WORDS_JA.has(surface) || SKIP_WORDS_JA.has(dictForm)) continue;
+
+            const lookupKey = dictForm;
+            let result = await dictManager.lookup(lookupKey, currentLanguage, word.dictionaryForm);
+            if (!result && surface !== dictForm) {
+                result = await dictManager.lookup(surface, currentLanguage, dictForm);
+            }
+            if (result) {
+                const wordLevel = result.level || '';
+                if (wordLevel) {
+                    if (!enabledLevels.has(wordLevel)) continue;
+                } else {
+                    if (!allowUnknown) continue;
+                }
+                word.isVocab = true;
+                word.vocabMeaning = result.meaning;
+                word.vocabLevel = result.level;
+                word.vocabReading = result.reading;
+            }
+        }
+    }
+}
+
+function convertLinesToSubtitlesData(lines) {
+    return lines.map(line => ({
+        timestamp: line.tStartMs,
+        text: line.text,
+        translation: line.translation || '',
+        notes: line.notes || '',
+        speaker: line.speaker || '-',
+        words: (line.words || []).map(w => ({
+            surface: w.surface,
+            reading: w.readingForm || '',
+            pos: Array.isArray(w.partOfSpeech) ? w.partOfSpeech[0] : (w.partOfSpeech || 'その他'),
+            timestamp: w.tStartMs,
+            is_vocab: w.isVocab || false,
+            vocab_meaning: w.vocabMeaning || '',
+            vocab_level: w.vocabLevel || '',
+            vocab_prototype: w.dictionaryForm || '',
+            vocab_reading: w.vocabReading || '',
+            vocab_orig_text: w.surface,
+            is_grammar: w.isGrammar || false,
+            jlpt: w.vocabLevel || '',
+            need_annotation: /[\u4E00-\u9FAF]/.test(w.surface) && !!(w.readingForm && w.readingForm !== w.surface),
+        })),
+    }));
+}
+
+// ============================================================
+// DOMAIN: Subtitle Rendering
+// ============================================================
+function _renderSubtitleCards() {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+    const container = document.getElementById('subtitles-container');
+    if (!container) return;
+
+    const htmlParts = [];
+    let lastSpeaker = null;
+
+    for (let lineIdx = 0; lineIdx < subtitlesData.length; lineIdx++) {
+        const line = subtitlesData[lineIdx];
+        const lineTimestamp = line.timestamp || 0;
+        const speaker = line.speaker;
+
+        let hasTag = false;
+        let displaySpeaker = null;
+        const effectiveSpeaker = speaker || '-';
+
+        if (effectiveSpeaker !== '-' && effectiveSpeaker !== lastSpeaker) {
+            hasTag = true;
+            displaySpeaker = effectiveSpeaker;
+            lastSpeaker = effectiveSpeaker;
+        } else if (effectiveSpeaker === '-') {
+            lastSpeaker = '-';
+        } else {
+            lastSpeaker = effectiveSpeaker;
+        }
+
+        let cardClass = 'subtitle-card';
+        if (hasTag) cardClass += ' has-tag';
+        if (displaySpeaker === '-') cardClass += ' narrator-card';
+
+        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}">`);
+
+        if (hasTag && displaySpeaker) {
+            htmlParts.push(`<div class="speaker-tag">${displaySpeaker}</div>`);
+        }
+
+        htmlParts.push('<div class="subtitle-words">');
+
+        const words = line.words || [];
+        if (!words.length) {
+            htmlParts.push(`<span class="word" style="padding: 2px 4px;">${line.text || ''}</span>`);
+        } else {
+            for (let wordIdx = 0; wordIdx < words.length; wordIdx++) {
+                const word = words[wordIdx];
+                if (typeof word !== 'object') continue;
+
+                const surface = word.surface || '';
+                const reading = word.reading || '';
+                const pos = word.pos || 'その他';
+                const timestamp = word.timestamp !== undefined ? word.timestamp : lineTimestamp;
+
+                const classes = ['word'];
+                if (surface.length === 1) classes.push('single-char');
+
+                const isVocab = word.is_vocab || false;
+                if (isVocab) classes.push('ai-vocab');
+                if (word.is_grammar) classes.push('grammar-tag');
+
+                const jlpt = word.jlpt || word.vocab_level;
+                if (jlpt && jlpt !== '0' && jlpt !== 'Unknown') {
+                    classes.push(`jlpt-${jlpt.toLowerCase()}`);
+                }
+
+                let attrs = `class="${classes.join(' ')}" data-timestamp="${timestamp}" data-line-index="${lineIdx}" data-word-index="${wordIdx}" data-pos="${pos}"`;
+
+                if (isVocab) {
+                    if (word.vocab_meaning) attrs += ` data-meaning="${word.vocab_meaning}"`;
+                    if (word.vocab_prototype) attrs += ` data-prototype="${word.vocab_prototype}"`;
+                    if (word.vocab_orig_text) attrs += ` data-orig-text="${word.vocab_orig_text}"`;
+                    if (word.vocab_level) attrs += ` data-level="${word.vocab_level}"`;
+                    if (word.vocab_reading) attrs += ` data-reading="${word.vocab_reading}"`;
+                }
+
+                htmlParts.push(`<span ${attrs}>`);
+
+                if (reading) {
+                    htmlParts.push(`<span class="reading">${reading}</span>`);
+                }
+
+                let bgStyle = '';
+                if (pos !== 'EN' && pos !== 'Punctuation') {
+                    const bgColor = posColors[pos] || posColors['その他'];
+                    bgStyle = ` style="background-color: ${bgColor};"`;
+                }
+                htmlParts.push(`<span class="pos-bg"${bgStyle}>`);
+                htmlParts.push(`<span class="surface">${surface}</span>`);
+                htmlParts.push('</span>');
+                htmlParts.push('</span>');
+            }
+        }
+
+        htmlParts.push('</div>');
+
+        const translation = line.translation || '';
+        const notes = line.notes || '';
+        const contentParts = [];
+
+        if (translation) contentParts.push(`<div class="subtitle-translation">${renderMarkdown(translation)}</div>`);
+        if (notes) contentParts.push(`<div class="subtitle-notes">${renderMarkdown(notes)}</div>`);
+
+        if (contentParts.length > 0) {
+            htmlParts.push('<div class="subtitle-translation-box">');
+            htmlParts.push(...contentParts);
+            htmlParts.push('</div>');
+        }
+
+        htmlParts.push('</div>');
+    }
+
+    container.innerHTML = htmlParts.join('');
+}
+
+// ============================================================
+// DOMAIN: App Init / After Data Loaded
+// ============================================================
+function _initAfterDataLoaded() {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+
+    try {
+        initDynamicTags();
+        initGlobalScrollListeners();
+        generateOutline();
+        renderFilters();
+    } catch (e) {
+        subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
+        return;
+    }
+
+    try {
+        initSubtitles();
+        initSpeakerFilter();
+    } catch (e) {
+        console.error("Init subtitles error:", e);
+    }
+
+    try {
+        bindGlobalCCSettings();
+    } catch (e) {
+        console.error("Init settings error:", e);
+    }
+}
+
+function showPlayer() {
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const subtitlesContainerEl = document.getElementById('subtitles-container');
+    const playerFooter = document.getElementById('player-footer');
+    if (welcomeScreen) welcomeScreen.style.display = 'none';
+    if (subtitlesContainerEl) subtitlesContainerEl.style.display = 'block';
+    if (playerFooter) playerFooter.style.display = 'block';
+}
+
+// ============================================================
+// DOMAIN: Dynamic Tags / Filters
+// ============================================================
+function initDynamicTags() {
+    if (!subtitlesData) return;
+
+    const typeSet = new Set();
+    const levelSet = new Set();
+    subtitlesData.forEach(line => {
+        if (line.words) {
+            line.words.forEach(w => {
+                if (w.is_vocab) {
+                    if (w.vocab_type) typeSet.add(w.vocab_type);
+                    if (w.vocab_level) levelSet.add(w.vocab_level);
+                }
+            });
+        }
+    });
+    allTypes = Array.from(typeSet).sort();
+    allLevels = Array.from(levelSet).sort();
+
+    filterState.type = new Set(allTypes);
+    filterState.level = new Set(allLevels);
+
+    const styleId = 'dynamic-tag-styles';
+    let styleEl = document.getElementById(styleId);
+    if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = styleId;
+        document.head.appendChild(styleEl);
+    }
+
+    let cssRules = '';
+    allLevels.forEach((tag, index) => {
+        const color = COLOR_PALETTE[index % COLOR_PALETTE.length];
+        const safeTag = tag.replace(/"/g, '\\"');
+        cssRules += `.word[data-level="${safeTag}"] { --marker-color: ${color}; }`;
+        cssRules += `body.mask-mode.unmask-tag-${index} .word.ai-vocab[data-level="${safeTag}"] .surface, body.mask-mode.unmask-tag-${index} .word.ai-vocab[data-level="${safeTag}"] .reading { color: inherit !important; }`;
+    });
+    styleEl.textContent = cssRules;
+
+    renderFilters();
+}
+
+function renderFilters() {
+    const typeContainer = document.getElementById('filter-type-container');
+    const levelContainer = document.getElementById('filter-level-container');
+
+    if (typeContainer && allTypes.length > 0) {
+        let html = '<span class="filter-label">类型</span>';
+        allTypes.forEach(type => {
+            const checked = filterState.type.has(type) ? 'checked' : '';
+            html += `<label class="filter-chip"><input type="checkbox" ${checked} data-filter-type="${type}"><span>${type}</span></label>`;
+        });
+        typeContainer.innerHTML = html;
+
+        typeContainer.querySelectorAll('input[data-filter-type]').forEach(input => {
+            input.addEventListener('change', (e) => {
+                if (e.target.checked) filterState.type.add(e.target.dataset.filterType);
+                else filterState.type.delete(e.target.dataset.filterType);
+                renderStudyList();
+            });
+        });
+    }
+
+    if (levelContainer && allLevels.length > 0) {
+        let html = '<span class="filter-label">等级</span>';
+        allLevels.forEach(level => {
+            const checked = filterState.level.has(level) ? 'checked' : '';
+            html += `<label class="filter-chip"><input type="checkbox" ${checked} data-filter-level="${level}"><span>${level}</span></label>`;
+        });
+        levelContainer.innerHTML = html;
+
+        levelContainer.querySelectorAll('input[data-filter-level]').forEach(input => {
+            input.addEventListener('change', (e) => {
+                if (e.target.checked) filterState.level.add(e.target.dataset.filterLevel);
+                else filterState.level.delete(e.target.dataset.filterLevel);
+                renderStudyList();
+            });
+        });
+    }
+}
+
+// ============================================================
+// DOMAIN: Lazy Loading / Card Management
+// ============================================================
+function initCards() {
+    subtitlesContainer = document.getElementById('subtitles-container');
+    if (!subtitlesContainer) return;
+
+    let allCards = Array.from(subtitlesContainer.querySelectorAll(".subtitle-card"));
+
+    if (filteredChapterIndex >= 0 && allCards.length > 0) {
+        const originalAllCards = allCards;
+        allCards = originalAllCards.filter((card, originalIndex) => {
+            const cardStartTime = parseInt(card.getAttribute('data-timestamp')) / 1000;
+            let cardEndTime;
+            if (originalIndex < originalAllCards.length - 1) {
+                cardEndTime = parseInt(originalAllCards[originalIndex + 1].getAttribute('data-timestamp')) / 1000;
+            } else {
+                const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+                cardEndTime = chapterEndTime > 0 ? chapterEndTime : duration;
+            }
+            return isInFilteredChapter(cardStartTime, cardEndTime);
+        });
+    }
+
+    allCardElements = allCards;
+    cachedCards = allCardElements;
+
+    vocabPrototypeMap.clear();
+    allCardElements.forEach(card => {
+        const vocabs = card.querySelectorAll('.word.ai-vocab');
+        vocabs.forEach(el => {
+            const proto = el.getAttribute('data-prototype');
+            if (proto) {
+                if (!vocabPrototypeMap.has(proto)) vocabPrototypeMap.set(proto, []);
+                vocabPrototypeMap.get(proto).push(el);
+            }
+        });
+    });
+
+    if (allCardElements.length > 0) {
+        subtitlesContainer.innerHTML = '';
+        renderedEndIndex = 0;
+        renderNextBatch();
+        setupIntersectionObserver();
+    }
+}
+
+function renderNextBatch() {
+    if (renderedEndIndex >= allCardElements.length) return;
+
+    const fragment = document.createDocumentFragment();
+    const endIndex = Math.min(renderedEndIndex + BATCH_SIZE, allCardElements.length);
+
+    for (let i = renderedEndIndex; i < endIndex; i++) {
+        fragment.appendChild(allCardElements[i]);
+    }
+    renderedEndIndex = endIndex;
+
+    if (scrollSentinel) scrollSentinel.remove();
+    subtitlesContainer.appendChild(fragment);
+
+    const currentCards = subtitlesContainer.querySelectorAll('.subtitle-card');
+    if (currentCards.length > MAX_CARDS + 50) {
+        const toRemove = currentCards.length - MAX_CARDS;
+        let removedCount = 0;
+        for (let i = 0; i < currentCards.length && removedCount < toRemove; i++) {
+            const card = currentCards[i];
+            if (card && !card.classList.contains('scroll-sentinel') && !card.classList.contains('active')) {
+                card.remove();
+                removedCount++;
+            }
+        }
+    }
+
+    if (renderedEndIndex < allCardElements.length) {
+        scrollSentinel = document.createElement('div');
+        scrollSentinel.className = 'scroll-sentinel';
+        scrollSentinel.style.height = '20px';
+        scrollSentinel.style.width = '100%';
+        subtitlesContainer.appendChild(scrollSentinel);
+        if (observer) observer.observe(scrollSentinel);
+    }
+}
+
+function setupIntersectionObserver() {
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) renderNextBatch();
+        });
+    }, { root: subtitlesContainer, rootMargin: '400px' });
+    if (scrollSentinel) observer.observe(scrollSentinel);
+}
+
+function renderUntilIndex(index) {
+    while (renderedEndIndex <= index && renderedEndIndex < allCardElements.length) {
+        renderNextBatch();
+    }
+}
+
+// ============================================================
+// DOMAIN: Init Subtitles (Event Delegation)
+// ============================================================
+function initSubtitles() {
+    initCards();
+
+    const container = document.getElementById('subtitles-container');
+    if (!container) return;
+
+    container.addEventListener('click', function (e) {
+        if (e.target.closest('.line-editor') || e.target.classList.contains('line-editor')) return;
+
+        const wordEl = e.target.closest('.word');
+        if (wordEl) {
+            e.stopPropagation();
+            const timestamp = parseInt(wordEl.dataset.timestamp);
+            const lineIndex = parseInt(wordEl.dataset.lineIndex);
+
+            if (isRepeatMode) {
+                const endTime = (lineIndex < subtitlesData.length - 1) ?
+                    subtitlesData[lineIndex + 1].timestamp :
+                    (mediaEngine.getDuration() || 0) * 1000;
+                setRepeatInterval(timestamp, endTime, lineIndex);
+            } else {
+                autoScrollEnabled = true;
+                userScrolling = false;
+                if (mediaEngine && mediaEngine.hasMedia()) {
+                    mediaEngine.setCurrentTime(timestamp / 1000);
+                    mediaEngine.play();
+                }
+            }
+            return;
+        }
+
+        const cardEl = e.target.closest('.subtitle-card');
+        if (cardEl) {
+            const lineIndex = parseInt(cardEl.dataset.lineIndex);
+            const timestamp = parseInt(cardEl.dataset.timestamp);
+            const line = subtitlesData[lineIndex];
+            const speaker = line.speaker || '-';
+
+            if (isRepeatMode) {
+                const endTime = (lineIndex < subtitlesData.length - 1) ?
+                    subtitlesData[lineIndex + 1].timestamp :
+                    (mediaEngine.getDuration() || 0) * 1000;
+                setRepeatInterval(timestamp, endTime, lineIndex);
+            } else {
+                if (filterState.selectedSpeakers && !filterState.selectedSpeakers.has(speaker) && !isSpeakerMaskMode) {
+                    let foundInCached = false;
+                    let currentCardIndex = -1;
+                    for (let i = 0; i < cachedCards.length; i++) {
+                        if (parseInt(cachedCards[i].getAttribute('data-timestamp')) === timestamp) {
+                            currentCardIndex = i;
+                            foundInCached = true;
+                            break;
+                        }
+                    }
+                    if (!foundInCached) return;
+
+                    let nextCardIndex = currentCardIndex + 1;
+                    while (nextCardIndex < cachedCards.length) {
+                        const nextCard = cachedCards[nextCardIndex];
+                        const nextCardTime = parseInt(nextCard.getAttribute('data-timestamp'));
+                        const nextLine = subtitlesData.find(line => line.timestamp === nextCardTime);
+                        if (nextLine) {
+                            const nextSpk = nextLine.speaker || '-';
+                            if (filterState.selectedSpeakers.has(nextSpk)) {
+                                mediaEngine.setCurrentTime(nextCardTime / 1000);
+                                mediaEngine.play();
+                                return;
+                            }
+                        }
+                        nextCardIndex++;
+                    }
+                    return;
+                }
+
+                autoScrollEnabled = true;
+                userScrolling = false;
+
+                let scrollIndex = lineIndex;
+                if (filteredChapterIndex >= 0) {
+                    for (let i = 0; i < cachedCards.length; i++) {
+                        const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));
+                        if (cardTime === timestamp) { scrollIndex = i; break; }
+                    }
+                }
+
+                scrollToCard(scrollIndex, true);
+                if (mediaEngine && mediaEngine.hasMedia()) {
+                    mediaEngine.setCurrentTime(timestamp / 1000);
+                    mediaEngine.play();
+                }
+            }
+        }
+    });
+
+    container.addEventListener('mouseover', function (e) {
+        const vocabEl = e.target.closest('.ai-vocab');
+        if (vocabEl) { showTooltip(vocabEl); highlightSameWords(vocabEl, true); }
+    });
+
+    container.addEventListener('mouseout', function (e) {
+        const vocabEl = e.target.closest('.ai-vocab');
+        if (vocabEl) { hideTooltip(); highlightSameWords(vocabEl, false); }
+    });
+
+    container.addEventListener('dblclick', function (e) {
+        const cardEl = e.target.closest('.subtitle-card');
+        if (cardEl) toggleEditMode(cardEl);
+    });
+
+    container.addEventListener('contextmenu', function (e) {
+        const wordEl = e.target.closest('.word');
+        if (wordEl) {
+            const range = document.createRange();
+            const selection = window.getSelection();
+            range.selectNode(wordEl);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Edit Mode
+// ============================================================
+function toggleEditMode(card = null) {
+    let targetCard = card;
+
+    if (!targetCard) {
+        const existingEditor = subtitlesContainer.querySelector('.line-editor');
+        if (existingEditor) { existingEditor.remove(); return; }
+        targetCard = subtitlesContainer.querySelector('.subtitle-card:first-child');
+    }
+
+    if (!targetCard) return;
+
+    const existingEditor = targetCard.querySelector('.line-editor');
+    if (existingEditor) { existingEditor.remove(); return; }
+
+    if (mediaEngine.hasMedia()) mediaEngine.pause();
+
+    document.querySelectorAll('.line-editor').forEach(editor => editor.remove());
+
+    const lineIndex = parseInt(targetCard.dataset.lineIndex);
+    const lineData = subtitlesData[lineIndex];
+
+    let rubyText = '';
+    lineData.words.forEach(word => {
+        const surface = word.surface;
+        const reading = word.reading;
+        if (reading) { rubyText += `${surface}[${reading}]`; } else { rubyText += surface; }
+    });
+
+    const editorContainer = document.createElement('div');
+    editorContainer.className = 'line-editor';
+    editorContainer.style.marginTop = '10px';
+    editorContainer.style.padding = '15px';
+    editorContainer.style.backgroundColor = '#f8f9fa';
+    editorContainer.style.border = '1px solid #dee2e6';
+    editorContainer.style.borderRadius = '4px';
+    editorContainer.style.display = 'flex';
+    editorContainer.style.flexDirection = 'column';
+    editorContainer.style.gap = '15px';
+
+    editorContainer.addEventListener('click', function (e) { e.stopPropagation(); });
+    editorContainer.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
+    editorContainer.addEventListener('keydown', function (e) { e.stopPropagation(); });
+
+    function setupAutoExpandTextarea(textarea, initialValue) {
+        textarea.value = initialValue;
+        textarea.style.width = '100%';
+        textarea.style.minHeight = '45px';
+        textarea.style.padding = '8px';
+        textarea.style.border = '1px solid #ced4da';
+        textarea.style.borderRadius = '4px';
+        textarea.style.fontSize = '14px';
+        textarea.style.fontFamily = 'inherit';
+        textarea.setAttribute('lang', 'ja');
+        textarea.style.resize = 'none';
+        textarea.style.overflow = 'hidden';
+        textarea.style.whiteSpace = 'pre-wrap';
+        textarea.style.wordWrap = 'break-word';
+
+        function autoExpand() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 16 + 'px';
+        }
+        textarea.addEventListener('input', autoExpand);
+        textarea.addEventListener('change', autoExpand);
+        autoExpand.call(textarea);
+    }
+
+    const rubyEditorDiv = document.createElement('div');
+    rubyEditorDiv.innerHTML = '<strong>假名/原文编辑：</strong>';
+    rubyEditorDiv.style.marginBottom = '5px';
+    const rubyTextarea = document.createElement('textarea');
+    setupAutoExpandTextarea(rubyTextarea, rubyText);
+    rubyEditorDiv.appendChild(rubyTextarea);
+    editorContainer.appendChild(rubyEditorDiv);
+
+    const noteEditorDiv = document.createElement('div');
+    noteEditorDiv.innerHTML = '<strong>笔记/翻译编辑 (支持Markdown)：</strong>';
+    noteEditorDiv.style.marginBottom = '5px';
+    const noteTextarea = document.createElement('textarea');
+    let initialContent = lineData.translation || '';
+    if (lineData.notes) {
+        if (initialContent) initialContent = initialContent + '\n' + lineData.notes;
+        else initialContent = lineData.notes;
+    }
+    setupAutoExpandTextarea(noteTextarea, initialContent);
+
+    noteTextarea.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'b') { e.preventDefault(); insertMarkdownSyntax(this, '**', '**'); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === 'h') { e.preventDefault(); insertMarkdownSyntax(this, '==', '=='); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === 'u') { e.preventDefault(); insertMarkdownSyntax(this, '__', '__'); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === '`') { e.preventDefault(); insertMarkdownSyntax(this, '`', '`'); }
+    });
+
+    noteEditorDiv.appendChild(noteTextarea);
+    editorContainer.appendChild(noteEditorDiv);
+
+    const buttonContainer = document.createElement('div');
+    buttonContainer.style.display = 'flex';
+    buttonContainer.style.gap = '10px';
+    buttonContainer.style.marginTop = '10px';
+    buttonContainer.style.justifyContent = 'flex-start';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.textContent = '保存';
+    saveBtn.style.padding = '6px 12px';
+    saveBtn.style.backgroundColor = '#28a745';
+    saveBtn.style.color = 'white';
+    saveBtn.style.border = 'none';
+    saveBtn.style.borderRadius = '4px';
+    saveBtn.style.cursor = 'pointer';
+    saveBtn.addEventListener('click', function () {
+        saveEdit(lineIndex, rubyTextarea.value, noteTextarea.value);
+        editorContainer.remove();
+    });
+    buttonContainer.appendChild(saveBtn);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.textContent = '取消';
+    cancelBtn.style.padding = '6px 12px';
+    cancelBtn.style.backgroundColor = '#dc3545';
+    cancelBtn.style.color = 'white';
+    cancelBtn.style.border = 'none';
+    cancelBtn.style.borderRadius = '4px';
+    cancelBtn.style.cursor = 'pointer';
+    cancelBtn.addEventListener('click', function () { editorContainer.remove(); });
+    buttonContainer.appendChild(cancelBtn);
+
+    editorContainer.appendChild(buttonContainer);
+    targetCard.appendChild(editorContainer);
+    rubyTextarea.focus();
+
+    editorContainer.addEventListener('keydown', function (e) {
+        if (e.ctrlKey && (e.code === 'Enter' || e.key === 's')) {
+            saveEdit(lineIndex, rubyTextarea.value, noteTextarea.value);
+            editorContainer.remove();
+        }
+    });
+}
+
+function saveEdit(lineIndex, rubyText, noteText) {
+    const lineData = subtitlesData[lineIndex];
+    parseAndSaveRubyText(lineIndex, rubyText);
+
+    const lines = noteText.split('\n').filter(line => line.trim() !== '');
+    if (lines.length > 0) {
+        lineData.translation = lines[0];
+        if (lines.length > 1) lineData.notes = lines.slice(1).join('\n');
+        else lineData.notes = '';
+    } else {
+        lineData.translation = '';
+        lineData.notes = '';
+    }
+
+    updateCardDOM(lineIndex);
+}
+
+function parseAndSaveRubyText(lineIndex, rubyText) {
+    const lineData = subtitlesData[lineIndex];
+    lineData.words.forEach(word => { word.reading = ""; });
+
+    let remainingText = rubyText.trim();
+    for (let i = 0; i < lineData.words.length; i++) {
+        const word = lineData.words[i];
+        const surface = word.surface;
+        remainingText = remainingText.trim();
+
+        if (remainingText.startsWith(surface)) {
+            remainingText = remainingText.substring(surface.length);
+            const nextOpenBracket = remainingText.trim().indexOf('[');
+
+            if (nextOpenBracket === 0) {
+                remainingText = remainingText.trim();
+                const closeBracket = remainingText.indexOf(']');
+                if (closeBracket !== -1) {
+                    const newReading = remainingText.substring(1, closeBracket);
+                    word.reading = newReading;
+                    word.need_annotation = true;
+                    remainingText = remainingText.substring(closeBracket + 1);
+                }
+            } else {
+                word.need_annotation = false;
+            }
+        }
+    }
+}
+
+function updateCardDOM(lineIndex) {
+    const card = document.querySelector(`.subtitle-card[data-line-index="${lineIndex}"]`);
+    if (!card) return;
+
+    const line = subtitlesData[lineIndex];
+
+    let wordsEl = card.querySelector('.subtitle-words');
+    if (!wordsEl) {
+        wordsEl = document.createElement('div');
+        wordsEl.className = 'subtitle-words';
+        card.prepend(wordsEl);
+    }
+    wordsEl.innerHTML = '';
+
+    if (!line.words || line.words.length === 0) {
+        const textEl = document.createElement("span");
+        textEl.className = "word";
+        textEl.textContent = line.text;
+        textEl.style.padding = "2px 4px";
+        wordsEl.appendChild(textEl);
+    } else {
+        line.words.forEach((word, wordIndex) => {
+            const wordEl = document.createElement("span");
+            wordEl.className = "word";
+            if (word.surface && word.surface.length === 1) wordEl.classList.add("single-char");
+
+            const timestamp = word.timestamp || line.timestamp;
+            wordEl.dataset.timestamp = timestamp;
+            wordEl.dataset.lineIndex = lineIndex;
+            wordEl.dataset.wordIndex = wordIndex;
+
+            if (word.is_vocab) {
+                wordEl.classList.add('ai-vocab');
+                if (word.vocab_meaning) wordEl.setAttribute('data-meaning', word.vocab_meaning);
+                if (word.vocab_prototype) wordEl.setAttribute('data-prototype', word.vocab_prototype);
+                if (word.vocab_level) wordEl.setAttribute('data-level', word.vocab_level);
+            }
+            if (word.jlpt && word.jlpt !== '0' && word.jlpt !== 'Unknown') wordEl.classList.add('jlpt-' + word.jlpt.toLowerCase());
+            if (word.is_grammar) wordEl.classList.add('grammar-tag');
+
+            if (word.reading && (currentLanguage === 'ja' || currentLanguage === undefined)) {
+                const readingEl = document.createElement("span");
+                readingEl.className = "reading";
+                readingEl.textContent = word.reading;
+                wordEl.appendChild(readingEl);
+            }
+
+            const posBgEl = document.createElement("span");
+            posBgEl.className = "pos-bg";
+            if (currentLanguage === 'en' || word.pos === 'EN' || word.pos === 'Punctuation') {
+                posBgEl.style.backgroundColor = 'transparent';
+            } else {
+                posBgEl.style.backgroundColor = posColors[word.pos] || posColors["その他"];
+            }
+
+            const surfaceEl = document.createElement("span");
+            surfaceEl.className = "surface";
+            surfaceEl.textContent = word.surface;
+            posBgEl.appendChild(surfaceEl);
+            wordEl.appendChild(posBgEl);
+            wordsEl.appendChild(wordEl);
+        });
+    }
+
+    let translationBox = card.querySelector('.subtitle-translation-box');
+    const oldTranslationEl = card.querySelector('.subtitle-translation:not(.subtitle-translation-box .subtitle-translation)');
+    if (oldTranslationEl && !translationBox) oldTranslationEl.remove();
+
+    if (!translationBox) {
+        translationBox = document.createElement('div');
+        translationBox.className = 'subtitle-translation-box';
+        card.appendChild(translationBox);
+    }
+
+    let translationEl = translationBox.querySelector('.subtitle-translation');
+    if (!translationEl) {
+        translationEl = document.createElement('div');
+        translationEl.className = 'subtitle-translation';
+        translationBox.appendChild(translationEl);
+    }
+    translationEl.innerHTML = line.translation ? simpleMarkdown(line.translation) : '';
+
+    let notesEl = translationBox.querySelector('.subtitle-notes');
+    if (line.notes) {
+        if (!notesEl) {
+            notesEl = document.createElement('div');
+            notesEl.className = 'subtitle-notes';
+            translationBox.appendChild(notesEl);
+        }
+        notesEl.innerHTML = '';
+        const noteLines = line.notes.split('\n');
+        noteLines.forEach(noteLine => {
+            if (noteLine.trim()) {
+                const noteLineEl = document.createElement('div');
+                noteLineEl.className = 'note-line';
+                noteLineEl.innerHTML = simpleMarkdown(noteLine);
+                notesEl.appendChild(noteLineEl);
+            }
+        });
+    } else {
+        if (notesEl) notesEl.remove();
+    }
+
+    if (!line.translation && !line.notes) {
+        if (translationBox) translationBox.remove();
+    }
+}
+
+// ============================================================
+// DOMAIN: Player Controls
+// ============================================================
+const playBtn = document.getElementById('custom-play-btn');
+const seekBar = document.getElementById('seek-bar');
+const currentTimeEl = document.getElementById('current-time');
+const totalTimeEl = document.getElementById('total-time');
+
+if (playBtn) {
+    playBtn.addEventListener('click', function () {
+        mediaEngine.togglePlay();
+    });
+}
+
+if (seekBar) {
+    seekBar.addEventListener('input', function () {
+        if (mediaEngine.hasMedia()) {
+            const duration = mediaEngine.getDuration();
+            if (duration > 0) {
+                const time = mapFilteredToGlobalTime(this.value);
+                mediaEngine.setCurrentTime(time);
+                if (currentTimeEl) currentTimeEl.textContent = formatTime(time);
+                updateSliderBackground(this.value);
+                autoScrollEnabled = true;
+                userScrolling = false;
+                if (scrollTimeout) clearTimeout(scrollTimeout);
+                updateSubtitleHighlight();
+            }
+        }
+    });
+}
+
+function updateUI() {
+    if (!mediaEngine.hasMedia()) return;
+    const duration = mediaEngine.getDuration();
+    if (!duration) return;
+
+    const currentTime = mediaEngine.getCurrentTime();
+
+    if (filteredChapterIndex >= 0 && chapterEndTime > 0) {
+        if (currentTime >= chapterEndTime) {
+            mediaEngine.pause();
+            mediaEngine.setCurrentTime(chapterEndTime);
+            return;
+        }
+    }
+
+    const percent = mapGlobalToFilteredProgress(currentTime);
+
+    if (seekBar) {
+        seekBar.value = percent;
+        updateSliderBackground(percent);
+    }
+    if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
+
+    const totalTimeEl = document.getElementById('total-time');
+    if (totalTimeEl) {
+        if (filteredChapterIndex >= 0 && chapterEndTime > 0) {
+            totalTimeEl.textContent = formatTime(chapterEndTime);
+        } else {
+            totalTimeEl.textContent = formatTime(duration);
+        }
+    }
+}
+
+function updatePlayState() {
+    if (!playBtn) return;
+    if (!mediaEngine.isPaused()) {
+        playBtn.innerHTML = '<span class="btn-icon">⏸</span>';
+    } else {
+        playBtn.innerHTML = '<span class="btn-icon">▶</span>';
+    }
+}
+
+function updateSliderBackground(value) {
+    if (!seekBar) return;
+    const isDarkMode = document.body.classList.contains('dark-mode');
+    if (isDarkMode) {
+        seekBar.style.background = `linear-gradient(to right, #C4A77D ${value}%, rgba(150, 130, 110, 0.3) ${value}%)`;
+    } else {
+        seekBar.style.background = `linear-gradient(to right, #C4A77D ${value}%, rgba(210, 180, 140, 0.4) ${value}%)`;
+    }
+}
+
+function updateMediaInfo() {
+    if (!mediaEngine.hasMedia()) return;
+    const duration = mediaEngine.getDuration();
+
+    if (filteredChapterIndex >= 0 && chapterEndTime > 0) {
+        const totalTimeEl = document.getElementById('total-time');
+        if (totalTimeEl) totalTimeEl.textContent = formatTime(chapterEndTime);
+    } else if (duration) {
+        const totalTimeEl = document.getElementById('total-time');
+        if (totalTimeEl) totalTimeEl.textContent = formatTime(duration);
+    }
+}
+
+function handleMediaEnded() {
+}
+
+// ============================================================
+// DOMAIN: Volume Control
+// ============================================================
+const volumeSlider = document.getElementById('volume-slider');
+const muteBtn = document.getElementById('mute-btn');
+const volumeIcon = document.getElementById('volume-icon');
+
+function updateVolumeIcon(volume, muted) {
+    if (!volumeIcon) return;
+    if (muted || volume === 0) {
+        volumeIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+    } else if (volume < 0.5) {
+        volumeIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>';
+    } else {
+        volumeIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>';
+    }
+}
+
+if (volumeSlider) {
+    volumeSlider.addEventListener('input', function () {
+        isMutedByMask = false;
+        const val = parseFloat(this.value);
+        mediaEngine.setVolume(val);
+        const isZero = (val === 0);
+        mediaEngine.setMuted(isZero);
+        if (val > 0) lastVolume = val;
+        updateVolumeIcon(val, isZero);
+    });
+}
+
+if (muteBtn) {
+    muteBtn.addEventListener('click', function () {
+        isMutedByMask = false;
+        const isMuted = mediaEngine.getMuted();
+        if (isMuted) {
+            mediaEngine.setMuted(false);
+            let currentVol = mediaEngine.getVolume();
+            if (currentVol === 0) {
+                currentVol = (lastVolume > 0) ? lastVolume : 0.5;
+                mediaEngine.setVolume(currentVol);
+            }
+            if (volumeSlider) volumeSlider.value = currentVol;
+            updateVolumeIcon(currentVol, false);
+        } else {
+            mediaEngine.setMuted(true);
+            if (volumeSlider) volumeSlider.value = 0;
+            updateVolumeIcon(0, true);
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Playback Rate
+// ============================================================
+function setPlaybackRate(rate) {
+    mediaEngine.setPlaybackRate(rate);
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+    if (speedSlider) speedSlider.value = rate;
+    if (speedVal) speedVal.textContent = rate.toFixed(1) + "x";
+}
+
+const speedSlider = document.getElementById('speed-slider');
+const speedVal = document.getElementById('speed-val');
+
+if (speedSlider) {
+    speedSlider.addEventListener('input', function () {
+        const val = parseFloat(this.value);
+        setPlaybackRate(val);
+        if (speedVal) speedVal.textContent = val.toFixed(1) + 'x';
+    });
+}
+
+const resetSpeedBtn = document.getElementById('reset-speed-btn');
+if (resetSpeedBtn) {
+    resetSpeedBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (speedSlider) {
+            speedSlider.value = 1.0;
+            setPlaybackRate(1.0);
+            if (speedVal) speedVal.textContent = '1.0x';
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Font Size / Width Controls
+// ============================================================
+const fontSizeSlider = document.getElementById('font-size-slider-display');
+document.documentElement.style.setProperty('--card-scale', fontSizeSlider ? fontSizeSlider.value : 1.0);
+
+if (fontSizeSlider) {
+    const fontSizeValue = document.getElementById('font-size-value-display');
+    fontSizeSlider.addEventListener('input', function () {
+        document.documentElement.style.setProperty('--card-scale', this.value);
+        if (fontSizeValue) fontSizeValue.textContent = parseFloat(this.value).toFixed(1);
+    });
+    if (fontSizeValue) fontSizeValue.textContent = parseFloat(fontSizeSlider.value).toFixed(1);
+}
+
+const resetFontSizeBtn = document.getElementById('reset-font-size-btn-display');
+if (resetFontSizeBtn) {
+    resetFontSizeBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (fontSizeSlider) {
+            fontSizeSlider.value = 1.0;
+            document.documentElement.style.setProperty('--card-scale', '1.0');
+            const fontSizeValue = document.getElementById('font-size-value-display');
+            if (fontSizeValue) fontSizeValue.textContent = '1.0';
+        }
+    });
+}
+
+const widthSlider = document.getElementById('width-slider-display');
+const widthValue = document.getElementById('width-value-display');
+
+if (widthSlider) {
+    function updateWidth(val) {
+        document.documentElement.style.setProperty('--card-max-width', val + 'px');
+        if (widthValue) widthValue.textContent = val + 'px';
+    }
+    widthSlider.addEventListener('input', function () { updateWidth(this.value); });
+    updateWidth(widthSlider.value);
+}
+
+const resetWidthBtn = document.getElementById('reset-width-btn-display');
+if (resetWidthBtn) {
+    resetWidthBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (widthSlider) {
+            widthSlider.value = 800;
+            document.documentElement.style.setProperty('--card-max-width', '800px');
+            if (widthValue) widthValue.textContent = '800px';
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Display Settings (Checkboxes)
+// ============================================================
+const syncPiPBodyClasses = () => {};
+
+const showRubyCheckbox = document.getElementById('show-ruby-checkbox');
+const showTranslationCheckbox = document.getElementById('show-translation-checkbox');
+const showNotesCheckbox = document.getElementById('show-notes-checkbox');
+const showPosColorCheckbox = document.getElementById('show-pos-color-checkbox');
+const showUnderlineCheckbox = document.getElementById('show-underline-checkbox');
+const showHighlightCheckbox = document.getElementById('show-highlight-checkbox');
+const recitationMaskCheckbox = document.getElementById('recitation-mask-checkbox');
+const maskShowReadingCheckbox = document.getElementById('mask-show-reading-checkbox');
+
+if (showRubyCheckbox) showRubyCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-ruby', !this.checked); syncToggleToStorage('showRuby', this.checked); });
+if (showTranslationCheckbox) showTranslationCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-translation', !this.checked); syncToggleToStorage('showTranslation', this.checked); });
+if (showNotesCheckbox) showNotesCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-notes', !this.checked); syncToggleToStorage('showNotes', this.checked); });
+if (showPosColorCheckbox) showPosColorCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-pos-color', !this.checked); syncToggleToStorage('showPosColor', this.checked); });
+if (showUnderlineCheckbox) showUnderlineCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-underline', !this.checked); syncToggleToStorage('showUnderline', this.checked); });
+if (showHighlightCheckbox) showHighlightCheckbox.addEventListener('change', function () { document.body.classList.toggle('hide-highlight', !this.checked); syncToggleToStorage('showHighlight', this.checked); });
+if (recitationMaskCheckbox) recitationMaskCheckbox.addEventListener('change', function () { document.body.classList.toggle('recitation-mode', this.checked); });
+if (maskShowReadingCheckbox) maskShowReadingCheckbox.addEventListener('change', function () { document.body.classList.toggle('mask-show-reading', this.checked); syncToggleToStorage('maskShowReading', this.checked); });
+
+// ============================================================
+// DOMAIN: Scroll / Highlight
+// ============================================================
+const handleUserScroll = () => {
+    if (ignoreNextScroll) return;
+    if (autoScrollEnabled) {
+        autoScrollEnabled = false;
+        userScrolling = true;
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+            autoScrollEnabled = true;
+            userScrolling = false;
+        }, SCROLL_LOCK_TIME);
+    }
+};
+
+function initGlobalScrollListeners() {
+    if (!subtitlesContainer) return;
+    subtitlesContainer.addEventListener("scroll", () => handleUserScroll(), { passive: true });
+    subtitlesContainer.addEventListener("wheel", () => handleUserScroll(), { passive: true });
+    subtitlesContainer.addEventListener("touchmove", () => handleUserScroll(), { passive: true });
+    subtitlesContainer.addEventListener("touchend", () => handleUserScroll(), { passive: true });
+}
+
+function updateCachedCards() {
+    cachedCards = Array.from(document.querySelectorAll(".subtitle-card"));
+}
+
+function _scrollToCardElement(cardEl) {
+    if (!cardEl || !subtitlesContainer) return;
+    if (!autoScrollEnabled || userScrolling) return;
+    const now = Date.now();
+    if (now - lastScrollTime < SCROLL_THROTTLE) return;
+    lastScrollTime = now;
+
+    const containerRect = subtitlesContainer.getBoundingClientRect();
+    const visibleHeight = containerRect.height;
+    const targetScrollTop = cardEl.offsetTop - (visibleHeight / 3);
+    subtitlesContainer.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+}
+
+function scrollToCard(index, force = false) {
+    if (index < 0 || index >= cachedCards.length) return;
+
+    const targetCard = cachedCards[index];
+    const shouldSkipReRender = filteredChapterIndex >= 0;
+    const reRenderNow = Date.now();
+
+    if (reRenderNow - lastReRenderTime < RERENDER_COOLDOWN) {
+    } else if (!shouldSkipReRender && !subtitlesContainer.contains(targetCard)) {
+        lastReRenderTime = reRenderNow;
+        const startIndex = Math.max(0, index - 20);
+        const endIndex = Math.min(allCardElements.length, index + 30);
+        subtitlesContainer.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+        for (let i = startIndex; i < endIndex; i++) fragment.appendChild(allCardElements[i]);
+        subtitlesContainer.appendChild(fragment);
+        renderedEndIndex = endIndex;
+
+        if (renderedEndIndex < allCardElements.length) {
+            if (scrollSentinel) scrollSentinel.remove();
+            scrollSentinel = document.createElement('div');
+            scrollSentinel.className = 'scroll-sentinel';
+            scrollSentinel.style.height = '20px';
+            scrollSentinel.style.width = '100%';
+            subtitlesContainer.appendChild(scrollSentinel);
+            if (observer) observer.observe(scrollSentinel);
+        }
+    }
+
+    const isJump = Math.abs(index - lastActiveLineIndex) > 5;
+    if (isJump) force = true;
+
+    if (force) { autoScrollEnabled = true; userScrolling = false; }
+    if (!force && (!autoScrollEnabled || userScrolling)) return;
+
+    const now = Date.now();
+    if (!force && now - lastScrollTime < SCROLL_THROTTLE) return;
+    lastScrollTime = now;
+
+    if (isRepeatMode) {
+        const containerRect = subtitlesContainer.getBoundingClientRect();
+        const cardRect = targetCard.getBoundingClientRect();
+        const relativeTop = cardRect.top - containerRect.top;
+        const relativeBottom = cardRect.bottom - containerRect.top;
+        const paddingTop = parseFloat(window.getComputedStyle(subtitlesContainer).paddingTop) || 0;
+        const paddingBottom = parseFloat(window.getComputedStyle(subtitlesContainer).paddingBottom) || 0;
+        const visibleHeight = containerRect.height - paddingTop - paddingBottom;
+        if (relativeTop >= 0 && relativeBottom <= visibleHeight) return;
+    }
+
+    const containerRect = subtitlesContainer.getBoundingClientRect();
+    const paddingTop = parseFloat(window.getComputedStyle(subtitlesContainer).paddingTop) || 0;
+    const paddingBottom = parseFloat(window.getComputedStyle(subtitlesContainer).paddingBottom) || 0;
+    const visibleHeight = containerRect.height - paddingTop - paddingBottom;
+
+    let targetScrollTop;
+    let totalHeight = 0;
+    for (const card of cachedCards) totalHeight += card.offsetHeight + 10;
+    const allCardsFit = totalHeight <= containerRect.height;
+
+    if (allCardsFit) {
+        targetScrollTop = targetCard.offsetTop - (visibleHeight / 3) + (targetCard.offsetHeight / 2) - paddingTop;
+    } else {
+        if (index === 0) {
+            targetScrollTop = 0;
+        } else if (index >= cachedCards.length - 2) {
+            const cardRect = targetCard.getBoundingClientRect();
+            const relativeTop = cardRect.top - containerRect.top;
+            const relativeBottom = cardRect.bottom - containerRect.top;
+            if (relativeTop >= 0 && relativeBottom <= visibleHeight) return;
+            targetScrollTop = targetCard.offsetTop + targetCard.offsetHeight - visibleHeight - paddingTop;
+        } else {
+            targetScrollTop = targetCard.offsetTop - (visibleHeight / 3);
+        }
+    }
+
+    if (filteredChapterIndex >= 0) {
+        const currentScrollTop = subtitlesContainer.scrollTop;
+        if (Math.abs(targetScrollTop - currentScrollTop) < 10) return;
+    }
+
+    ignoreNextScroll = true;
+    subtitlesContainer.scrollTo({ top: Math.max(0, targetScrollTop), behavior: "smooth" });
+    setTimeout(() => { ignoreNextScroll = false; }, 500);
+}
+
+function clearAllHighlights() {
+    document.querySelectorAll('.subtitle-card.active').forEach(card => card.classList.remove('active'));
+    document.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
+    lastActiveLineIndex = -1;
+}
+
+function updateSubtitleHighlight() {
+    if (!mediaEngine.hasMedia()) return;
+
+    const currentTime = mediaEngine.getCurrentTime() * 1000;
+    let activeLineIndex = -1;
+    let activeWordIndex = -1;
+
+    let foundActive = -1;
+    for (let i = 0; i < subtitlesData.length; i++) {
+        if (currentTime >= subtitlesData[i].timestamp) foundActive = i;
+        else break;
+    }
+
+    if (foundActive !== -1 && filterState.selectedSpeakers) {
+        const line = subtitlesData[foundActive];
+        const spk = line.speaker || '-';
+        if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) {
+            if (!mediaEngine.isPaused()) {
+                if (!window.speakerFilterSkipTime || (currentTime - window.speakerFilterSkipTime) > 500) {
+                    let currentCardIndex = -1;
+                    for (let i = 0; i < cachedCards.length; i++) {
+                        if (parseInt(cachedCards[i].getAttribute('data-timestamp')) === line.timestamp) {
+                            currentCardIndex = i;
+                            break;
+                        }
+                    }
+                    if (currentCardIndex === -1) {
+                        for (let i = 0; i < cachedCards.length; i++) {
+                            const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp')) / 1000;
+                            if (cardTime > currentTime / 1000) { currentCardIndex = i; break; }
+                        }
+                    }
+                    let nextCardIndex = currentCardIndex + 1;
+                    while (nextCardIndex < cachedCards.length) {
+                        const nextCard = cachedCards[nextCardIndex];
+                        const nextCardTime = parseInt(nextCard.getAttribute('data-timestamp'));
+                        const nextLine = subtitlesData.find(line => line.timestamp === nextCardTime);
+                        if (nextLine) {
+                            const nextSpk = nextLine.speaker || '-';
+                            if (filterState.selectedSpeakers.has(nextSpk)) {
+                                window.speakerFilterSkipTime = currentTime;
+                                mediaEngine.setCurrentTime(nextCardTime / 1000);
+                                mediaEngine.play();
+                                return;
+                            }
+                        }
+                        nextCardIndex++;
+                    }
+                    mediaEngine.pause();
+                }
+            }
+            return;
+        }
+    }
+
+    document.querySelectorAll('.subtitle-card.active').forEach(card => card.classList.remove('active'));
+    document.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
+
+    let filteredActiveLineIndex = -1;
+    for (let i = 0; i < subtitlesData.length; i++) {
+        const line = subtitlesData[i];
+        if (filteredChapterIndex >= 0) {
+            const lineTime = line.timestamp / 1000;
+            const lineEndTime = i < subtitlesData.length - 1 ? subtitlesData[i + 1].timestamp / 1000 : chapterEndTime;
+            if (!isInFilteredChapter(lineTime, lineEndTime)) continue;
+        }
+
+        if (currentTime >= line.timestamp) {
+            activeLineIndex = i;
+            for (let j = 0; j < cachedCards.length; j++) {
+                const cardTime = parseInt(cachedCards[j].getAttribute('data-timestamp'));
+                if (cardTime === line.timestamp) { filteredActiveLineIndex = j; break; }
+            }
+            for (let j = 0; j < line.words.length; j++) {
+                const word = line.words[j];
+                if (currentTime >= word.timestamp) activeWordIndex = j;
+                else break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    const cardIndexToUse = filteredChapterIndex >= 0 ? filteredActiveLineIndex : activeLineIndex;
+
+    cachedCards.forEach(card => {
+        card.classList.remove('active');
+        card.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
+    });
+
+    let activeCard = null;
+    if (activeLineIndex >= 0) {
+        activeCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${activeLineIndex}"]`);
+        if (!activeCard) activeCard = cachedCards.find(c => parseInt(c.getAttribute('data-line-index')) === activeLineIndex);
+    }
+
+    if (activeCard) {
+        activeCard.classList.add("active");
+
+        if (cardIndexToUse !== lastActiveLineIndex) {
+            try {
+                const isMasked = activeCard.classList.contains('speaker-masked');
+                if (isMasked && isMuteOnSpeakerMask) {
+                    if (!mediaEngine.getMuted()) {
+                        mediaEngine.setMuted(true);
+                        isMutedByMask = true;
+                        if (muteBtn) {
+                            updateVolumeIcon(mediaEngine.getVolume(), true);
+                            if (volumeSlider) volumeSlider.value = 0;
+                        }
+                    }
+                } else {
+                    if (isMutedByMask) {
+                        mediaEngine.setMuted(false);
+                        isMutedByMask = false;
+                        if (lastVolume > 0) {
+                            mediaEngine.setVolume(lastVolume);
+                            if (volumeSlider) volumeSlider.value = lastVolume;
+                            updateVolumeIcon(lastVolume, false);
+                        } else {
+                            mediaEngine.setVolume(0.5);
+                            if (volumeSlider) volumeSlider.value = 0.5;
+                            updateVolumeIcon(0.5, false);
+                        }
+                    }
+                }
+            } catch (e) { console.warn("Auto-mute error:", e); }
+        }
+
+        const activeOutline = document.getElementById(`outline-line-${activeLineIndex}`);
+        if (activeOutline && !activeOutline.classList.contains('active')) {
+            document.querySelectorAll('.outline-item.active').forEach(el => el.classList.remove('active'));
+            activeOutline.classList.add('active');
+        }
+
+        document.querySelectorAll('.study-item.active').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll(`.study-item[data-line-idx="${activeLineIndex}"]`).forEach(el => el.classList.add('active'));
+
+        if (activeCard) {
+            const cardIdx = cachedCards.indexOf(activeCard);
+            if (cardIdx >= 0) scrollToCard(cardIdx);
+            else _scrollToCardElement(activeCard);
+        }
+
+        const drawerPanel = document.getElementById('drawer-panel');
+        const isDrawerOpen = drawerPanel && drawerPanel.classList.contains('open');
+        if (isDrawerOpen && !userScrollingSidebar) {
+            if (activeOutline) activeOutline.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const activeStudyItem = document.querySelector('.study-item.active');
+            if (activeStudyItem) activeStudyItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        lastActiveLineIndex = activeLineIndex;
+
+        if (activeWordIndex >= 0) {
+            const words = activeCard.querySelectorAll(".word");
+            const activeWord = words[activeWordIndex];
+            if (activeWord) activeWord.classList.add("active");
+        }
+    }
+
+    if (isRepeatMode && currentTime >= repeatEnd) {
+        let lastCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${lastActiveLineIndex}"]`);
+        if (lastCard) {
+            lastCard.classList.remove("active");
+            lastCard.querySelectorAll(".word.active").forEach(w => w.classList.remove("active"));
+        }
+        mediaEngine.setCurrentTime(repeatStart / 1000);
+        if (mediaEngine.isPaused()) mediaEngine.play();
+        setTimeout(() => updateSubtitleHighlight(), 150);
+    }
+}
+
+// ============================================================
+// DOMAIN: Repeat Mode
+// ============================================================
+const repeatBtn = document.getElementById('repeat-btn');
+
+function toggleRepeatMode() {
+    isRepeatMode = !isRepeatMode;
+    if (repeatBtn) repeatBtn.classList.toggle('active', isRepeatMode);
+
+    const repeatBadge = document.getElementById('repeat-timer-badge');
+    if (isRepeatMode) {
+        if (repeatBadge) repeatBadge.style.display = 'block';
+        const hasMedia = mediaEngine.hasMedia();
+        repeatStart = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
+        repeatEnd = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
+        updateRepeatInfo();
+    } else {
+        if (repeatBadge) repeatBadge.style.display = 'none';
+        cachedCards.forEach(card => card.classList.remove('repeat-mode'));
+    }
+}
+
+function updateRepeatInfo() {
+    const repeatBadge = document.getElementById('repeat-timer-badge');
+    const repeatStartEl = repeatBadge ? repeatBadge.querySelector('#repeat-start') : null;
+    const repeatEndEl = repeatBadge ? repeatBadge.querySelector('#repeat-end') : null;
+
+    if (repeatBadge && repeatStartEl && repeatEndEl) {
+        repeatStartEl.textContent = formatTime(repeatStart / 1000);
+        repeatEndEl.textContent = formatTime(repeatEnd / 1000);
+    }
+}
+
+function setRepeatInterval(start, end, cardIndex) {
+    repeatStart = start;
+    repeatEnd = end;
+    repeatCardIndex = cardIndex;
+    updateRepeatInfo();
+
+    if (mediaEngine.hasMedia()) {
+        mediaEngine.setCurrentTime(start / 1000);
+        mediaEngine.play();
+
+        if (lastActiveLineIndex !== -1 && cachedCards[lastActiveLineIndex]) {
+            cachedCards[lastActiveLineIndex].classList.remove("active");
+            cachedCards[lastActiveLineIndex].querySelectorAll(".word.active").forEach(w => w.classList.remove("active"));
+        }
+    }
+
+    cachedCards.forEach((card, index) => {
+        if (index === cardIndex) card.classList.add('repeat-mode');
+        else card.classList.remove('repeat-mode');
+    });
+}
+
+if (repeatBtn) repeatBtn.addEventListener("click", toggleRepeatMode);
+
+// ============================================================
+// DOMAIN: Sentence Navigation
+// ============================================================
+function jumpToSentence(direction) {
+    if (!mediaEngine.hasMedia()) return;
+    const duration = mediaEngine.getDuration();
+    if (!duration || !subtitlesData) return;
+
+    const currentTime = mediaEngine.getCurrentTime() * 1000;
+    let currentIndex = -1;
+
+    for (let i = 0; i < subtitlesData.length; i++) {
+        if (currentTime >= subtitlesData[i].timestamp) {
+            if (i === subtitlesData.length - 1 || currentTime < subtitlesData[i + 1].timestamp) {
+                currentIndex = i;
+                break;
+            }
+        }
+    }
+
+    if (filteredChapterIndex >= 0 || (filterState.selectedSpeakers && !isSpeakerMaskMode)) {
+        const visibleIndices = [];
+        for (let i = 0; i < subtitlesData.length; i++) {
+            const line = subtitlesData[i];
+            if (filteredChapterIndex >= 0) {
+                const lineTime = line.timestamp / 1000;
+                const lineEndTime = i < subtitlesData.length - 1 ? subtitlesData[i + 1].timestamp / 1000 : chapterEndTime;
+                if (!isInFilteredChapter(lineTime, lineEndTime)) continue;
+            }
+            if (filterState.selectedSpeakers) {
+                const spk = line.speaker || '-';
+                if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) continue;
+            }
+            visibleIndices.push(i);
+        }
+
+        let visiblePosition = -1;
+        for (let i = 0; i < visibleIndices.length; i++) {
+            if (visibleIndices[i] === currentIndex) { visiblePosition = i; break; }
+        }
+
+        if (visiblePosition === -1) {
+            if (direction === -1) {
+                for (let i = currentIndex - 1; i >= 0; i--) {
+                    if (visibleIndices.includes(i)) { visiblePosition = visibleIndices.indexOf(i); break; }
+                }
+            } else {
+                for (let i = currentIndex + 1; i < subtitlesData.length; i++) {
+                    if (visibleIndices.includes(i)) { visiblePosition = visibleIndices.indexOf(i); break; }
+                }
+            }
+        }
+
+        let targetPosition = visiblePosition + direction;
+        if (targetPosition < 0) targetPosition = 0;
+        if (targetPosition >= visibleIndices.length) targetPosition = visibleIndices.length - 1;
+
+        const targetIndex = visibleIndices[targetPosition];
+        const targetTime = subtitlesData[targetIndex].timestamp / 1000;
+        mediaEngine.setCurrentTime(targetTime);
+        updateSelectedCard(filteredChapterIndex >= 0 ? targetPosition : targetIndex);
+    } else {
+        let targetIndex = currentIndex + direction;
+        if (targetIndex < 0) targetIndex = 0;
+        if (targetIndex >= subtitlesData.length) targetIndex = subtitlesData.length - 1;
+        const targetTime = subtitlesData[targetIndex].timestamp / 1000;
+        mediaEngine.setCurrentTime(targetTime);
+        updateSelectedCard(targetIndex);
+    }
+}
+
+function updateSelectedCard(index) {
+    if (index < 0) index = 0;
+    const targetCards = cachedCards && cachedCards.length > 0 ? cachedCards : cards;
+    if (index >= targetCards.length) index = targetCards.length - 1;
+    currentCardIndex = index;
+    const currentCard = targetCards[currentCardIndex];
+    if (currentCard && subtitlesContainer) {
+        const containerRect = subtitlesContainer.getBoundingClientRect();
+        const targetScrollTop = currentCard.offsetTop - (containerRect.height / 2) + (currentCard.offsetHeight / 2);
+        subtitlesContainer.scrollTo({ top: Math.max(0, targetScrollTop), behavior: "smooth" });
+    }
+}
+
+const prevSentenceBtn = document.getElementById('prev-sentence-btn');
+if (prevSentenceBtn) prevSentenceBtn.addEventListener('click', () => jumpToSentence(-1));
+
+const nextSentenceBtn = document.getElementById('next-sentence-btn');
+if (nextSentenceBtn) nextSentenceBtn.addEventListener('click', () => jumpToSentence(1));
+
+// ============================================================
+// DOMAIN: Keyboard Shortcuts
+// ============================================================
+const keyboardIndicator = document.getElementById("keyboard-indicator");
+
+function showKeyboardIndicator() {
+    keyboardControlActive = true;
+    if (keyboardIndicator) {
+        keyboardIndicator.classList.remove("hidden");
+        if (keyboardIndicatorTimeout) clearTimeout(keyboardIndicatorTimeout);
+        keyboardIndicatorTimeout = setTimeout(() => { keyboardIndicator.classList.add("hidden"); }, 3000);
+    }
+}
+
+document.addEventListener("keydown", function (e) {
+    const isInputFocused = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
+
+    if (e.ctrlKey && e.key === 'e') {
+        e.preventDefault();
+        toggleEditMode();
+        return;
+    }
+
+    if (e.key === ' ') {
+        if (isInputFocused) return;
+        e.preventDefault();
+        mediaEngine.togglePlay();
+        return;
+    }
+
+    if (cards.length === 0) { initCards(); if (cards.length === 0) return; }
+    if (!isInputFocused) showKeyboardIndicator();
+    if (isInputFocused) return;
+
+    switch (e.key) {
+        case "ArrowUp":
+            if (e.ctrlKey) {
+                e.preventDefault();
+                autoScrollEnabled = true; userScrolling = false;
+                if (mediaEngine.hasMedia()) {
+                    const currentTime = mediaEngine.getCurrentTime() * 1000;
+                    for (let i = subtitlesData.length - 1; i >= 0; i--) {
+                        if (subtitlesData[i].timestamp < currentTime - 1000) { mediaEngine.setCurrentTime(subtitlesData[i].timestamp / 1000); break; }
+                    }
+                }
+            } else { e.preventDefault(); updateSelectedCard(currentCardIndex - 1); }
+            break;
+        case "ArrowDown":
+            if (e.ctrlKey) {
+                e.preventDefault();
+                autoScrollEnabled = true; userScrolling = false;
+                if (mediaEngine.hasMedia()) {
+                    const currentTime = mediaEngine.getCurrentTime() * 1000;
+                    for (let i = 0; i < subtitlesData.length; i++) {
+                        if (subtitlesData[i].timestamp > currentTime + 1000) { mediaEngine.setCurrentTime(subtitlesData[i].timestamp / 1000); break; }
+                    }
+                }
+            } else { e.preventDefault(); updateSelectedCard(currentCardIndex + 1); }
+            break;
+        case "ArrowLeft":
+            e.preventDefault();
+            autoScrollEnabled = true; userScrolling = false;
+            if (mediaEngine.hasMedia()) {
+                const currentTime = mediaEngine.getCurrentTime();
+                mediaEngine.setCurrentTime(Math.max(0, currentTime - 5));
+            }
+            break;
+        case "ArrowRight":
+            e.preventDefault();
+            autoScrollEnabled = true; userScrolling = false;
+            if (mediaEngine.hasMedia()) {
+                const currentTime = mediaEngine.getCurrentTime();
+                const duration = mediaEngine.getDuration();
+                mediaEngine.setCurrentTime(Math.min(duration, currentTime + 5));
+            }
+            break;
+    }
+});
+
+// ============================================================
+// DOMAIN: Drawer / Tabs
+// ============================================================
+function toggleDrawer(show) {
+    const drawerPanel = document.getElementById('drawer-panel');
+    const drawerOverlay = document.getElementById('drawer-overlay');
+
+    if (show) {
+        userScrollingSidebar = false;
+        if (drawerPanel) drawerPanel.classList.add("open");
+        if (drawerOverlay) drawerOverlay.classList.add("open");
+        setTimeout(() => {
+            const activeItem = document.querySelector('#outline-container .outline-item.active');
+            if (activeItem) activeItem.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }, 320);
+    } else {
+        if (drawerPanel) drawerPanel.classList.remove("open");
+        if (drawerOverlay) drawerOverlay.classList.remove("open");
+    }
+}
+
+function switchTab(tabName, btnElement) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    if (btnElement) btnElement.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    const tabEl = document.getElementById('tab-' + tabName);
+    if (tabEl) tabEl.classList.add('active');
+}
+
+function setupSidebarScrollListeners() {
+    const dp = document.getElementById('drawer-panel');
+    if (dp) {
+        dp.addEventListener('scroll', () => {
+            if (ignoreSidebarScroll) return;
+            userScrollingSidebar = true;
+        }, { passive: true });
+    }
+    ['tab-outline', 'tab-study'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('scroll', () => { if (ignoreSidebarScroll) return; userScrollingSidebar = true; }, { passive: true });
+    });
+}
+
+setupSidebarScrollListeners();
+
+const moreBtn = document.getElementById("more-btn");
+if (moreBtn) moreBtn.addEventListener("click", () => toggleDrawer(true));
+
+// ============================================================
+// DOMAIN: Outline
+// ============================================================
+function generateOutline() {
+    const container = document.getElementById('outline-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    subtitlesData.forEach((line, index) => {
+        const item = document.createElement('div');
+        item.className = 'outline-item';
+        item.id = `outline-line-${index}`;
+
+        item.onclick = (e) => {
+            e.stopPropagation();
+            let scrollIndex = index;
+            if (filteredChapterIndex >= 0) {
+                const line = subtitlesData[index];
+                if (line) {
+                    for (let i = 0; i < cachedCards.length; i++) {
+                        const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));
+                        if (cardTime === line.timestamp) { scrollIndex = i; break; }
+                    }
+                }
+            }
+            scrollToCard(scrollIndex, true);
+
+            if (cachedCards[scrollIndex]) {
+                const card = cachedCards[scrollIndex];
+                card.classList.remove('highlight-flash');
+                void card.offsetWidth;
+                card.classList.add('highlight-flash');
+                setTimeout(() => card.classList.remove('highlight-flash'), 1500);
+            }
+
+            if (mediaEngine.hasMedia()) {
+                const duration = mediaEngine.getDuration();
+                if (duration > 0) {
+                    mediaEngine.setCurrentTime(line.timestamp / 1000);
+                    mediaEngine.play();
+                }
+            }
+        };
+
+        const lineNumber = (index + 1).toString();
+        const safeText = line.text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        item.innerHTML = `<span class="outline-time">${lineNumber}</span>${safeText}`;
+        container.appendChild(item);
+    });
+}
+
+// ============================================================
+// DOMAIN: Search
+// ============================================================
+const searchToggleBtn = document.getElementById('outline-search-toggle');
+const outlineSearchInput = document.getElementById('outline-search-input');
+const studySearchInput = document.getElementById('study-search-input');
+
+if (searchToggleBtn) searchToggleBtn.addEventListener('click', () => toggleSearchBox('outline'));
+
+if (outlineSearchInput) {
+    outlineSearchInput.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase();
+        const container = document.getElementById('outline-container');
+        if (!container) return;
+        container.querySelectorAll('.outline-item').forEach(item => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(query)) { item.style.display = ''; item.classList.remove('hidden'); }
+            else { item.style.display = 'none'; item.classList.add('hidden'); }
+        });
+    });
+}
+
+if (studySearchInput) {
+    studySearchInput.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase();
+        currentSearchQuery = query;
+        const container = document.getElementById('study-list');
+        if (!container) return;
+
+        const items = container.querySelectorAll('.outline-item');
+        if (!query) {
+            isSearching = false;
+            items.forEach(item => { item.style.display = ''; item.classList.remove('hidden'); });
+            return;
+        }
+        isSearching = true;
+
+        const exactMatches = [];
+        const partialMatches = [];
+        for (let i = 0; i < studylistFilteredItems.length; i++) {
+            const item = studylistFilteredItems[i];
+            const vocabText = (item.vocab_prototype || item.surface || '').toLowerCase();
+            if (vocabText === query) exactMatches.push(i);
+            else if (vocabText.includes(query)) partialMatches.push(i);
+        }
+        const matchIndices = [...exactMatches, ...partialMatches];
+
+        if (matchIndices.length === 0) {
+            isSearching = false;
+            items.forEach(item => { item.style.display = 'none'; item.classList.add('hidden'); });
+            return;
+        }
+
+        const matchedLineIndices = new Set();
+        matchIndices.forEach(idx => {
+            const item = studylistFilteredItems[idx];
+            if (item && item.lineIdx !== undefined) matchedLineIndices.add(item.lineIdx);
+        });
+
+        let visibleCount = 0;
+        const shownLines = new Set();
+        items.forEach(item => {
+            const lineIdx = parseInt(item.getAttribute('data-line-idx'));
+            let isMatch = matchedLineIndices.has(lineIdx);
+            const vocabText = (item.textContent.split('\n')[0] || '').toLowerCase().trim();
+            const isPartialMatch = isMatch && vocabText !== query;
+
+            if (isMatch && isPartialMatch && shownLines.has(lineIdx)) {
+                item.style.display = 'none'; item.classList.add('hidden');
+            } else if (isMatch) {
+                item.style.display = ''; item.classList.remove('hidden');
+                if (isPartialMatch) shownLines.add(lineIdx);
+                visibleCount++;
+            } else {
+                item.style.display = 'none'; item.classList.add('hidden');
+            }
+        });
+        isSearching = false;
+    });
+}
+
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault();
+        toggleDrawer(true);
+        const outlineTabBtn = document.querySelector('.tab-btn[onclick*="outline"]');
+        if (outlineTabBtn && !outlineTabBtn.classList.contains('active')) switchTab('outline', outlineTabBtn);
+        toggleSearchBox('outline');
+    }
+});
+
+function toggleSearchBox(type) {
+    const box = document.getElementById(type + '-search-box');
+    if (box) {
+        const isHidden = box.style.display === 'none' || getComputedStyle(box).display === 'none';
+        box.style.display = isHidden ? 'flex' : 'none';
+        if (isHidden) {
+            const input = box.querySelector('input');
+            if (input) input.focus();
+        }
+    }
+}
+
+function toggleFocusMode(btn, type) {
+    if (btn) btn.classList.toggle('active');
+}
+
+function toggleFilterSection() {
+    const section = document.querySelector('.filter-section');
+    if (section) section.style.display = section.style.display === 'none' ? 'block' : 'none';
+}
+
+// ============================================================
+// DOMAIN: Tooltip / Vocab Highlight
+// ============================================================
+const tooltip = document.createElement('div');
+tooltip.className = 'vocab-tooltip';
+document.body.appendChild(tooltip);
+
+function showTooltip(el) {
+    const meaning = el.getAttribute('data-meaning');
+    const level = el.getAttribute('data-level');
+    const reading = el.getAttribute('data-reading');
+    const prototype = el.getAttribute('data-prototype');
+    const origText = el.getAttribute('data-orig-text');
+    const pos = el.getAttribute('data-pos');
+
+    if (!meaning) return;
+
+    let content = `<div style="line-height: 1.4;">`;
+    let showReading = false;
+    if (reading) {
+        if (pos === 'EN') { showReading = true; }
+        else {
+            if (prototype && origText) {
+                const cleanPrototype = prototype.replace(/[。.、，,？！?!]/g, '');
+                const cleanOrigText = origText.replace(/[。.、，,？！?!]/g, '');
+                if (cleanPrototype !== cleanOrigText) showReading = true;
+            }
+        }
+    }
+
+    if (showReading) {
+        if (pos === 'EN') content += `<div style="font-size: 1.1em; color: #FFD700;">${reading}</div>`;
+        else content += `<div style="font-size: 1.1em; color: #FFD700;">${prototype}</div>`;
+    }
+
+    const formattedMeaning = (meaning || '').replace(/\r?\n/g, '<br>');
+    content += `<div style="font-size: 1em; color: white;">${level ? `【${level}・${formattedMeaning}】` : `【${formattedMeaning}】`}</div>`;
+    content += `</div>`;
+    tooltip.innerHTML = content;
+    tooltip.classList.add('visible');
+
+    const rect = el.getBoundingClientRect();
+    tooltip.style.left = (rect.left + rect.width / 2) + 'px';
+    tooltip.style.top = rect.top + 'px';
+}
+
+function hideTooltip() {
+    tooltip.classList.remove('visible');
+}
+
+function highlightSameWords(sourceEl, isActive) {
+    const prototype = sourceEl.getAttribute('data-prototype');
+    if (!prototype) return;
+    const elements = vocabPrototypeMap.get(prototype);
+    if (elements) {
+        if (isActive) elements.forEach(el => el.classList.add('active-hover'));
+        else elements.forEach(el => el.classList.remove('active-hover'));
+    }
+}
+
+// ============================================================
+// DOMAIN: Study List
+// ============================================================
+function renderStudyList() {
+    const container = document.getElementById('study-list');
+    if (!container) return;
+    container.innerHTML = '';
+    studylistRenderedCount = 0;
+    studylistFilteredItems = [];
+
+    if (!subtitlesData || subtitlesData.length === 0) return;
+
+    const seen = new Map();
+    for (let i = 0; i < subtitlesData.length; i++) {
+        const line = subtitlesData[i];
+        if (!line.words) continue;
+        for (const word of line.words) {
+            if (!word.is_vocab) continue;
+            if (filterState.type.size > 0 && word.vocab_type && !filterState.type.has(word.vocab_type)) continue;
+            if (filterState.level.size > 0 && word.vocab_level && !filterState.level.has(word.vocab_level)) continue;
+
+            const key = word.vocab_prototype || word.surface;
+            if (!seen.has(key)) {
+                seen.set(key, { surface: word.surface, vocab_prototype: word.vocab_prototype, vocab_meaning: word.vocab_meaning, vocab_level: word.vocab_level, lineIdx: i, pos: word.pos });
+            }
+        }
+    }
+
+    studylistFilteredItems = Array.from(seen.values());
+    renderStudyListBatch(container);
+    setupStudyListObserver(container);
+}
+
+function renderStudyListBatch(container) {
+    const fragment = document.createDocumentFragment();
+    const endIndex = Math.min(studylistRenderedCount + 50, studylistFilteredItems.length);
+
+    for (let i = studylistRenderedCount; i < endIndex; i++) {
+        const item = studylistFilteredItems[i];
+        const el = document.createElement('div');
+        el.className = 'outline-item study-item';
+        el.setAttribute('data-line-idx', item.lineIdx);
+
+        const levelTag = item.vocab_level ? `<span class="study-level">${item.vocab_level}</span>` : '';
+        el.innerHTML = `<span class="study-surface">${item.surface}</span>${levelTag}<span class="study-meaning">${item.vocab_meaning || ''}</span>`;
+
+        el.addEventListener('click', () => {
+            const line = subtitlesData[item.lineIdx];
+            if (line && mediaEngine.hasMedia()) {
+                mediaEngine.setCurrentTime(line.timestamp / 1000);
+                mediaEngine.play();
+            }
+            let scrollIndex = item.lineIdx;
+            if (filteredChapterIndex >= 0) {
+                for (let j = 0; j < cachedCards.length; j++) {
+                    if (parseInt(cachedCards[j].getAttribute('data-timestamp')) === line.timestamp) { scrollIndex = j; break; }
+                }
+            }
+            scrollToCard(scrollIndex, true);
+        });
+
+        fragment.appendChild(el);
+    }
+    studylistRenderedCount = endIndex;
+    container.appendChild(fragment);
+}
+
+function setupStudyListObserver(container) {
+    if (studylistObserver) studylistObserver.disconnect();
+    studylistObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => { if (entry.isIntersecting) renderStudyListBatch(container); });
+    }, { root: container, rootMargin: '200px' });
+
+    if (studylistSentinel) studylistSentinel.remove();
+    studylistSentinel = document.createElement('div');
+    studylistSentinel.className = 'study-sentinel';
+    studylistSentinel.style.height = '10px';
+    container.appendChild(studylistSentinel);
+    studylistObserver.observe(studylistSentinel);
+}
+
+// ============================================================
+// DOMAIN: Speaker Filter
+// ============================================================
+function toggleSpeakerFilter(speaker) {
+    const container = document.getElementById('speaker-filter-dropdown');
+    if (!container) return;
+
+    if (speaker === '__ALL__') {
+        const allSpeakers = new Set();
+        subtitlesData.forEach(line => { if (line.speaker && line.speaker !== '-') allSpeakers.add(line.speaker); });
+        allSpeakers.add('-');
+
+        let isFull = true;
+        allSpeakers.forEach(s => { if (!filterState.selectedSpeakers.has(s)) isFull = false; });
+        if (isFull) filterState.selectedSpeakers.clear();
+        else allSpeakers.forEach(s => filterState.selectedSpeakers.add(s));
+    } else {
+        if (filterState.selectedSpeakers.has(speaker)) filterState.selectedSpeakers.delete(speaker);
+        else filterState.selectedSpeakers.add(speaker);
+    }
+
+    const items = container.querySelectorAll('.speaker-filter-item');
+    const allSpeakersCheck = new Set();
+    subtitlesData.forEach(line => { if (line.speaker && line.speaker !== '-') allSpeakersCheck.add(line.speaker); });
+    allSpeakersCheck.add('-');
+
+    let countSelected = 0;
+    items.forEach(item => {
+        const spk = item.dataset.speaker;
+        const cb = item.querySelector('input');
+        if (spk === '__ALL__') return;
+        if (filterState.selectedSpeakers.has(spk)) { item.classList.add('active'); cb.checked = true; countSelected++; }
+        else { item.classList.remove('active'); cb.checked = false; }
+    });
+
+    const allItem = container.querySelector('.speaker-filter-item[data-speaker="__ALL__"]');
+    if (allItem) {
+        const allCb = allItem.querySelector('input');
+        if (countSelected === allSpeakersCheck.size) { allItem.classList.add('active'); allCb.checked = true; allCb.indeterminate = false; }
+        else if (countSelected === 0) { allItem.classList.remove('active'); allCb.checked = false; allCb.indeterminate = false; }
+        else { allItem.classList.remove('active'); allCb.checked = false; allCb.indeterminate = true; }
+    }
+
+    updateSpeakerVisibility();
+}
+
+function initSpeakerFilter() {
+    const speakers = new Set();
+    subtitlesData.forEach(line => { if (line.speaker) speakers.add(line.speaker); });
+
+    const container = document.getElementById('speaker-filter-dropdown');
+    if (!container) return;
+    container.innerHTML = '';
+
+    filterState.selectedSpeakers = new Set();
+    filterState.selectedSpeakers.add('-');
+    speakers.forEach(s => filterState.selectedSpeakers.add(s));
+
+    const toggleBtn = document.getElementById('speaker-filter-toggle');
+    if (toggleBtn) {
+        toggleBtn.onclick = () => {
+            const isHidden = container.style.display === 'none';
+            container.style.display = isHidden ? 'flex' : 'none';
+            const icon = toggleBtn.querySelector('svg');
+            if (icon) icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+        };
+    }
+
+    if (speakers.size === 0) {
+        container.innerHTML = '<div style="font-size: 13px; color: #666; text-align: center; padding: 10px;">暂无说话人数据</div>';
+        updateSpeakerVisibility();
+        return;
+    }
+
+    const allRow = document.createElement('div');
+    allRow.className = 'speaker-filter-item active';
+    allRow.dataset.speaker = '__ALL__';
+    allRow.innerHTML = `<span class="speaker-name-label">全部 (All)</span><input type="checkbox" checked class="speaker-filter-checkbox">`;
+    allRow.onclick = () => toggleSpeakerFilter('__ALL__');
+    container.appendChild(allRow);
+
+    Array.from(speakers).sort().forEach((spk) => {
+        const row = document.createElement('div');
+        row.className = 'speaker-filter-item active';
+        row.dataset.speaker = spk;
+        row.innerHTML = `<span class="speaker-name-label">${spk}</span><input type="checkbox" checked class="speaker-filter-checkbox">`;
+        row.onclick = () => toggleSpeakerFilter(spk);
+        container.appendChild(row);
+    });
+
+    const showSpeakerCheckbox = document.getElementById('show-speaker-checkbox');
+    if (showSpeakerCheckbox) {
+        showSpeakerTags = showSpeakerCheckbox.checked;
+        showSpeakerCheckbox.addEventListener('change', (e) => { showSpeakerTags = e.target.checked; updateSpeakerVisibility(); });
+    }
+
+    const maskModeCheckbox = document.getElementById('speaker-mask-mode-checkbox');
+    if (maskModeCheckbox) maskModeCheckbox.addEventListener('change', (e) => { isSpeakerMaskMode = e.target.checked; updateSpeakerVisibility(); });
+
+    const maskMuteCheckbox = document.getElementById('speaker-mask-mute-checkbox');
+    if (maskMuteCheckbox) maskMuteCheckbox.addEventListener('change', (e) => { isMuteOnSpeakerMask = e.target.checked; });
+
+    const maskReadingCheckbox = document.getElementById('mask-show-reading-checkbox');
+    if (maskReadingCheckbox) {
+        if (maskReadingCheckbox.checked) document.body.classList.add('mask-show-reading');
+        else document.body.classList.remove('mask-show-reading');
+        maskReadingCheckbox.addEventListener('change', (e) => {
+            if (e.target.checked) document.body.classList.add('mask-show-reading');
+            else document.body.classList.remove('mask-show-reading');
+        });
+    }
+
+    updateSpeakerVisibility();
+}
+
+function updateSpeakerVisibility() {
+    if (!subtitlesData || !cachedCards.length) return;
+    let lastSpeaker = null;
+
+    cachedCards.forEach((card) => {
+        const cardTimestamp = parseInt(card.getAttribute('data-timestamp'));
+        const line = subtitlesData.find(line => line.timestamp === cardTimestamp);
+        if (!line) return;
+        const spk = line.speaker || '-';
+        const isSelected = filterState.selectedSpeakers.has(spk);
+
+        if (isSelected) {
+            card.classList.remove('hidden-by-filter', 'speaker-masked');
+            card.style.display = '';
+            const existingTag = card.querySelector('.speaker-tag');
+            if (existingTag) existingTag.remove();
+            card.classList.remove('has-tag');
+
+            if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
+                const tag = document.createElement('div');
+                tag.className = 'speaker-tag';
+                tag.textContent = spk;
+                card.appendChild(tag);
+                card.classList.add('has-tag');
+                lastSpeaker = spk;
+            } else if (spk === '-') { lastSpeaker = '-'; } else { lastSpeaker = spk; }
+        } else {
+            if (isSpeakerMaskMode) {
+                card.classList.remove('hidden-by-filter');
+                card.style.display = '';
+                card.classList.add('speaker-masked');
+                const existingTag = card.querySelector('.speaker-tag');
+                if (existingTag) existingTag.remove();
+                card.classList.remove('has-tag');
+                if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
+                    const tag = document.createElement('div');
+                    tag.className = 'speaker-tag';
+                    tag.textContent = spk;
+                    card.appendChild(tag);
+                    card.classList.add('has-tag');
+                    lastSpeaker = spk;
+                } else if (spk === '-') { lastSpeaker = '-'; } else { lastSpeaker = spk; }
+            } else {
+                card.classList.add('hidden-by-filter');
+                card.style.display = 'none';
+                card.classList.remove('speaker-masked', 'has-tag');
+            }
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Chapter
+// ============================================================
+function initChapters() {
+    const chapterBtn = document.getElementById('chapter-btn');
+    const chapterPopup = document.getElementById('chapter-popup');
+    const chapterList = document.getElementById('chapter-list-container');
+
+    if (chaptersData && chaptersData.length > 0 && chapterList) {
+        chapterList.innerHTML = '';
+        chaptersData.forEach((chapter, index) => {
+            const title = chapter.title || "Chapter";
+            let timeSec = 0;
+            if (typeof chapter.time === 'number') timeSec = chapter.time;
+            else if (typeof chapter.time === 'string') {
+                const parts = chapter.time.split(':');
+                if (parts.length === 2) timeSec = parseInt(parts[0]) * 60 + parseFloat(parts[1]);
+                else if (parts.length === 3) timeSec = parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseFloat(parts[2]);
+                else timeSec = parseFloat(chapter.time);
+            }
+            chapter._parsedTime = timeSec;
+
+            const item = document.createElement('div');
+            item.className = 'popup-item chapter-item';
+            item.setAttribute('data-index', index);
+            item.style.cursor = 'pointer';
+            item.style.justifyContent = 'flex-start';
+            item.style.padding = '8px 10px';
+            item.innerHTML = `<span class="chapter-title" style="font-size: 13px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${title}</span>`;
+
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (isChapterFilterMode) toggleChapterFilter(index);
+                else { mediaEngine.seekTo(timeSec); mediaEngine.play(); }
+                if (chapterPopup) chapterPopup.classList.remove('show');
+            });
+
+            chapterList.appendChild(item);
+        });
+
+        const chapterStatusText = document.getElementById('chapter-status-text');
+        if (chapterStatusText) chapterStatusText.textContent = `1/${chaptersData.length}`;
+    }
+
+    if (chapterBtn && chapterPopup) {
+        chapterBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wasVisible = chapterPopup.classList.contains('show');
+            document.querySelectorAll('.popup-menu').forEach(p => { p.classList.remove('show'); p.style.display = ''; });
+            if (!wasVisible) {
+                chapterPopup.classList.add('show');
+                const activeItem = chapterList?.querySelector('.active-chapter');
+                if (activeItem) setTimeout(() => activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (chapterPopup.classList.contains('show') && !chapterPopup.contains(e.target) && !chapterBtn.contains(e.target))
+                chapterPopup.classList.remove('show');
+        });
+
+        chapterPopup.addEventListener('click', (e) => e.stopPropagation());
+    }
+}
+
+function updateChapterStatus(currentTime) {
+    if (!chaptersData || chaptersData.length === 0) return;
+
+    let currentIndex = -1;
+    for (let i = 0; i < chaptersData.length; i++) {
+        const time = chaptersData[i]._parsedTime;
+        if (currentTime >= time) currentIndex = i;
+        else break;
+    }
+
+    const displayIndex = (currentIndex === -1) ? 1 : currentIndex + 1;
+    const total = chaptersData.length;
+
+    const statusText = document.getElementById('chapter-status-text');
+    if (statusText) statusText.textContent = `${displayIndex}/${total}`;
+
+    const chapterList = document.getElementById('chapter-list-container');
+    if (chapterList) {
+        chapterList.querySelectorAll('.chapter-item').forEach((item, idx) => {
+            if (idx === (currentIndex === -1 ? 0 : currentIndex)) {
+                if (!item.classList.contains('active-chapter')) { item.classList.add('active-chapter'); item.style.backgroundColor = '#e0f2fe'; item.style.fontWeight = 'bold'; }
+            } else {
+                if (item.classList.contains('active-chapter')) { item.classList.remove('active-chapter'); item.style.backgroundColor = 'transparent'; item.style.fontWeight = 'normal'; }
+            }
+        });
+    }
+}
+
+function toggleChapterFilterMode() {
+    isChapterFilterMode = !isChapterFilterMode;
+    const filterModeBtn = document.getElementById('chapter-filter-mode-btn');
+    if (filterModeBtn) {
+        if (isChapterFilterMode) filterModeBtn.classList.add('active');
+        else filterModeBtn.classList.remove('active');
+    }
+
+    if (!isChapterFilterMode && filteredChapterIndex >= 0) {
+        filteredChapterIndex = -1;
+        chapterStartTime = 0;
+        chapterEndTime = 0;
+        clearAllHighlights();
+        if (typeof initCards === 'function') initCards();
+        updateUI();
+        updateMediaInfo();
+    }
+}
+
+function toggleChapterFilter(chapterIndex) {
+    if (filteredChapterIndex === chapterIndex) {
+        filteredChapterIndex = -1;
+        chapterStartTime = 0;
+        chapterEndTime = 0;
+        clearAllHighlights();
+        if (typeof initCards === 'function') initCards();
+        updateUI();
+        updateMediaInfo();
+        return;
+    }
+
+    filteredChapterIndex = chapterIndex;
+    chapterStartTime = chaptersData[chapterIndex]._parsedTime;
+    chapterEndTime = chaptersData[chapterIndex].endTime;
+
+    if (mediaEngine && mediaEngine.hasMedia()) mediaEngine.seekTo(chapterStartTime);
+
+    clearAllHighlights();
+    if (typeof initCards === 'function') initCards();
+    updateUI();
+    updateMediaInfo();
+
+    if (subtitlesContainer) {
+        ignoreNextScroll = true;
+        subtitlesContainer.scrollTo({ top: 0, behavior: 'auto' });
+        setTimeout(() => { ignoreNextScroll = false; }, 100);
+    }
+}
+
+function mapGlobalToFilteredProgress(globalTime) {
+    if (filteredChapterIndex === -1) {
+        const duration = mediaEngine ? mediaEngine.getDuration() : 1;
+        return (globalTime / duration) * 100;
+    } else {
+        if (!chapterEndTime || chapterEndTime <= chapterStartTime) {
+            const duration = mediaEngine ? mediaEngine.getDuration() : 1;
+            return (globalTime / duration) * 100;
+        }
+        const chapterDuration = chapterEndTime - chapterStartTime;
+        const offsetTime = globalTime - chapterStartTime;
+        let percent = (offsetTime / chapterDuration) * 100;
+        percent = Math.max(0, Math.min(100, percent));
+        return percent;
+    }
+}
+
+function mapFilteredToGlobalTime(percent) {
+    percent = parseFloat(percent);
+    if (isNaN(percent)) return 0;
+
+    if (filteredChapterIndex === -1) {
+        const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+        return (percent / 100) * duration;
+    } else {
+        if (!chapterEndTime || chapterEndTime <= chapterStartTime) {
+            const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+            return (percent / 100) * duration;
+        }
+        const chapterDuration = chapterEndTime - chapterStartTime;
+        percent = Math.max(0, Math.min(100, percent));
+        return chapterStartTime + (percent / 100) * chapterDuration;
+    }
+}
+
+function isInFilteredChapter(cardStartTime, cardEndTime) {
+    if (filteredChapterIndex === -1) return true;
+    return cardStartTime < chapterEndTime && cardEndTime > chapterStartTime;
+}
+
+// ============================================================
+// DOMAIN: CC Overlay (via postMessage)
+// ============================================================
+let ccActive = false;
+let ccFontSize = 18;
+
+async function activateCC() {
+    if (!mediaEngine._tabId) return;
+
+    try {
+        await chrome.scripting.executeScript({
+            target: { tabId: mediaEngine._tabId },
+            files: ['src/pageScript.js'],
+            world: 'MAIN'
+        });
+        await new Promise(r => setTimeout(r, 200));
+    } catch (e) {
+        console.warn('[LRC Toolkit] Page script injection skipped:', e.message);
+    }
+
+    if (subtitlesData.length > 0) {
+        const ccData = subtitlesData.map((line, lineIdx) => {
+            const nextLine = subtitlesData[lineIdx + 1];
+            const lineEndMs = nextLine ? nextLine.timestamp : (line.timestamp + 5000);
+            return {
+                tStartMs: line.timestamp,
+                durationMs: line.durationMs || (lineEndMs - line.timestamp),
+                text: line.text,
+                translation: line.translation || '',
+                words: (line.words || []).map((w, wIdx) => {
+                    const nextWord = line.words[wIdx + 1];
+                    return {
+                        surface: w.surface,
+                        readingForm: w.reading || '',
+                        dictionaryForm: w.vocab_prototype || w.surface,
+                        partOfSpeech: [w.pos || 'その他'],
+                        isVocab: w.is_vocab || false,
+                        vocabLevel: w.vocab_level || '',
+                        vocabMeaning: w.vocab_meaning || '',
+                        tStartMs: w.timestamp,
+                        tEndMs: nextWord ? nextWord.timestamp : lineEndMs,
+                    };
+                })
+            };
+        });
+
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId: mediaEngine._tabId },
+                world: 'MAIN',
+                func: (data) => {
+                    window.__lrcCCSubtitleData = { lines: data };
+                    window.postMessage({ type: 'LRC_CC_ACTIVATE' }, '*');
+                },
+                args: [ccData]
+            });
+        } catch (e) {
+            console.error('[LRC Toolkit] CC activate script failed:', e.message);
+        }
+    } else {
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId: mediaEngine._tabId },
+                world: 'MAIN',
+                func: () => {
+                    window.postMessage({ type: 'LRC_CC_ACTIVATE' }, '*');
+                }
+            });
+        } catch (e) {
+            console.error('[LRC Toolkit] CC activate script failed:', e.message);
+        }
+    }
+
+    ccActive = true;
+    const ccBtn = document.getElementById('cc-btn');
+    if (ccBtn) ccBtn.classList.add('active');
+}
+
+function deactivateCC() {
+    if (!mediaEngine._tabId) return;
+    console.log('[LRC Toolkit] deactivateCC called, ccActive was:', ccActive);
+    executeInMainWorld(mediaEngine._tabId, () => {
+        window.postMessage({ type: 'LRC_CC_DEACTIVATE' }, '*');
+    });
+    ccActive = false;
+    const ccBtn = document.getElementById('cc-btn');
+    if (ccBtn) ccBtn.classList.remove('active');
+}
+
+function toggleCC() {
+    if (ccActive) deactivateCC();
+    else activateCC();
+}
+
+function updateCCSettings() {
+    if (!mediaEngine._tabId) return;
+    const showRubyCheckbox = document.getElementById('show-ruby-checkbox');
+    const showPosColorCheckbox = document.getElementById('show-pos-color-checkbox');
+    const settings = {
+        showReading: showRubyCheckbox?.checked ?? true,
+        showPosColor: showPosColorCheckbox?.checked ?? true,
+        fontSize: ccFontSize,
+    };
+    executeInMainWorld(mediaEngine._tabId, (s) => {
+        window.postMessage({ type: 'LRC_CC_UPDATE_SETTINGS', settings: s }, '*');
+    }, [settings]);
+}
+
+function updateCCOverlayContent(time) {
+    if (!ccActive || !mediaEngine._tabId) return;
+}
+
+function bindGlobalCCSettings() {
+    const ccSizeValue = document.getElementById('cc-font-size-value');
+    if (ccSizeValue) {
+        const min = parseInt(ccSizeValue.dataset.min) || 12;
+        const max = parseInt(ccSizeValue.dataset.max) || 36;
+        const step = parseInt(ccSizeValue.dataset.step) || 1;
+        const unit = ccSizeValue.dataset.unit || 'px';
+
+        const updateValue = (value) => {
+            ccSizeValue.textContent = `[${value}${unit}]`;
+            ccFontSize = value;
+            updateCCSettings();
+        };
+
+        ccSizeValue.addEventListener('wheel', (e) => {
+            if (ccSizeValue.querySelector('.cc-value-menu')) return;
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -step : step;
+            let newValue = ccFontSize + delta;
+            newValue = Math.max(min, Math.min(max, newValue));
+            if (newValue !== ccFontSize) updateValue(newValue);
+        });
+
+        ccSizeValue.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const existingMenu = ccSizeValue.querySelector('.cc-value-menu');
+            if (existingMenu) { existingMenu.remove(); return; }
+
+            const menu = document.createElement('div');
+            menu.className = 'cc-value-menu';
+            menu.style.cssText = 'position: absolute; right: 0; top: 100%; margin-top: 4px; background: white; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-height: 200px; overflow-y: auto; z-index: 1000;';
+            menu.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+
+            for (let i = min; i <= max; i += step) {
+                const item = document.createElement('div');
+                item.textContent = `${i}${unit}`;
+                item.style.cssText = `padding: 8px 16px; cursor: pointer; font-family: monospace; font-size: 14px; ${i === ccFontSize ? 'background: #F5F2EB; color: #5E5A56;' : ''} ${i !== max ? 'border-bottom: 1px solid #f0f0f0;' : ''}`;
+                item.addEventListener('click', (e) => { e.stopPropagation(); ccFontSize = i; updateValue(ccFontSize); menu.remove(); });
+                item.addEventListener('mouseenter', () => { item.style.background = '#F5F2EB'; item.style.color = '#5E5A56'; });
+                item.addEventListener('mouseleave', () => { if (i !== ccFontSize) { item.style.background = ''; item.style.color = ''; } });
+                menu.appendChild(item);
+            }
+
+            ccSizeValue.style.position = 'relative';
+            ccSizeValue.appendChild(menu);
+
+            setTimeout(() => {
+                const currentItem = Array.from(menu.children).find(item => item.textContent === `${ccFontSize}${unit}`);
+                if (currentItem) currentItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 0);
+
+            const closeMenu = (e) => { if (!ccSizeValue.contains(e.target)) { menu.remove(); document.removeEventListener('click', closeMenu); } };
+            setTimeout(() => document.addEventListener('click', closeMenu), 0);
+        });
+
+        updateValue(ccFontSize);
+    }
+
+    const ccFsSizeValue = document.getElementById('cc-fs-font-size-value');
+    if (ccFsSizeValue) {
+        let ccFullscreenSize = 36;
+        const min = parseInt(ccFsSizeValue.dataset.min) || 24;
+        const max = parseInt(ccFsSizeValue.dataset.max) || 72;
+        const step = parseInt(ccFsSizeValue.dataset.step) || 2;
+        const unit = ccFsSizeValue.dataset.unit || 'px';
+
+        const updateValue = (value) => {
+            ccFsSizeValue.textContent = `[${value}${unit}]`;
+            document.documentElement.style.setProperty('--cc-fullscreen-size', value + unit);
+        };
+
+        ccFsSizeValue.addEventListener('wheel', (e) => {
+            if (ccFsSizeValue.querySelector('.cc-value-menu')) return;
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -step : step;
+            let newValue = ccFullscreenSize + delta;
+            newValue = Math.max(min, Math.min(max, newValue));
+            if (newValue !== ccFullscreenSize) { ccFullscreenSize = newValue; updateValue(ccFullscreenSize); }
+        });
+
+        ccFsSizeValue.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const existingMenu = ccFsSizeValue.querySelector('.cc-value-menu');
+            if (existingMenu) { existingMenu.remove(); return; }
+
+            const menu = document.createElement('div');
+            menu.className = 'cc-value-menu';
+            menu.style.cssText = 'position: absolute; right: 0; top: 100%; margin-top: 4px; background: white; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-height: 200px; overflow-y: auto; z-index: 1000;';
+            menu.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+
+            for (let i = min; i <= max; i += step) {
+                const item = document.createElement('div');
+                item.textContent = `${i}${unit}`;
+                item.style.cssText = `padding: 8px 16px; cursor: pointer; font-family: monospace; font-size: 14px; ${i === ccFullscreenSize ? 'background: #F5F2EB; color: #5E5A56;' : ''} ${i !== max ? 'border-bottom: 1px solid #f0f0f0;' : ''}`;
+                item.addEventListener('click', (e) => { e.stopPropagation(); ccFullscreenSize = i; updateValue(ccFullscreenSize); menu.remove(); });
+                item.addEventListener('mouseenter', () => { item.style.background = '#F5F2EB'; item.style.color = '#5E5A56'; });
+                item.addEventListener('mouseleave', () => { if (i !== ccFullscreenSize) { item.style.background = ''; item.style.color = ''; } });
+                menu.appendChild(item);
+            }
+
+            ccFsSizeValue.style.position = 'relative';
+            ccFsSizeValue.appendChild(menu);
+
+            setTimeout(() => {
+                const currentItem = Array.from(menu.children).find(item => item.textContent === `${ccFullscreenSize}${unit}`);
+                if (currentItem) currentItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 0);
+
+            const closeMenu = (e) => { if (!ccFsSizeValue.contains(e.target)) { menu.remove(); document.removeEventListener('click', closeMenu); } };
+            setTimeout(() => document.addEventListener('click', closeMenu), 0);
+        });
+
+        updateValue(ccFullscreenSize);
+    }
+}
+
+// ============================================================
+// DOMAIN: Export
+// ============================================================
+function millisecondsToASS(milliseconds) {
+    const totalSeconds = milliseconds / 1000;
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = Math.floor(totalSeconds % 60);
+    const cs = Math.floor((milliseconds % 1000) / 10);
+    return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${cs.toString().padStart(2, '0')}`;
+}
+
+function millisecondsToSRT(milliseconds) {
+    const totalSeconds = milliseconds / 1000;
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = Math.floor(totalSeconds % 60);
+    const ms = Math.floor(milliseconds % 1000);
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')},${ms.toString().padStart(3, '0')}`;
+}
+
+function millisecondsToLRC(milliseconds) {
+    const totalSeconds = milliseconds / 1000;
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = Math.floor(totalSeconds % 60);
+    const cs = Math.floor((totalSeconds % 1) * 100);
+    return `[${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${cs.toString().padStart(2, '0')}]`;
+}
+
+function showSubtitleExportMenu() {
+    const existingMenu = document.getElementById('export-modal-dialog');
+    const existingOverlay = document.getElementById('export-modal-overlay');
+    if (existingMenu) existingMenu.remove();
+    if (existingOverlay) existingOverlay.remove();
+
+    const menuContent = `
+        <h3 class="export-menu-header">导出字幕</h3>
+        <div class="export-section-title">1. 选择格式</div>
+        <div class="export-format-grid" style="grid-template-columns: repeat(4, 1fr);">
+            <label class="format-option">
+                <input type="radio" name="sub-format" value="srt" checked>
+                <div class="format-card">SRT</div>
+            </label>
+            <label class="format-option">
+                <input type="radio" name="sub-format" value="ass">
+                <div class="format-card">ASS</div>
+            </label>
+            <label class="format-option">
+                <input type="radio" name="sub-format" value="lrc">
+                <div class="format-card">LRC</div>
+            </label>
+            <label class="format-option">
+                <input type="radio" name="sub-format" value="txt">
+                <div class="format-card">TXT</div>
+            </label>
+        </div>
+        <div class="export-section-title">2. 内容选项</div>
+        <div class="export-content-options">
+            <label class="checkbox-label">
+                <input type="checkbox" id="opt-original" checked> 包含原文
+            </label>
+            <label class="checkbox-label">
+                <input type="checkbox" id="opt-translation" checked> 包含翻译
+            </label>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button id="export-cancel" style="padding: 8px 16px; border: 1px solid var(--border-subtle, #ddd); border-radius: 6px; background: transparent; cursor: pointer; color: inherit;">取消</button>
+            <button id="export-confirm-btn" style="padding: 8px 20px; border: none; border-radius: 6px; background: var(--accent, #5E5A56); color: white; cursor: pointer; font-weight: 500;">导出</button>
+        </div>
+    `;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'export-modal-overlay';
+    overlay.className = 'modal-overlay';
+
+    const dialog = document.createElement('div');
+    dialog.id = 'export-modal-dialog';
+    dialog.className = 'modal-dialog';
+    dialog.innerHTML = menuContent;
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(dialog);
+
+    document.getElementById('export-cancel').addEventListener('click', closeSubtitleMenu);
+    overlay.addEventListener('click', closeSubtitleMenu);
+
+    document.getElementById('export-confirm-btn').addEventListener('click', () => {
+        const format = document.querySelector('input[name="sub-format"]:checked').value;
+        const incOriginal = document.getElementById('opt-original').checked;
+        const incTrans = document.getElementById('opt-translation').checked;
+
+        if (!incOriginal && !incTrans) {
+            alert("请至少选择一项内容");
+            return;
+        }
+        exportGenericSubtitles(format, incOriginal, incTrans);
+        closeSubtitleMenu();
+    });
+}
+
+function closeSubtitleMenu() {
+    const menu = document.getElementById('export-modal-dialog');
+    const overlay = document.getElementById('export-modal-overlay');
+    if (menu) menu.remove();
+    if (overlay) overlay.remove();
+}
+
+function showQuickExportMenu() {
+    const existingMenu = document.getElementById('quick-export-modal-dialog');
+    const existingOverlay = document.getElementById('quick-export-modal-overlay');
+    if (existingMenu) existingMenu.remove();
+    if (existingOverlay) existingOverlay.remove();
+
+    const exportOptions = [
+        { id: 'ruby', label: '假名标注', description: 'Ruby 格式：单词[读音]' },
+        { id: 'studylist', label: 'Studylist', description: '完整生词列表，每行一个词' },
+        { id: 'notes', label: '学习笔记', description: '包含时间戳、原文和翻译笔记' }
+    ];
+
+    const checkboxesHtml = exportOptions.map(opt => `
+        <label class="csv-checkbox-label" title="${opt.description}">
+            <input type="checkbox" class="quick-export-checkbox" value="${opt.id}" checked>
+            <div class="csv-checkbox-text">
+                <span class="csv-column-name">${opt.label}</span>
+                <span class="csv-column-desc">${opt.description}</span>
+            </div>
+        </label>
+    `).join('');
+
+    const menuContent = `
+        <h3 class="export-menu-header">快速导出</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="export-section-title" style="margin-bottom: 0;">选择导出内容</div>
+            <button id="quick-export-select-all" style="padding: 4px 12px; border: 1px solid var(--border-subtle, #ddd); border-radius: 4px; background: var(--bg-tertiary, white); cursor: pointer; font-size: 12px; color: inherit;">全选</button>
+        </div>
+        <div class="csv-columns-grid">
+            ${checkboxesHtml}
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button id="quick-export-cancel" style="padding: 8px 16px; border: 1px solid var(--border-subtle, #ddd); border-radius: 6px; background: transparent; cursor: pointer; color: inherit;">取消</button>
+            <button id="quick-export-confirm" style="padding: 8px 20px; border: none; border-radius: 6px; background: var(--accent, #5E5A56); color: white; cursor: pointer; font-weight: 500;">导出</button>
+        </div>
+    `;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'quick-export-modal-overlay';
+    overlay.className = 'modal-overlay';
+
+    const dialog = document.createElement('div');
+    dialog.id = 'quick-export-modal-dialog';
+    dialog.className = 'modal-dialog';
+    dialog.style.maxWidth = '420px';
+    dialog.innerHTML = menuContent;
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(dialog);
+
+    document.getElementById('quick-export-cancel').addEventListener('click', closeQuickExportMenu);
+    overlay.addEventListener('click', closeQuickExportMenu);
+
+    const selectAllBtn = document.getElementById('quick-export-select-all');
+    let allSelected = true;
+    selectAllBtn.addEventListener('click', () => {
+        allSelected = !allSelected;
+        const checkboxes = document.querySelectorAll('.quick-export-checkbox');
+        checkboxes.forEach(cb => cb.checked = allSelected);
+        selectAllBtn.textContent = allSelected ? '全不选' : '全选';
+    });
+
+    document.getElementById('quick-export-confirm').addEventListener('click', () => {
+        const selectedTypes = Array.from(document.querySelectorAll('.quick-export-checkbox:checked'))
+            .map(cb => cb.value);
+
+        closeQuickExportMenu();
+
+        selectedTypes.forEach(type => {
+            switch (type) {
+                case 'ruby':
+                    exportRubyTxt();
+                    break;
+                case 'studylist':
+                    exportStudylist();
+                    break;
+                case 'notes':
+                    exportAsMarkdownNotes();
+                    break;
+            }
+        });
+    });
+}
+
+function closeQuickExportMenu() {
+    const menu = document.getElementById('quick-export-modal-dialog');
+    const overlay = document.getElementById('quick-export-modal-overlay');
+    if (menu) menu.remove();
+    if (overlay) overlay.remove();
+}
+
+function showCSVExportMenu() {
+    const existingMenu = document.getElementById('csv-export-modal-dialog');
+    const existingOverlay = document.getElementById('csv-export-modal-overlay');
+    if (existingMenu) existingMenu.remove();
+    if (existingOverlay) existingOverlay.remove();
+
+    const availableColumns = [
+        { id: 'index', label: '序号', description: '行号' },
+        { id: 'timestamp', label: '时间戳', description: '毫秒数' },
+        { id: 'time_str', label: '时间', description: '格式化时间 (00:00:00)' },
+        { id: 'text', label: '原文', description: '日文原文' },
+        { id: 'reading', label: '假名', description: 'Ruby注音标注' },
+        { id: 'translation', label: '翻译', description: '中文翻译' },
+        { id: 'notes', label: '笔记', description: '学习笔记' },
+        { id: 'chapter', label: '章节', description: '章节名称' },
+        { id: 'speaker', label: '说话人', description: '说话人名称' },
+        { id: 'vocab', label: '生词', description: '生词列表' }
+    ];
+
+    const defaultColumns = ['index', 'text', 'reading', 'translation', 'notes'];
+
+    const checkboxesHtml = availableColumns.map(col => `
+        <label class="csv-checkbox-label" title="${col.description}">
+            <input type="checkbox" class="csv-column-checkbox" value="${col.id}" ${defaultColumns.includes(col.id) ? 'checked' : ''}>
+            <div class="csv-checkbox-text">
+                <span class="csv-column-name">${col.label}</span>
+                <span class="csv-column-desc">${col.description}</span>
+            </div>
+        </label>
+    `).join('');
+
+    const menuContent = `
+        <h3 class="export-menu-header">导出 CSV 数据</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="export-section-title" style="margin-bottom: 0;">选择列</div>
+            <button id="csv-export-select-all" style="padding: 4px 12px; border: 1px solid var(--border-subtle, #ddd); border-radius: 4px; background: var(--bg-tertiary, white); cursor: pointer; font-size: 12px; color: inherit;">全选</button>
+        </div>
+        <div class="csv-columns-grid">
+            ${checkboxesHtml}
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button id="csv-export-cancel" style="padding: 8px 16px; border: 1px solid var(--border-subtle, #ddd); border-radius: 6px; background: transparent; cursor: pointer; color: inherit;">取消</button>
+            <button id="csv-export-confirm" style="padding: 8px 20px; border: none; border-radius: 6px; background: var(--accent, #5E5A56); color: white; cursor: pointer; font-weight: 500;">导出 CSV</button>
+        </div>
+    `;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'csv-export-modal-overlay';
+    overlay.className = 'modal-overlay';
+
+    const dialog = document.createElement('div');
+    dialog.id = 'csv-export-modal-dialog';
+    dialog.className = 'modal-dialog';
+    dialog.style.maxWidth = '500px';
+    dialog.innerHTML = menuContent;
+
+    document.body.appendChild(overlay);
+    document.body.appendChild(dialog);
+
+    document.getElementById('csv-export-cancel').addEventListener('click', closeCSVExportMenu);
+    overlay.addEventListener('click', closeCSVExportMenu);
+
+    const selectAllBtn = document.getElementById('csv-export-select-all');
+    let allSelected = true;
+    selectAllBtn.addEventListener('click', () => {
+        allSelected = !allSelected;
+        const checkboxes = document.querySelectorAll('.csv-column-checkbox');
+        checkboxes.forEach(cb => cb.checked = allSelected);
+        selectAllBtn.textContent = allSelected ? '全不选' : '全选';
+    });
+
+    document.getElementById('csv-export-confirm').addEventListener('click', () => {
+        const checkboxes = document.querySelectorAll('.csv-column-checkbox:checked');
+        const selectedColumns = Array.from(checkboxes).map(cb => cb.value);
+
+        if (selectedColumns.length === 0) {
+            alert("请至少选择一列");
+            return;
+        }
+
+        exportCSV(selectedColumns);
+        closeCSVExportMenu();
+    });
+}
+
+function closeCSVExportMenu() {
+    const menu = document.getElementById('csv-export-modal-dialog');
+    const overlay = document.getElementById('csv-export-modal-overlay');
+    if (menu) menu.remove();
+    if (overlay) overlay.remove();
+}
+
+function exportGenericSubtitles(format, includeOriginal, includeTranslation) {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+
+    let content = '';
+
+    if (format === 'ass') {
+        const textColor = '&H00333333';
+        const outlineColor = '&H00FFFFFF';
+
+        content += `[Script Info]
+; Script generated by LRC Player
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+Timer: 100.0000
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,60,${textColor},&H000000FF,${outlineColor},&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,20,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+    }
+
+    subtitlesData.forEach((line, index) => {
+        let lineContent = '';
+
+        if (format === 'ass') {
+            if (includeOriginal) lineContent += line.text;
+            if (includeOriginal && includeTranslation && line.translation) lineContent += '\\N';
+            if (includeTranslation && line.translation) lineContent += line.translation;
+        } else {
+            if (includeOriginal) lineContent += line.text;
+            if (includeOriginal && includeTranslation && line.translation) lineContent += '\n';
+            if (includeTranslation && line.translation) lineContent += line.translation;
+        }
+
+        if (!lineContent.trim()) return;
+
+        const nextTimestamp = (index < subtitlesData.length - 1) ? subtitlesData[index + 1].timestamp : (line.timestamp + 2000);
+
+        if (format === 'srt') {
+            content += `${index + 1}\n`;
+            content += `${millisecondsToSRT(line.timestamp)} --> ${millisecondsToSRT(nextTimestamp)}\n`;
+            content += `${lineContent}\n\n`;
+
+        } else if (format === 'ass') {
+            const start = millisecondsToASS(line.timestamp);
+            const end = millisecondsToASS(nextTimestamp);
+            const styleName = line.speaker ? line.speaker : 'Default';
+            content += `Dialogue: 0,${start},${end},${styleName},,0,0,0,,${lineContent}\n`;
+
+        } else if (format === 'lrc') {
+            const lrcLineContent = lineContent.replace(/\n/g, '  ').replace(/\\N/g, '  ');
+            content += `${millisecondsToLRC(line.timestamp)}${lrcLineContent}\n`;
+
+        } else if (format === 'txt') {
+            content += lineContent.replace(/\\N/g, '\n') + '\n';
+        }
+    });
+
+    const filename = `subtitle.${format}`;
+    downloadFile(content, filename, 'text/plain;charset=utf-8');
+}
+
+function exportCSV(selectedColumns) {
+    if (!subtitlesData || subtitlesData.length === 0) {
+        alert('没有可导出的数据');
+        return;
+    }
+
+    let csv = '\uFEFF';
+
+    const columnLabels = {
+        'index': '序号',
+        'timestamp': '时间戳(ms)',
+        'time_str': '时间',
+        'text': '原文',
+        'reading': '假名',
+        'translation': '翻译',
+        'notes': '笔记',
+        'chapter': '章节',
+        'speaker': '说话人',
+        'vocab': '生词'
+    };
+
+    csv += selectedColumns.map(col => columnLabels[col] || col).join(',') + '\n';
+
+    subtitlesData.forEach((line, index) => {
+        const rowData = [];
+
+        selectedColumns.forEach(col => {
+            let value = '';
+
+            switch (col) {
+                case 'index':
+                    value = (index + 1).toString();
+                    break;
+                case 'timestamp':
+                    value = line.timestamp ? line.timestamp.toString() : '';
+                    break;
+                case 'time_str':
+                    value = line.timestamp ? millisecondsToSRT(line.timestamp).split(',')[0] : '';
+                    break;
+                case 'text':
+                    value = line.text || '';
+                    break;
+                case 'reading':
+                    if (line.words && line.words.length > 0) {
+                        value = line.words.map(w => {
+                            if (w.reading && w.reading.trim() !== '') {
+                                return `${w.surface}[${w.reading}]`;
+                            }
+                            return w.surface;
+                        }).join('');
+                    }
+                    break;
+                case 'translation':
+                    value = line.translation || '';
+                    break;
+                case 'notes':
+                    value = line.notes || '';
+                    break;
+                case 'chapter':
+                    if (line.chapterIndex !== undefined && line.chapterIndex >= 0 && chaptersData && chaptersData.length > 0) {
+                        value = chaptersData[line.chapterIndex].title || '';
+                    } else {
+                        value = '';
+                    }
+                    break;
+                case 'speaker':
+                    value = line.speaker || '';
+                    break;
+                case 'vocab':
+                    if (line.words) {
+                        const vocabSet = new Set();
+                        line.words.forEach(w => {
+                            if (w.is_vocab) {
+                                const vocabText = w.vocab_orig_text || w.surface;
+                                vocabSet.add(vocabText);
+                            }
+                        });
+                        value = Array.from(vocabSet).join('; ');
+                    }
+                    break;
+            }
+
+            if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+                value = '"' + value.replace(/"/g, '""') + '"';
+            }
+
+            rowData.push(value);
+        });
+
+        csv += rowData.join(',') + '\n';
+    });
+
+    const filename = `${state.videoTitle || 'subtitle_data'}.csv`;
+    downloadFile(csv, filename, 'text/csv;charset=utf-8');
+}
+
+function exportRubyTxt() {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+    let text = '';
+    subtitlesData.forEach(line => {
+        if (line.words && line.words.length > 0) {
+            line.words.forEach(word => {
+                if (word.reading && word.reading.trim() !== '') {
+                    text += `${word.surface}[${word.reading}]`;
+                } else {
+                    text += word.surface;
+                }
+            });
+        } else {
+            text += line.text || '';
+        }
+        text += '\n';
+    });
+    downloadFile(text, 'ruby.txt', 'text/plain;charset=utf-8');
+}
+
+function exportStudylist() {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+    const vocabMap = new Map();
+
+    subtitlesData.forEach(line => {
+        if (line.words) {
+            line.words.forEach(word => {
+                if (word.is_vocab) {
+                    const vocabKey = word.vocab_orig_text || word.surface;
+
+                    if (!vocabMap.has(vocabKey)) {
+                        vocabMap.set(vocabKey, {
+                            surface: vocabKey,
+                            prototype: word.vocab_prototype || '',
+                            reading: word.vocab_reading || word.reading || '',
+                            level: word.vocab_level || '',
+                            type: word.vocab_type || 'word',
+                            meaning: word.vocab_meaning || ''
+                        });
+                    }
+                }
+            });
+        }
+    });
+
+    let text = '';
+    vocabMap.forEach(vocab => {
+        text += `${vocab.surface}|${vocab.prototype}|${vocab.reading}|${vocab.level}|${vocab.type}|${vocab.meaning}\n`;
+    });
+
+    downloadFile(text, 'studylist.txt', 'text/plain;charset=utf-8');
+}
+
+function exportAsMarkdownNotes() {
+    if (!subtitlesData || subtitlesData.length === 0) return;
+    let md = '# 学习笔记\n\n';
+    subtitlesData.forEach(line => {
+        if (!line.translation) return;
+        const time = millisecondsToSRT(line.timestamp).split(',')[0];
+        md += `## [${time}] ${line.text}\n`;
+        md += `> ${line.translation}\n\n`;
+    });
+    downloadFile(md, 'notes.md', 'text/markdown;charset=utf-8');
+}
+
+// ============================================================
+// DOMAIN: Dict Lookup
+// ============================================================
+function lookupWord() {
+    const dictInput = document.getElementById('dict-input');
+    const dictResult = document.getElementById('dict-result');
+    if (!dictInput || !dictResult) return;
+    const word = dictInput.value.trim();
+    if (!word) { dictResult.innerHTML = ''; return; }
+
+    dictManager.lookup(word, currentLanguage).then(result => {
+        if (result) {
+            dictResult.innerHTML = `
+                <div class="dict-entry">
+                    <div class="word-header">
+                        <span class="word-surface">${word}</span>
+                        ${result.reading ? `<span class="word-reading">${result.reading}</span>` : ''}
+                    </div>
+                    <div class="word-meaning">${result.meaning || '无释义'}</div>
+                    <div class="word-meta">
+                        ${result.level ? `<span class="meta-tag">${result.level}</span>` : ''}
+                        ${result.pos ? `<span class="meta-tag">${result.pos}</span>` : ''}
+                        <span class="meta-tag">${result.source}</span>
+                    </div>
+                </div>`;
+        } else {
+            dictResult.innerHTML = `<div style="color:var(--text-muted);padding:8px;">未找到「${word}」</div>`;
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Time Polling
+// ============================================================
+function setupTimePolling() {
+    let polling = false;
+    setInterval(async () => {
+        if (!mediaEngine._tabId || polling) return;
+        polling = true;
+        try {
+            await mediaEngine.refreshState();
+            if (mediaEngine.hasMedia()) {
+                updateUI();
+                updateSubtitleHighlight();
+                updateCCOverlayContent(mediaEngine.getCurrentTime());
+                updateChapterStatus(mediaEngine.getCurrentTime());
+
+                if (isRepeatMode && mediaEngine.getCurrentTime() * 1000 >= repeatEnd) {
+                    mediaEngine.setCurrentTime(repeatStart / 1000);
+                    if (mediaEngine.isPaused()) mediaEngine.play();
+                }
+            }
+        } catch (e) { }
+        polling = false;
+    }, 250);
+}
+
+// ============================================================
+// DOMAIN: Popup Management
+// ============================================================
+function setupPopupManagement() {
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.popup-menu').forEach(popup => {
+            if (popup.classList.contains('show') && !popup.contains(e.target)) {
+                const wrapper = popup.closest('.footer-btn-wrapper');
+                const triggerBtn = wrapper ? wrapper.querySelector('.footer-icon-btn') : null;
+                if (!triggerBtn || !triggerBtn.contains(e.target)) {
+                    popup.classList.remove('show');
+                }
+            }
+        });
+    });
+
+    const displaySettingsBtn = document.getElementById('display-settings-btn');
+    const displaySettingsPopup = document.getElementById('display-settings-popup');
+    if (displaySettingsBtn && displaySettingsPopup) {
+        displaySettingsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wasVisible = displaySettingsPopup.classList.contains('show');
+            document.querySelectorAll('.popup-menu').forEach(p => p.classList.remove('show'));
+            if (!wasVisible) displaySettingsPopup.classList.add('show');
+        });
+    }
+
+    const speedBtn = document.getElementById('speed-btn');
+    const speedPopup = document.getElementById('speed-popup');
+    if (speedBtn && speedPopup) {
+        speedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wasVisible = speedPopup.classList.contains('show');
+            document.querySelectorAll('.popup-menu').forEach(p => p.classList.remove('show'));
+            if (!wasVisible) speedPopup.classList.add('show');
+        });
+    }
+
+    const ccBtn = document.getElementById('cc-btn');
+    const ccPopup = document.getElementById('cc-popup');
+    if (ccBtn && ccPopup) {
+        const ccFontSizeSlider = document.getElementById('cc-font-size-slider');
+        const ccFontSizeVal = document.getElementById('cc-font-size-val');
+        if (ccFontSizeSlider) {
+            ccFontSizeSlider.addEventListener('input', () => {
+                ccFontSize = parseInt(ccFontSizeSlider.value);
+                if (ccFontSizeVal) ccFontSizeVal.textContent = ccFontSize + 'px';
+                updateCCSettings();
+            });
+        }
+    }
+}
+
+// ============================================================
+// DOMAIN: Extension State
+// ============================================================
+const state = {
+    videoTitle: '',
+    videoId: '',
+    ytTabId: null,
+};
+
+// ============================================================
+// DOMContentLoaded - Main Initialization
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('[LRC Toolkit] Side Panel DOMContentLoaded');
+
+    subtitlesContainer = document.getElementById('subtitles-container');
+
+    initTheme();
+    setupTimePolling();
+    setupPopupManagement();
+
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message.type === 'DICT_DOWNLOAD_PROGRESS') {
+            const dictProgress = document.getElementById('dict-progress');
+            const dictProgressFill = document.getElementById('dict-progress-fill');
+            const dictProgressText = document.getElementById('dict-progress-text');
+            if (dictProgress) dictProgress.style.display = 'block';
+            if (dictProgressFill) dictProgressFill.style.width = message.progress + '%';
+            if (dictProgressText) {
+                const rMB = (message.receivedBytes / 1024 / 1024).toFixed(1);
+                const tMB = (message.totalBytes / 1024 / 1024).toFixed(1);
+                dictProgressText.textContent = `${rMB} MB / ${tMB} MB`;
+            }
+        }
+
+        if (message.type === 'CC_STATE_CHANGED') {
+            ccActive = message.active;
+            const ccBtn = document.getElementById('cc-btn');
+            if (ccBtn) {
+                if (ccActive) ccBtn.classList.add('active');
+                else ccBtn.classList.remove('active');
+            }
+        }
+
+        if (message.type === 'CC_ACTIVATE_REQUEST') {
+            activateCC();
+        }
+
+        if (message.type === 'CC_DEACTIVATE_REQUEST') {
+            deactivateCC();
+        }
+
+        if (message.type === 'LOOKUP_WORD') {
+            (async () => {
+                try {
+                    const word = message.prototype || message.word;
+                    const result = await dictManager.lookup(word, currentLanguage, message.prototype);
+                    return result;
+                } catch (e) { return null; }
+            })().then(sendResponse);
+            return true;
+        }
+    });
+
+    const btnLoadSubtitles = document.getElementById('btn-load-subtitles');
+    const btnUploadFile = document.getElementById('btn-upload-file');
+    const fileInput = document.getElementById('file-input');
+
+    if (btnLoadSubtitles) btnLoadSubtitles.addEventListener('click', loadYouTubeSubtitles);
+    if (btnUploadFile) btnUploadFile.addEventListener('click', () => fileInput?.click());
+    if (fileInput) fileInput.addEventListener('change', handleFileUpload);
+
+    const btnTheme = document.getElementById('theme-toggle-btn');
+    if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+
+    const btnDrawer = document.getElementById('more-btn');
+    if (btnDrawer) btnDrawer.addEventListener('click', () => toggleDrawer(true));
+
+    const btnDrawerClose = document.querySelector('.drawer-close-btn');
+    if (btnDrawerClose) btnDrawerClose.addEventListener('click', () => toggleDrawer(false));
+
+    const drawerOverlay = document.getElementById('drawer-overlay');
+    if (drawerOverlay) drawerOverlay.addEventListener('click', () => toggleDrawer(false));
+
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+        });
+    });
+
+    document.querySelectorAll('.tab-btn[onclick*="outline"]').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.preventDefault(); switchTab('outline', btn); });
+    });
+    document.querySelectorAll('.tab-btn[onclick*="study"]').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.preventDefault(); switchTab('study', btn); });
+    });
+    document.querySelectorAll('.tab-btn[onclick*="settings"]').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.preventDefault(); switchTab('settings', btn); });
+    });
+
+    const dictInput = document.getElementById('dict-input');
+    if (dictInput) dictInput.addEventListener('input', debounce(lookupWord, 300));
+
+    const btnDownloadDict = document.getElementById('btn-download-dict');
+    const btnClearDict = document.getElementById('btn-clear-dict');
+    if (btnDownloadDict) btnDownloadDict.addEventListener('click', downloadDict);
+    if (btnClearDict) btnClearDict.addEventListener('click', clearDictCache);
+
+    const ccBtn = document.getElementById('cc-btn');
+    if (ccBtn) ccBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleCC();
+    });
+
+    const quickExportBtn = document.getElementById('quick-export-btn');
+    if (quickExportBtn) quickExportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (subtitlesData.length === 0) return;
+        showQuickExportMenu();
+    });
+
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    if (exportCsvBtn) exportCsvBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (subtitlesData.length === 0) return;
+        showCSVExportMenu();
+    });
+
+    const exportSubsGroupBtn = document.getElementById('export-subs-group-btn');
+    if (exportSubsGroupBtn) exportSubsGroupBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (subtitlesData.length === 0) return;
+        showSubtitleExportMenu();
+    });
+
+    const openOptionsBtn = document.getElementById('open-options-btn');
+    if (openOptionsBtn) openOptionsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        chrome.runtime.openOptionsPage();
+    });
+
+    const openOptionsHeaderBtn = document.getElementById('open-options-header-btn');
+    if (openOptionsHeaderBtn) openOptionsHeaderBtn.addEventListener('click', () => {
+        chrome.runtime.openOptionsPage();
+    });
+
+    loadAndApplyOptionsSettings();
+
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+    updateDictUI();
+});
+
+// ============================================================
+// Options Settings Sync
+// ============================================================
+const OPTIONS_STORAGE_KEY = 'lrc_toolkit_settings';
+
+function syncToggleToStorage(key, value) {
+    chrome.storage.local.get(OPTIONS_STORAGE_KEY, (result) => {
+        const settings = result[OPTIONS_STORAGE_KEY] || {};
+        settings[key] = value;
+        chrome.storage.local.set({ [OPTIONS_STORAGE_KEY]: settings });
+    });
+}
+
+function loadAndApplyOptionsSettings() {
+    chrome.storage.local.get(OPTIONS_STORAGE_KEY, (result) => {
+        const settings = result[OPTIONS_STORAGE_KEY];
+        if (!settings) return;
+
+        if (settings.darkMode !== undefined) {
+            document.body.classList.toggle('dark-mode', settings.darkMode);
+            const sunIcon = document.getElementById('theme-icon-sun');
+            const moonIcon = document.getElementById('theme-icon-moon');
+            if (sunIcon) sunIcon.style.display = settings.darkMode ? 'block' : 'none';
+            if (moonIcon) moonIcon.style.display = settings.darkMode ? 'none' : 'block';
+        }
+
+        if (settings.fontScale !== undefined) {
+            document.documentElement.style.setProperty('--card-scale', settings.fontScale);
+            const slider = document.getElementById('font-size-slider-display');
+            const val = document.getElementById('font-size-value-display');
+            if (slider) slider.value = settings.fontScale;
+            if (val) val.textContent = settings.fontScale.toFixed(2);
+        }
+
+        if (settings.cardWidth !== undefined) {
+            document.documentElement.style.setProperty('--card-max-width', settings.cardWidth + 'px');
+            const slider = document.getElementById('width-slider-display');
+            const val = document.getElementById('width-value-display');
+            if (slider) slider.value = settings.cardWidth;
+            if (val) val.textContent = settings.cardWidth + 'px';
+        }
+
+        if (settings.showRuby !== undefined) {
+            document.body.classList.toggle('hide-ruby', !settings.showRuby);
+            const cb = document.getElementById('show-ruby-checkbox');
+            if (cb) cb.checked = settings.showRuby;
+        }
+        if (settings.showSpeaker !== undefined) {
+            document.body.classList.toggle('hide-speaker', !settings.showSpeaker);
+            const cb = document.getElementById('show-speaker-checkbox');
+            if (cb) cb.checked = settings.showSpeaker;
+        }
+        if (settings.showTranslation !== undefined) {
+            document.body.classList.toggle('hide-translation', !settings.showTranslation);
+            const cb = document.getElementById('show-translation-checkbox');
+            if (cb) cb.checked = settings.showTranslation;
+        }
+        if (settings.showNotes !== undefined) {
+            document.body.classList.toggle('hide-notes', !settings.showNotes);
+            const cb = document.getElementById('show-notes-checkbox');
+            if (cb) cb.checked = settings.showNotes;
+        }
+        if (settings.showPosColor !== undefined) {
+            document.body.classList.toggle('hide-pos-color', !settings.showPosColor);
+            const cb = document.getElementById('show-pos-color-checkbox');
+            if (cb) cb.checked = settings.showPosColor;
+        }
+        if (settings.showUnderline !== undefined) {
+            document.body.classList.toggle('hide-underline', !settings.showUnderline);
+            const cb = document.getElementById('show-underline-checkbox');
+            if (cb) cb.checked = settings.showUnderline;
+        }
+        if (settings.showHighlight !== undefined) {
+            document.body.classList.toggle('hide-highlight', !settings.showHighlight);
+            const cb = document.getElementById('show-highlight-checkbox');
+            if (cb) cb.checked = settings.showHighlight;
+        }
+
+        if (settings.maskShowReading !== undefined) {
+            document.body.classList.toggle('mask-show-reading', settings.maskShowReading);
+        }
+        if (settings.speakerMaskMute !== undefined) {
+            const cb = document.getElementById('speaker-mask-mute-checkbox');
+            if (cb) cb.checked = settings.speakerMaskMute;
+        }
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes[OPTIONS_STORAGE_KEY]) return;
+        const newSettings = changes[OPTIONS_STORAGE_KEY].newValue;
+        if (!newSettings) return;
+
+        if (newSettings.darkMode !== undefined) {
+            document.body.classList.toggle('dark-mode', newSettings.darkMode);
+            const sunIcon = document.getElementById('theme-icon-sun');
+            const moonIcon = document.getElementById('theme-icon-moon');
+            if (sunIcon) sunIcon.style.display = newSettings.darkMode ? 'block' : 'none';
+            if (moonIcon) moonIcon.style.display = newSettings.darkMode ? 'none' : 'block';
+        }
+        if (newSettings.maskShowReading !== undefined) {
+            document.body.classList.toggle('mask-show-reading', newSettings.maskShowReading);
+        }
+    });
+}
+
+// ============================================================
+// YouTube Subtitle Loading (Extension-specific)
+// ============================================================
+async function loadYouTubeSubtitles() {
+    const btnLoadSubtitles = document.getElementById('btn-load-subtitles');
+    if (btnLoadSubtitles) {
+        btnLoadSubtitles.disabled = true;
+        btnLoadSubtitles.textContent = '加载中...';
+    }
+    setStatus('正在查找 YouTube 视频页面...', 'info');
+
+    try {
+        const tab = await findYouTubeVideoTab();
+        if (!tab) {
+            setStatus('请先打开 YouTube 视频页面', 'error');
+            alert('请先打开 YouTube 视频页面（如 https://www.youtube.com/watch?v=...）');
+            return;
+        }
+
+        if (tab.noVideoId) {
+            setStatus('请先打开一个 YouTube 视频', 'error');
+            alert('当前 YouTube 页面不是视频页面。\n\n请打开一个具体的视频（URL 包含 /watch?v= 或 /shorts/），然后再试。');
+            return;
+        }
+
+        state.ytTabId = tab.id;
+        mediaEngine.setTabId(tab.id);
+
+        setStatus('正在注入页面脚本...');
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                files: ['src/pageScript.js'],
+                world: 'MAIN'
+            });
+        } catch (e) {
+            console.warn('[LRC Toolkit] Page script injection skipped:', e.message);
+        }
+
+        setStatus('正在从页面提取字幕轨道...');
+        const trackData = await getCaptionTracks(tab.id);
+
+        if (!trackData) {
+            setStatus('无法获取页面数据', 'error');
+            alert('无法获取页面数据。\n\n请尝试：\n1. 刷新 YouTube 页面（F5）\n2. 确认扩展有 youtube.com 的权限\n3. 重新加载扩展\n4. 右键Side Panel→检查，查看控制台日志');
+            return;
+        }
+
+        if (trackData.error) {
+            setStatus(trackData.error, 'error');
+            const debugStr = trackData.debugInfo ? '\n\n调试信息:\n' + JSON.stringify(trackData.debugInfo, null, 2) : '';
+            alert('字幕轨道提取失败: ' + trackData.error + debugStr + '\n\n请右键Side Panel→检查，查看控制台日志');
+            return;
+        }
+
+        state.videoId = trackData.videoId;
+        state.videoTitle = trackData.title;
+        const mediaTitle = document.getElementById('media-title');
+        if (mediaTitle) mediaTitle.textContent = trackData.title;
+
+        if (trackData.tracks.length === 0) {
+            setStatus('该视频没有可用字幕', 'error');
+            return;
+        }
+
+        setStatus(`找到 ${trackData.tracks.length} 个字幕轨道，正在获取 json3...`);
+
+        let subtitleLoaded = false;
+        const timedtextUrls = trackData.timedtextUrls || {};
+        for (let i = 0; i < trackData.tracks.length; i++) {
+            const track = trackData.tracks[i];
+            setStatus(`正在获取字幕 ${i + 1}/${trackData.tracks.length}: ${track.languageCode} (${track.name || track.kind || ''})`);
+
+            try {
+                const result = await fetchJson3(tab.id, track.url, timedtextUrls, trackData.videoId, track.languageCode);
+                if (result && result.data) {
+                    if (result.format === 'xml') {
+                        await processXmlSubtitles(result.data, track.languageCode);
+                    } else {
+                        await processSubtitles(result.data, track.languageCode);
+                    }
+                    subtitleLoaded = true;
+                    setStatus('');
+                    break;
+                }
+            } catch (e) {
+                console.warn(`[LRC Toolkit] Track ${track.languageCode} error:`, e);
+            }
+        }
+
+        if (!subtitleLoaded) {
+            setStatus('字幕获取失败', 'error');
+            alert('所有字幕轨道获取失败。\n\n请右键Side Panel→检查，查看控制台日志');
+            return;
+        }
+
+        setStatus('正在获取章节信息...');
+        try {
+            const chapters = await executeInMainWorld(tab.id, () => {
+                try {
+                    var playerResponse = null;
+                    try { var player = document.querySelector('#movie_player'); if (player && player.getPlayerResponse) playerResponse = player.getPlayerResponse(); } catch (e) {}
+                    if (!playerResponse) { try { if (typeof ytInitialPlayerResponse !== 'undefined') playerResponse = ytInitialPlayerResponse; } catch (e) {} }
+                    if (!playerResponse) return [];
+                    var markersMap = playerResponse.playerMarkersRenderer && playerResponse.playerMarkersRenderer.decoratedPlayerBarRenderer && playerResponse.playerMarkersRenderer.decoratedPlayerBarRenderer.decoratedPlayerBar && playerResponse.playerMarkersRenderer.decoratedPlayerBarRenderer.decoratedPlayerBar.markersMap;
+                    if (!markersMap || !markersMap.perMarkerMap) return [];
+                    var chapters = [];
+                    for (var i = 0; i < markersMap.perMarkerMap.length; i++) {
+                        var entry = markersMap.perMarkerMap[i];
+                        var cr = entry.value && entry.value.chaptersRenderer;
+                        if (!cr || !cr.chapters) continue;
+                        for (var j = 0; j < cr.chapters.length; j++) {
+                            var renderer = cr.chapters[j] && cr.chapters[j].chapterRenderer;
+                            if (renderer) chapters.push({ title: (renderer.title && renderer.title.simpleText) || '', timeRangeStartMillis: renderer.timeRangeStartMillis || 0 });
+                        }
+                    }
+                    chapters.sort(function(a, b) { return a.timeRangeStartMillis - b.timeRangeStartMillis; });
+                    return chapters;
+                } catch (e) { return []; }
+            });
+            if (chapters && chapters.length > 0) {
+                chaptersData = chapters.map((ch, idx) => ({
+                    title: ch.title,
+                    time: ch.timeRangeStartMillis / 1000,
+                    _parsedTime: ch.timeRangeStartMillis / 1000,
+                    endTime: idx < chapters.length - 1 ? chapters[idx + 1].timeRangeStartMillis / 1000 : Infinity,
+                }));
+                initChapters();
+            }
+        } catch (e) {
+            console.warn('[LRC Toolkit] Chapters fetch failed:', e);
+        }
+
+        setStatus('');
+
+    } catch (e) {
+        console.error('[LRC Toolkit] Load failed:', e);
+        setStatus('加载失败: ' + e.message, 'error');
+        alert('加载失败: ' + e.message);
+    } finally {
+        if (btnLoadSubtitles) {
+            btnLoadSubtitles.disabled = false;
+            btnLoadSubtitles.textContent = '📺 加载 YouTube 字幕';
+        }
+    }
+}
+
+async function handleFileUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const text = await file.text();
+    const ext = file.name.split('.').pop().toLowerCase();
+
+    try {
+        if (ext === 'json3' || ext === 'json') {
+            const jsonData = JSON.parse(text);
+            await processSubtitles(jsonData, 'auto');
+        } else if (ext === 'srt' || ext === 'vtt') {
+            const lines = parseSrtOrVtt(text, ext);
+            if (lines.length === 0) {
+                alert('未找到字幕内容');
+                return;
+            }
+            subtitlesData = lines;
+            _renderSubtitleCards();
+            _initAfterDataLoaded();
+            showPlayer();
+        } else if (ext === 'lrc') {
+            const lines = parseLrc(text);
+            if (lines.length === 0) {
+                alert('未找到字幕内容');
+                return;
+            }
+            subtitlesData = lines;
+            _renderSubtitleCards();
+            _initAfterDataLoaded();
+            showPlayer();
+        } else if (ext === 'ass') {
+            const lines = parseAss(text);
+            if (lines.length === 0) {
+                alert('未找到字幕内容');
+                return;
+            }
+            subtitlesData = lines;
+            _renderSubtitleCards();
+            _initAfterDataLoaded();
+            showPlayer();
+        } else {
+            alert('不支持的文件格式: .' + ext);
+        }
+    } catch (err) {
+        console.error('[LRC Toolkit] File parse error:', err);
+        alert('文件解析失败: ' + err.message);
+    }
+
+    e.target.value = '';
+}
+
+function parseSrtOrVtt(text, format) {
+    const lines = [];
+    let cleaned = text;
+    if (format === 'vtt') {
+        const headerEnd = cleaned.indexOf('\n\n');
+        if (headerEnd !== -1) cleaned = cleaned.substring(headerEnd + 2);
+    }
+
+    const blocks = cleaned.split(/\n\s*\n/);
+    for (const block of blocks) {
+        const blockLines = block.trim().split('\n');
+        let timeLineIdx = -1;
+        for (let i = 0; i < blockLines.length; i++) {
+            if (blockLines[i].includes('-->')) { timeLineIdx = i; break; }
+        }
+        if (timeLineIdx === -1) continue;
+
+        const timeParts = blockLines[timeLineIdx].split('-->');
+        if (timeParts.length < 2) continue;
+
+        const startMs = parseTimeString(timeParts[0].trim());
+        const endMs = parseTimeString(timeParts[1].trim());
+        const content = blockLines.slice(timeLineIdx + 1).join('\n').replace(/<[^>]+>/g, '').trim();
+        if (!content) continue;
+
+        lines.push({
+            timestamp: startMs,
+            durationMs: endMs - startMs,
+            text: content,
+            translation: '',
+            notes: '',
+            speaker: '-',
+            words: [],
+        });
+    }
+    return lines;
+}
+
+function parseLrc(text) {
+    const lines = [];
+    const timeTagRegex = /\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+    const lrcLines = text.split('\n');
+
+    for (const line of lrcLines) {
+        const timestamps = [];
+        let match;
+        timeTagRegex.lastIndex = 0;
+        while ((match = timeTagRegex.exec(line)) !== null) {
+            const min = parseInt(match[1]);
+            const sec = parseInt(match[2]);
+            const ms = match[3] ? parseInt(match[3].padEnd(3, '0')) : 0;
+            timestamps.push((min * 60 + sec) * 1000 + ms);
+        }
+        const content = line.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim();
+        if (!content || content.startsWith('[')) continue;
+
+        for (const ts of timestamps) {
+            lines.push({
+                timestamp: ts,
+                durationMs: 3000,
+                text: content,
+                translation: '',
+                notes: '',
+                speaker: '-',
+                words: [],
+            });
+        }
+    }
+
+    lines.sort((a, b) => a.timestamp - b.timestamp);
+    for (let i = 0; i < lines.length; i++) {
+        if (i + 1 < lines.length) {
+            lines[i].durationMs = lines[i + 1].timestamp - lines[i].timestamp;
+        }
+    }
+    return lines;
+}
+
+function parseAss(text) {
+    const lines = [];
+    const dialogueRegex = /^Dialogue:\s*\d+,([^,]+),([^,]+),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),(.+)$/;
+
+    for (const line of text.split('\n')) {
+        const match = dialogueRegex.exec(line.trim());
+        if (!match) continue;
+
+        const startMs = parseAssTime(match[1].trim());
+        const endMs = parseAssTime(match[2].trim());
+        const content = match[8].replace(/\{[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\\n/g, '\n').trim();
+        if (!content) continue;
+
+        lines.push({
+            timestamp: startMs,
+            durationMs: endMs - startMs,
+            text: content,
+            translation: '',
+            notes: '',
+            speaker: '-',
+            words: [],
+        });
+    }
+    return lines;
+}
+
+function parseTimeString(str) {
+    const parts = str.split(':');
+    let h = 0, m = 0, s = 0, ms = 0;
+    if (parts.length === 3) {
+        h = parseInt(parts[0]) || 0;
+        m = parseInt(parts[1]) || 0;
+        const secParts = parts[2].replace(',', '.').split('.');
+        s = parseInt(secParts[0]) || 0;
+        ms = secParts[1] ? parseInt(secParts[1].padEnd(3, '0').substring(0, 3)) : 0;
+    } else if (parts.length === 2) {
+        m = parseInt(parts[0]) || 0;
+        const secParts = parts[1].replace(',', '.').split('.');
+        s = parseInt(secParts[0]) || 0;
+        ms = secParts[1] ? parseInt(secParts[1].padEnd(3, '0').substring(0, 3)) : 0;
+    }
+    return (h * 3600 + m * 60 + s) * 1000 + ms;
+}
+
+function parseAssTime(str) {
+    const parts = str.split(':');
+    if (parts.length !== 3) return 0;
+    const h = parseInt(parts[0]) || 0;
+    const m = parseInt(parts[1]) || 0;
+    const secParts = parts[2].split('.');
+    const s = parseInt(secParts[0]) || 0;
+    const cs = secParts[1] ? parseInt(secParts[1].padEnd(2, '0')) : 0;
+    return (h * 3600 + m * 60 + s) * 1000 + cs * 10;
+}
+
+// ============================================================
+// DOMAIN: Utility Functions
+// ============================================================
+function setStatus(msg, type) {
+    const el = document.getElementById('load-status');
+    if (!el) return;
+    if (msg) {
+        el.style.display = 'block';
+        el.textContent = msg;
+        el.className = 'load-status' + (type === 'error' ? ' error' : type === 'info' ? ' info' : '');
+    } else {
+        el.style.display = 'none';
+    }
+}
+
+async function downloadDict() {
+    const btn = document.getElementById('btn-download-dict');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '下载中...';
+    }
+    try {
+        await chrome.runtime.sendMessage({ type: 'INIT_DICT' });
+        await updateDictUI();
+    } catch (e) {
+        console.error('[LRC Toolkit] Dict download failed:', e);
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '重试下载';
+        }
+    }
+}
+
+async function clearDictCache() {
+    if (!confirm('确定要清理字典缓存吗？清理后需要重新下载才能使用分词功能。')) return;
+    try {
+        await chrome.runtime.sendMessage({ type: 'CLEAR_CACHE' });
+        await updateDictUI();
+    } catch (e) {
+        console.error('[LRC Toolkit] Clear cache failed:', e);
+    }
+}
+
+async function updateDictUI() {
+    const dictStatus = document.getElementById('dict-status');
+    const btnDownloadDict = document.getElementById('btn-download-dict');
+    const btnClearDict = document.getElementById('btn-clear-dict');
+    const dictCacheInfo = document.getElementById('dict-cache-info');
+    const dictCacheSize = document.getElementById('dict-cache-size');
+
+    try {
+        const [statusResp, cacheResp] = await Promise.all([
+            chrome.runtime.sendMessage({ type: 'CHECK_STATUS' }),
+            chrome.runtime.sendMessage({ type: 'GET_CACHE_INFO' })
+        ]);
+
+        if (statusResp && statusResp.ready) {
+            const sourceMap = {
+                'indexeddb_cache': 'IndexedDB 缓存',
+                'extension_bundle': '插件内置',
+                'downloaded_and_cached': '已下载并缓存',
+                'fallback': '简易分词（无字典）'
+            };
+            const sourceText = sourceMap[statusResp.source] || statusResp.source || '未知';
+            if (dictStatus) dictStatus.innerHTML = `<span style="color:#00c853;">✅ 分词引擎就绪</span> <span style="color:#aaa;font-size:12px;">(${sourceText})</span>`;
+            if (btnDownloadDict) btnDownloadDict.style.display = 'none';
+            if (btnClearDict) btnClearDict.style.display = 'inline-block';
+        } else {
+            if (dictStatus) dictStatus.innerHTML = `<span style="color:#ff9100;">⏳ 字典未加载</span> <span style="color:#aaa;font-size:12px;">点击下方按钮下载</span>`;
+            if (btnDownloadDict) btnDownloadDict.style.display = 'inline-block';
+            if (btnClearDict) btnClearDict.style.display = 'none';
+        }
+
+        if (cacheResp && cacheResp.cached) {
+            if (dictCacheInfo) dictCacheInfo.style.display = 'flex';
+            if (dictCacheSize) dictCacheSize.textContent = `缓存: ${cacheResp.sizeMB} MB`;
+        } else {
+            if (dictCacheInfo) dictCacheInfo.style.display = 'none';
+        }
+    } catch (e) {
+        if (dictStatus) dictStatus.innerHTML = `<span style="color:#ff1744;">❌ 状态检查失败</span>`;
+    }
+}

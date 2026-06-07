@@ -3680,3 +3680,215 @@ body.dark-mode .search-input-wrapper:focus-within .search-icon-inside {
     color: #6B7280;
     margin-top: 2px;
 }
+
+/* ============================================================
+   本地观看 - OpenList 文件浏览器模态框
+   ============================================================ */
+.openlist-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.openlist-modal {
+    background: var(--bg-card, #fff);
+    border-radius: 12px;
+    width: 90%;
+    max-width: 480px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.openlist-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-subtle, #eee);
+}
+
+.openlist-modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary, #1f2937);
+}
+
+.openlist-modal-close {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary, #9ca3af);
+    transition: all 0.15s;
+}
+
+.openlist-modal-close:hover {
+    background: var(--bg-hover, #f3f4f6);
+    color: var(--text-primary, #1f2937);
+}
+
+.openlist-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border-subtle, #eee);
+    font-size: 13px;
+    color: var(--text-secondary, #6B7280);
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.openlist-nav-path {
+    color: var(--accent-primary, #FF6B35);
+    cursor: pointer;
+}
+
+.openlist-nav-path:hover {
+    text-decoration: underline;
+}
+
+.openlist-nav-separator {
+    color: var(--text-muted, #d1d5db);
+}
+
+.openlist-file-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px;
+}
+
+.openlist-file-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-size: 14px;
+    color: var(--text-primary, #1f2937);
+}
+
+.openlist-file-item:hover {
+    background: var(--bg-hover, #f3f4f6);
+}
+
+.openlist-file-item.selected {
+    background: var(--accent-bg, #FFF0E8);
+    outline: 2px solid var(--accent-primary, #FF6B35);
+}
+
+.openlist-file-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    width: 24px;
+    text-align: center;
+}
+
+.openlist-file-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.openlist-file-size {
+    font-size: 12px;
+    color: var(--text-tertiary, #9ca3af);
+    flex-shrink: 0;
+}
+
+.openlist-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-subtle, #eee);
+}
+
+.openlist-selection-info {
+    font-size: 12px;
+    color: var(--text-tertiary, #9ca3af);
+}
+
+.openlist-load-btn {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent-primary, #FF6B35);
+    color: white;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.openlist-load-btn:hover {
+    opacity: 0.9;
+}
+
+.openlist-load-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.openlist-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    color: var(--text-tertiary, #9ca3af);
+    font-size: 14px;
+}
+
+.openlist-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    color: var(--error, #E55F5F);
+    font-size: 14px;
+    text-align: center;
+    gap: 8px;
+}
+
+.openlist-back-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--accent-primary, #FF6B35);
+    font-size: 13px;
+    border-radius: 4px;
+}
+
+.openlist-back-btn:hover {
+    background: var(--bg-hover, #f3f4f6);
+}
+
+/* ============================================================
+   本地观看 - 欢迎屏幕按钮样式
+   ============================================================ */
+.welcome-content .secondary-btn {
+    margin-top: 8px;
+}

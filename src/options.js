@@ -1,4 +1,14 @@
+import { OpenListClient } from './modules/openlist-client.js';
+
 const STORAGE_KEY = 'lrc_toolkit_settings';
+
+const DEFAULT_BAIDU_CDN_DOMAINS = [
+    '*://*.baidupcs.com/*',
+    '*://*.pcs.baidu.com/*',
+    '*://d.pcs.baidu.com/*',
+    '*://nj.baidupcs.com/*',
+    '*://pan.baidu.com/*'
+];
 
 const DEFAULT_SETTINGS = {
     darkMode: false,
@@ -24,13 +34,38 @@ const DEFAULT_SETTINGS = {
     levelN2: true,
     levelN1: true,
     levelUnknown: true,
+    localView: {
+        openlistUrl: 'http://127.0.0.1:5244',
+        openlistUsername: 'admin',
+        openlistPassword: '',
+        openlistToken: '',
+        openlistConnected: false,
+        openlistPath: '',
+        autoStartOpenlist: false,
+        baiduUAEnabled: true,
+        baiduUserAgent: 'pan.baidu.com',
+        baiduReferer: 'https://pan.baidu.com/',
+        baiduCustomDomains: false,
+        baiduCDNDomains: DEFAULT_BAIDU_CDN_DOMAINS,
+    }
 };
 
 async function loadSettings() {
     return new Promise((resolve) => {
         chrome.storage.local.get(STORAGE_KEY, (result) => {
             if (result[STORAGE_KEY]) {
-                resolve({ ...DEFAULT_SETTINGS, ...result[STORAGE_KEY] });
+                const loaded = result[STORAGE_KEY];
+                // 确保 localView 子对象完整
+                if (!loaded.localView) {
+                    loaded.localView = { ...DEFAULT_SETTINGS.localView };
+                } else {
+                    loaded.localView = { ...DEFAULT_SETTINGS.localView, ...loaded.localView };
+                    // 确保 CDN 域名数组存在
+                    if (!loaded.localView.baiduCDNDomains || !Array.isArray(loaded.localView.baiduCDNDomains)) {
+                        loaded.localView.baiduCDNDomains = [...DEFAULT_BAIDU_CDN_DOMAINS];
+                    }
+                }
+                resolve({ ...DEFAULT_SETTINGS, ...loaded });
             } else {
                 resolve({ ...DEFAULT_SETTINGS });
             }
@@ -56,6 +91,7 @@ async function init() {
     initCCSubtitles(settings);
     initMask(settings);
     initDictionary();
+    initLocalView(settings);
     initData();
     initAbout();
 }
@@ -340,6 +376,268 @@ function initDictionary() {
             alert('清理失败: ' + e.message);
         }
     });
+}
+
+// ============================================================
+// 本地观看设置初始化
+// ============================================================
+function initLocalView(settings) {
+    const lv = settings.localView;
+    const openlistUrl = document.getElementById('opt-openlist-url');
+    const openlistStatus = document.getElementById('opt-openlist-status');
+    const openlistUsername = document.getElementById('opt-openlist-username');
+    const openlistPassword = document.getElementById('opt-openlist-password');
+    const btnTest = document.getElementById('opt-btn-test-openlist');
+    const btnConnect = document.getElementById('opt-btn-connect-openlist');
+    const autoStartToggle = document.getElementById('opt-auto-start-openlist');
+    const openlistPath = document.getElementById('opt-openlist-path');
+    const btnGenerateScript = document.getElementById('opt-btn-generate-script');
+    const btnOpenOpenlist = document.getElementById('opt-btn-open-openlist');
+
+    const baiduUAEnabled = document.getElementById('opt-baidu-ua-enabled');
+    const baiduUserAgent = document.getElementById('opt-baidu-user-agent');
+    const baiduReferer = document.getElementById('opt-baidu-referer');
+    const baiduCustomDomains = document.getElementById('opt-baidu-custom-domains');
+    const cdnDomainsArea = document.getElementById('opt-baidu-cdn-domains-area');
+    const cdnDomainsList = document.getElementById('opt-cdn-domains-list');
+    const btnAddCdnDomain = document.getElementById('opt-btn-add-cdn-domain');
+    const btnResetCdnDomains = document.getElementById('opt-btn-reset-cdn-domains');
+
+    // 初始化值
+    openlistUrl.value = lv.openlistUrl;
+    openlistUsername.value = lv.openlistUsername;
+    openlistPassword.value = lv.openlistPassword || '';
+    autoStartToggle.checked = lv.autoStartOpenlist;
+    openlistPath.value = lv.openlistPath || '';
+    baiduUAEnabled.checked = lv.baiduUAEnabled;
+    baiduUserAgent.value = lv.baiduUserAgent;
+    baiduReferer.value = lv.baiduReferer;
+    baiduCustomDomains.checked = lv.baiduCustomDomains;
+    cdnDomainsArea.style.display = lv.baiduCustomDomains ? 'block' : 'none';
+
+    // 如果已连接，显示状态
+    if (lv.openlistConnected) {
+        updateOpenlistStatus(true);
+    }
+
+    // 渲染 CDN 域名列表
+    renderCdnDomains(lv.baiduCDNDomains);
+
+    // --- OpenList 连接 ---
+
+    openlistUrl.addEventListener('change', async () => {
+        lv.openlistUrl = openlistUrl.value.trim();
+        await saveSettings(settings);
+    });
+
+    openlistUsername.addEventListener('change', async () => {
+        lv.openlistUsername = openlistUsername.value.trim();
+        await saveSettings(settings);
+    });
+
+    openlistPassword.addEventListener('change', async () => {
+        lv.openlistPassword = openlistPassword.value;
+        await saveSettings(settings);
+    });
+
+    autoStartToggle.addEventListener('change', async () => {
+        lv.autoStartOpenlist = autoStartToggle.checked;
+        await saveSettings(settings);
+    });
+
+    openlistPath.addEventListener('change', async () => {
+        lv.openlistPath = openlistPath.value.trim();
+        await saveSettings(settings);
+    });
+
+    // 检测按钮
+    btnTest.addEventListener('click', async () => {
+        btnTest.disabled = true;
+        btnTest.textContent = '检测中...';
+        updateOpenlistStatus(null); // loading
+
+        const client = new OpenListClient(openlistUrl.value.trim());
+        const result = await client.ping();
+
+        if (result.ok) {
+            updateOpenlistStatus(true, '服务在线');
+        } else {
+            updateOpenlistStatus(false, result.error || '无法连接');
+        }
+
+        btnTest.disabled = false;
+        btnTest.textContent = '检测';
+    });
+
+    // 连接按钮
+    btnConnect.addEventListener('click', async () => {
+        btnConnect.disabled = true;
+        btnConnect.textContent = '连接中...';
+        updateOpenlistStatus(null);
+
+        const client = new OpenListClient(openlistUrl.value.trim());
+        try {
+            // 先 ping
+            const pingResult = await client.ping();
+            if (!pingResult.ok) {
+                updateOpenlistStatus(false, '服务未启动');
+                return;
+            }
+
+            // 登录
+            const loginResult = await client.login(
+                openlistUsername.value.trim(),
+                openlistPassword.value
+            );
+
+            if (loginResult.token || loginResult.code === 200) {
+                lv.openlistToken = client.token;
+                lv.openlistConnected = true;
+                lv.openlistUrl = openlistUrl.value.trim();
+                lv.openlistUsername = openlistUsername.value.trim();
+                await saveSettings(settings);
+                updateOpenlistStatus(true, '已连接');
+            } else {
+                const msg = loginResult.message || loginResult.msg || '登录失败';
+                updateOpenlistStatus(false, msg);
+            }
+        } catch (e) {
+            updateOpenlistStatus(false, e.message);
+        } finally {
+            btnConnect.disabled = false;
+            btnConnect.textContent = '连接';
+        }
+    });
+
+    // 生成启动脚本
+    btnGenerateScript.addEventListener('click', () => {
+        const path = openlistPath.value.trim();
+        if (!path) {
+            alert('请先配置 OpenList 路径');
+            return;
+        }
+        const script = `Set WshShell = CreateObject("WScript.Shell")\nWshShell.Run """${path}\\openlist.exe"" server", 0, False\n`;
+        const blob = new Blob([script], { type: 'text/vbs' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'start_openlist.vbs';
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    // 打开 OpenList 管理页
+    btnOpenOpenlist.addEventListener('click', () => {
+        window.open(openlistUrl.value.trim(), '_blank');
+    });
+
+    // --- 百度网盘 UA 设置 ---
+
+    baiduUAEnabled.addEventListener('change', async () => {
+        lv.baiduUAEnabled = baiduUAEnabled.checked;
+        await saveSettings(settings);
+        // 通知 background 更新 UA 规则
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    baiduUserAgent.addEventListener('change', async () => {
+        lv.baiduUserAgent = baiduUserAgent.value.trim();
+        await saveSettings(settings);
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    baiduReferer.addEventListener('change', async () => {
+        lv.baiduReferer = baiduReferer.value.trim();
+        await saveSettings(settings);
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    baiduCustomDomains.addEventListener('change', async () => {
+        lv.baiduCustomDomains = baiduCustomDomains.checked;
+        cdnDomainsArea.style.display = baiduCustomDomains.checked ? 'block' : 'none';
+        await saveSettings(settings);
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    // 添加 CDN 域名
+    btnAddCdnDomain.addEventListener('click', async () => {
+        const newItem = document.createElement('div');
+        newItem.className = 'cdn-domain-item';
+        newItem.innerHTML = `
+            <input type="text" class="setting-input cdn-domain-input" value="" placeholder="*://*.example.com/*">
+            <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
+        `;
+        cdnDomainsList.appendChild(newItem);
+        bindCdnRemoveBtn(newItem);
+        await collectAndSaveCdnDomains(settings);
+    });
+
+    // 恢复预设 CDN 域名
+    btnResetCdnDomains.addEventListener('click', async () => {
+        lv.baiduCDNDomains = [...DEFAULT_BAIDU_CDN_DOMAINS];
+        renderCdnDomains(lv.baiduCDNDomains);
+        await saveSettings(settings);
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    // 绑定已有的删除按钮
+    cdnDomainsList.querySelectorAll('.cdn-remove-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            btn.closest('.cdn-domain-item').remove();
+            collectAndSaveCdnDomains(settings);
+        });
+    });
+
+    // CDN 域名输入变化时保存
+    cdnDomainsList.addEventListener('change', () => {
+        collectAndSaveCdnDomains(settings);
+    });
+
+    // --- 辅助函数 ---
+
+    function updateOpenlistStatus(connected, message) {
+        if (connected === null) {
+            openlistStatus.innerHTML = `<span class="status-dot loading"></span><span>${message || '连接中...'}</span>`;
+        } else if (connected) {
+            openlistStatus.innerHTML = `<span class="status-dot ok"></span><span>${message || '已连接'}</span>`;
+        } else {
+            openlistStatus.innerHTML = `<span class="status-dot error"></span><span>${message || '未连接'}</span>`;
+        }
+    }
+
+    function renderCdnDomains(domains) {
+        cdnDomainsList.innerHTML = '';
+        domains.forEach(domain => {
+            const item = document.createElement('div');
+            item.className = 'cdn-domain-item';
+            item.innerHTML = `
+                <input type="text" class="setting-input cdn-domain-input" value="${domain}">
+                <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
+            `;
+            cdnDomainsList.appendChild(item);
+            bindCdnRemoveBtn(item);
+        });
+    }
+
+    function bindCdnRemoveBtn(item) {
+        const btn = item.querySelector('.cdn-remove-btn');
+        btn.addEventListener('click', () => {
+            item.remove();
+            collectAndSaveCdnDomains(settings);
+        });
+    }
+
+    async function collectAndSaveCdnDomains(settings) {
+        const inputs = cdnDomainsList.querySelectorAll('.cdn-domain-input');
+        const domains = [];
+        inputs.forEach(input => {
+            const val = input.value.trim();
+            if (val) domains.push(val);
+        });
+        lv.baiduCDNDomains = domains;
+        await saveSettings(settings);
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    }
 }
 
 function initData() {

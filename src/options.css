@@ -673,3 +673,138 @@ html, body {
         padding: 20px 16px;
     }
 }
+
+/* ============================================================
+   本地观看 - 设置输入框
+   ============================================================ */
+.setting-input {
+    flex: 1;
+    padding: 6px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--bg-primary);
+    color: var(--text-normal);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s ease;
+    min-width: 0;
+}
+
+.setting-input:focus {
+    border-color: var(--accent-primary);
+}
+
+.setting-input::placeholder {
+    color: var(--text-muted);
+}
+
+/* ============================================================
+   本地观看 - CDN 域名列表
+   ============================================================ */
+.cdn-domains-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0;
+}
+
+.cdn-domain-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cdn-domain-input {
+    flex: 1;
+    font-family: 'SF Mono', 'Cascadia Code', monospace;
+    font-size: 12px;
+}
+
+.btn-icon-small {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+    color: var(--text-tertiary);
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+    padding: 0;
+    transition: all 0.15s ease;
+}
+
+.btn-icon-small:hover {
+    background: var(--error-bg);
+    color: var(--error);
+    border-color: var(--error);
+}
+
+/* ============================================================
+   本地观看 - 快速开始指南
+   ============================================================ */
+.guide-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.guide-step {
+    display: flex;
+    gap: 14px;
+}
+
+.guide-step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.guide-step-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.guide-step-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.guide-step-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+.guide-step-desc code {
+    background: var(--bg-tertiary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Cascadia Code', monospace;
+    font-size: 12px;
+}
+
+.guide-link {
+    color: var(--accent-primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.guide-link:hover {
+    text-decoration: underline;
+}

@@ -2,6 +2,7 @@ import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSu
 import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from './modules/ui-utils.js';
 import { DictManager } from './modules/dict-manager.js';
 import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
+import { OpenListClient } from './modules/openlist-client.js';
 
 // ============================================================
 // Constants (inlined from state.js)
@@ -221,6 +222,225 @@ const mediaEngine = {
         }
     },
 };
+
+// ============================================================
+// localMediaEngine - HTML5 Audio/Video Player Adapter
+// ============================================================
+const localMediaEngine = {
+    type: 'local',
+    _element: null,       // HTMLAudioElement or HTMLVideoElement
+    _objectUrl: null,     // Object URL for local files (needs revocation)
+    _currentTime: 0,
+    _duration: 0,
+    _paused: true,
+    _volume: 1,
+    _muted: false,
+    _playbackRate: 1,
+    _mediaLoaded: false,
+
+    loadMedia(url, mediaType) {
+        this.cleanup();
+        const tag = (mediaType === 'video') ? 'video' : 'audio';
+        const el = document.createElement(tag);
+        el.style.display = 'none';
+        el.preload = 'auto';
+        el.src = url;
+        document.body.appendChild(el);
+        this._element = el;
+        this._mediaLoaded = false;
+
+        el.addEventListener('loadedmetadata', () => {
+            this._duration = el.duration || 0;
+            this._mediaLoaded = true;
+            updateMediaInfo();
+        });
+        el.addEventListener('timeupdate', () => {
+            this._currentTime = el.currentTime || 0;
+        });
+        el.addEventListener('play', () => {
+            this._paused = false;
+            updatePlayState();
+        });
+        el.addEventListener('pause', () => {
+            this._paused = true;
+            updatePlayState();
+        });
+        el.addEventListener('ended', () => {
+            this._paused = true;
+            updatePlayState();
+            handleMediaEnded();
+        });
+        el.addEventListener('volumechange', () => {
+            this._volume = el.volume;
+            this._muted = el.muted;
+        });
+        el.addEventListener('ratechange', () => {
+            this._playbackRate = el.playbackRate;
+        });
+    },
+
+    setObjectUrl(url) {
+        this._objectUrl = url;
+    },
+
+    async play() {
+        if (this._element) {
+            try { await this._element.play(); } catch (e) { console.warn('[LRC Toolkit] play error:', e); }
+        }
+        this._paused = false;
+        updatePlayState();
+    },
+
+    async pause() {
+        if (this._element) {
+            this._element.pause();
+        }
+        this._paused = true;
+        updatePlayState();
+    },
+
+    async togglePlay() {
+        if (this._paused) { await this.play(); } else { await this.pause(); }
+    },
+
+    getCurrentTime() { return this._currentTime; },
+    getDuration() { return this._duration; },
+    isPaused() { return this._paused; },
+    hasMedia() { return this._mediaLoaded; },
+    getVolume() { return this._volume; },
+    getMuted() { return this._muted; },
+
+    async setCurrentTime(time) {
+        if (this._element) {
+            this._element.currentTime = time;
+        }
+        this._currentTime = time;
+    },
+
+    async seekTo(time) { await this.setCurrentTime(time); },
+
+    async setVolume(vol) {
+        if (this._element) {
+            this._element.volume = vol;
+        }
+        this._volume = vol;
+    },
+
+    async setMuted(muted) {
+        if (this._element) {
+            this._element.muted = muted;
+        }
+        this._muted = muted;
+    },
+
+    async setPlaybackRate(rate) {
+        if (this._element) {
+            this._element.playbackRate = rate;
+        }
+        this._playbackRate = rate;
+    },
+
+    async refreshState() {
+        if (this._element) {
+            this._currentTime = this._element.currentTime || 0;
+            this._duration = this._element.duration || 0;
+            this._paused = this._element.paused;
+            this._volume = this._element.volume;
+            this._muted = this._element.muted;
+            this._playbackRate = this._element.playbackRate;
+        }
+    },
+
+    cleanup() {
+        if (this._element) {
+            this._element.pause();
+            this._element.src = '';
+            if (this._element.parentNode) {
+                this._element.parentNode.removeChild(this._element);
+            }
+            this._element = null;
+        }
+        if (this._objectUrl) {
+            URL.revokeObjectURL(this._objectUrl);
+            this._objectUrl = null;
+        }
+        this._currentTime = 0;
+        this._duration = 0;
+        this._paused = true;
+        this._volume = 1;
+        this._muted = false;
+        this._playbackRate = 1;
+        this._mediaLoaded = false;
+    },
+};
+
+// ============================================================
+// Active Engine Switching
+// ============================================================
+// Save original YouTube engine methods for restoration
+const _youtubeEngineMethods = {
+    play: mediaEngine.play.bind(mediaEngine),
+    pause: mediaEngine.pause.bind(mediaEngine),
+    togglePlay: mediaEngine.togglePlay.bind(mediaEngine),
+    getCurrentTime: mediaEngine.getCurrentTime.bind(mediaEngine),
+    getDuration: mediaEngine.getDuration.bind(mediaEngine),
+    isPaused: mediaEngine.isPaused.bind(mediaEngine),
+    hasMedia: mediaEngine.hasMedia.bind(mediaEngine),
+    getVolume: mediaEngine.getVolume.bind(mediaEngine),
+    getMuted: mediaEngine.getMuted.bind(mediaEngine),
+    setCurrentTime: mediaEngine.setCurrentTime.bind(mediaEngine),
+    seekTo: mediaEngine.seekTo.bind(mediaEngine),
+    setVolume: mediaEngine.setVolume.bind(mediaEngine),
+    setMuted: mediaEngine.setMuted.bind(mediaEngine),
+    setPlaybackRate: mediaEngine.setPlaybackRate.bind(mediaEngine),
+    refreshState: mediaEngine.refreshState.bind(mediaEngine),
+};
+
+let _currentEngineType = 'youtube';
+
+function switchToLocalEngine() {
+    if (_currentEngineType === 'local') return;
+    _currentEngineType = 'local';
+    mediaEngine.type = 'local';
+    mediaEngine.play = localMediaEngine.play.bind(localMediaEngine);
+    mediaEngine.pause = localMediaEngine.pause.bind(localMediaEngine);
+    mediaEngine.togglePlay = localMediaEngine.togglePlay.bind(localMediaEngine);
+    mediaEngine.getCurrentTime = localMediaEngine.getCurrentTime.bind(localMediaEngine);
+    mediaEngine.getDuration = localMediaEngine.getDuration.bind(localMediaEngine);
+    mediaEngine.isPaused = localMediaEngine.isPaused.bind(localMediaEngine);
+    mediaEngine.hasMedia = localMediaEngine.hasMedia.bind(localMediaEngine);
+    mediaEngine.getVolume = localMediaEngine.getVolume.bind(localMediaEngine);
+    mediaEngine.getMuted = localMediaEngine.getMuted.bind(localMediaEngine);
+    mediaEngine.setCurrentTime = localMediaEngine.setCurrentTime.bind(localMediaEngine);
+    mediaEngine.seekTo = localMediaEngine.seekTo.bind(localMediaEngine);
+    mediaEngine.setVolume = localMediaEngine.setVolume.bind(localMediaEngine);
+    mediaEngine.setMuted = localMediaEngine.setMuted.bind(localMediaEngine);
+    mediaEngine.setPlaybackRate = localMediaEngine.setPlaybackRate.bind(localMediaEngine);
+    mediaEngine.refreshState = localMediaEngine.refreshState.bind(localMediaEngine);
+    console.log('[LRC Toolkit] Switched to local media engine');
+}
+
+function switchToYouTubeEngine() {
+    if (_currentEngineType === 'youtube') return;
+    _currentEngineType = 'youtube';
+    mediaEngine.type = 'youtube';
+    mediaEngine.play = _youtubeEngineMethods.play;
+    mediaEngine.pause = _youtubeEngineMethods.pause;
+    mediaEngine.togglePlay = _youtubeEngineMethods.togglePlay;
+    mediaEngine.getCurrentTime = _youtubeEngineMethods.getCurrentTime;
+    mediaEngine.getDuration = _youtubeEngineMethods.getDuration;
+    mediaEngine.isPaused = _youtubeEngineMethods.isPaused;
+    mediaEngine.hasMedia = _youtubeEngineMethods.hasMedia;
+    mediaEngine.getVolume = _youtubeEngineMethods.getVolume;
+    mediaEngine.getMuted = _youtubeEngineMethods.getMuted;
+    mediaEngine.setCurrentTime = _youtubeEngineMethods.setCurrentTime;
+    mediaEngine.seekTo = _youtubeEngineMethods.seekTo;
+    mediaEngine.setVolume = _youtubeEngineMethods.setVolume;
+    mediaEngine.setMuted = _youtubeEngineMethods.setMuted;
+    mediaEngine.setPlaybackRate = _youtubeEngineMethods.setPlaybackRate;
+    mediaEngine.refreshState = _youtubeEngineMethods.refreshState;
+    console.log('[LRC Toolkit] Switched to YouTube media engine');
+}
 
 // ============================================================
 // Helper: executeInMainWorld (standalone, for non-mediaEngine use)
@@ -3886,7 +4106,9 @@ function lookupWord() {
 function setupTimePolling() {
     let polling = false;
     setInterval(async () => {
-        if (!mediaEngine._tabId || polling) return;
+        // For YouTube engine, check _tabId; for local engine, skip that check
+        const isYouTube = _currentEngineType === 'youtube';
+        if ((isYouTube && !mediaEngine._tabId) || polling) return;
         polling = true;
         try {
             await mediaEngine.refreshState();
@@ -4030,6 +4252,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnLoadSubtitles) btnLoadSubtitles.addEventListener('click', loadYouTubeSubtitles);
     if (btnUploadFile) btnUploadFile.addEventListener('click', () => fileInput?.click());
     if (fileInput) fileInput.addEventListener('change', handleFileUpload);
+
+    initLocalViewUI();
 
     const btnTheme = document.getElementById('theme-toggle-btn');
     if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
@@ -4248,6 +4472,7 @@ async function loadYouTubeSubtitles() {
 
         state.ytTabId = tab.id;
         mediaEngine.setTabId(tab.id);
+        switchToYouTubeEngine();
 
         setStatus('正在注入页面脚本...');
         try {
@@ -4418,6 +4643,466 @@ async function handleFileUpload(e) {
     }
 
     e.target.value = '';
+}
+
+// ============================================================
+// Local File Import Handler
+// ============================================================
+const MEDIA_EXTENSIONS = new Set([
+    'mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a', 'wma', 'opus',
+    'mp4', 'webm', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v',
+]);
+const SUBTITLE_EXTENSIONS = new Set(['srt', 'vtt', 'ass', 'lrc', 'json3', 'json']);
+
+function getFileExt(filename) {
+    return filename.split('.').pop().toLowerCase();
+}
+
+function isMediaFile(filename) {
+    return MEDIA_EXTENSIONS.has(getFileExt(filename));
+}
+
+function isSubtitleFile(filename) {
+    return SUBTITLE_EXTENSIONS.has(getFileExt(filename));
+}
+
+function isVideoFile(filename) {
+    const ext = getFileExt(filename);
+    return ['mp4', 'webm', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v'].includes(ext);
+}
+
+async function handleLocalFileImport(e) {
+    const files = Array.from(e.target.files);
+    if (!files || files.length === 0) return;
+
+    const mediaFiles = files.filter(f => isMediaFile(f.name));
+    const subtitleFiles = files.filter(f => isSubtitleFile(f.name));
+
+    if (mediaFiles.length === 0 && subtitleFiles.length === 0) {
+        alert('未检测到有效的媒体或字幕文件');
+        return;
+    }
+
+    // Load media file
+    if (mediaFiles.length > 0) {
+        const mediaFile = mediaFiles[0];
+        const objectUrl = URL.createObjectURL(mediaFile);
+        const mediaType = isVideoFile(mediaFile.name) ? 'video' : 'audio';
+
+        switchToLocalEngine();
+        localMediaEngine.setObjectUrl(objectUrl);
+        localMediaEngine.loadMedia(objectUrl, mediaType);
+
+        const mediaTitle = document.getElementById('media-title');
+        if (mediaTitle) mediaTitle.textContent = mediaFile.name;
+
+        if (subtitleFiles.length === 0) {
+            setStatus('已加载媒体文件，可同时导入字幕文件', 'info');
+        }
+    }
+
+    // Load subtitle files
+    if (subtitleFiles.length > 0) {
+        const subFile = subtitleFiles[0];
+        const text = await subFile.text();
+        const ext = getFileExt(subFile.name);
+
+        try {
+            if (ext === 'json3' || ext === 'json') {
+                const jsonData = JSON.parse(text);
+                await processSubtitles(jsonData, 'auto');
+            } else if (ext === 'srt' || ext === 'vtt') {
+                const lines = parseSrtOrVtt(text, ext);
+                if (lines.length === 0) {
+                    alert('未找到字幕内容');
+                    return;
+                }
+                subtitlesData = lines;
+                _renderSubtitleCards();
+                _initAfterDataLoaded();
+                showPlayer();
+            } else if (ext === 'lrc') {
+                const lines = parseLrc(text);
+                if (lines.length === 0) {
+                    alert('未找到字幕内容');
+                    return;
+                }
+                subtitlesData = lines;
+                _renderSubtitleCards();
+                _initAfterDataLoaded();
+                showPlayer();
+            } else if (ext === 'ass') {
+                const lines = parseAss(text);
+                if (lines.length === 0) {
+                    alert('未找到字幕内容');
+                    return;
+                }
+                subtitlesData = lines;
+                _renderSubtitleCards();
+                _initAfterDataLoaded();
+                showPlayer();
+            }
+        } catch (err) {
+            console.error('[LRC Toolkit] Subtitle parse error:', err);
+            alert('字幕解析失败: ' + err.message);
+        }
+    }
+
+    // If we have media but no subtitle, still show player
+    if (mediaFiles.length > 0 && subtitleFiles.length === 0 && subtitlesData.length === 0) {
+        showPlayer();
+    }
+
+    e.target.value = '';
+}
+
+// ============================================================
+// OpenList File Browser
+// ============================================================
+let _openListClient = null;
+let _openListCurrentPath = '/';
+let _openListSelectedFiles = [];
+
+async function getOpenListSettings() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get('lrc_toolkit_settings', (result) => {
+            const settings = result.lrc_toolkit_settings || {};
+            const lv = settings.localView || {};
+            resolve({
+                baseUrl: lv.openlistUrl || 'http://127.0.0.1:5244',
+                username: lv.openlistUsername || '',
+                password: lv.openlistPassword || '',
+                token: lv.openlistToken || '',
+            });
+        });
+    });
+}
+
+async function saveOpenListSettings(openlistSettings) {
+    return new Promise((resolve) => {
+        chrome.storage.local.get('lrc_toolkit_settings', (result) => {
+            const settings = result.lrc_toolkit_settings || {};
+            if (!settings.localView) settings.localView = {};
+            settings.localView.openlistToken = openlistSettings.token;
+            settings.localView.openlistConnected = !!openlistSettings.token;
+            chrome.storage.local.set({ lrc_toolkit_settings: settings }, resolve);
+        });
+    });
+}
+
+async function initOpenListClient() {
+    const settings = await getOpenListSettings();
+    _openListClient = new OpenListClient(settings.baseUrl, settings.token);
+    if (!settings.token && settings.username) {
+        try {
+            const result = await _openListClient.login(settings.username, settings.password);
+            if (result.token) {
+                settings.token = result.token;
+                await saveOpenListSettings(settings);
+            }
+        } catch (e) {
+            console.warn('[LRC Toolkit] OpenList login failed:', e);
+        }
+    }
+    return _openListClient;
+}
+
+function createOpenListBrowserModal() {
+    // Remove existing modal if any
+    const existing = document.getElementById('openlist-browser-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'openlist-browser-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;';
+
+    modal.innerHTML = `
+        <div style="background:var(--bg-primary,#fff);border-radius:12px;width:90%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+            <div style="padding:16px;border-bottom:1px solid var(--border-color,#e5e7eb);display:flex;align-items:center;justify-content:space-between;">
+                <h3 style="margin:0;font-size:16px;">浏览云盘文件</h3>
+                <button id="openlist-close-btn" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-secondary,#6b7280);">✕</button>
+            </div>
+            <div style="padding:8px 16px;border-bottom:1px solid var(--border-color,#e5e7eb);display:flex;align-items:center;gap:8px;">
+                <button id="openlist-back-btn" style="background:none;border:1px solid var(--border-color,#e5e7eb);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px;">⬆ 上级</button>
+                <span id="openlist-path" style="font-size:13px;color:var(--text-secondary,#6b7280);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">/</span>
+                <button id="openlist-refresh-btn" style="background:none;border:1px solid var(--border-color,#e5e7eb);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px;">🔄</button>
+            </div>
+            <div id="openlist-file-list" style="flex:1;overflow-y:auto;padding:8px 16px;min-height:200px;">
+                <div style="text-align:center;color:var(--text-secondary,#6b7280);padding:40px 0;">加载中...</div>
+            </div>
+            <div style="padding:12px 16px;border-top:1px solid var(--border-color,#e5e7eb);display:flex;align-items:center;justify-content:space-between;">
+                <span id="openlist-selection-info" style="font-size:12px;color:var(--text-secondary,#6b7280);">未选择文件</span>
+                <button id="openlist-load-btn" style="background:var(--accent-color,#C4A77D);color:#fff;border:none;border-radius:8px;padding:8px 20px;cursor:pointer;font-size:14px;" disabled>加载选中文件</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    // Close button
+    document.getElementById('openlist-close-btn').addEventListener('click', () => {
+        modal.remove();
+    });
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.remove();
+    });
+
+    // Back button
+    document.getElementById('openlist-back-btn').addEventListener('click', () => {
+        const parentPath = _openListCurrentPath === '/' ? '/' : _openListCurrentPath.split('/').slice(0, -1).join('/') || '/';
+        openListNavigate(parentPath);
+    });
+
+    // Refresh button
+    document.getElementById('openlist-refresh-btn').addEventListener('click', () => {
+        openListNavigate(_openListCurrentPath);
+    });
+
+    // Load button
+    document.getElementById('openlist-load-btn').addEventListener('click', () => {
+        loadOpenListSelectedFiles();
+    });
+
+    return modal;
+}
+
+async function openListNavigate(path) {
+    _openListCurrentPath = path;
+    _openListSelectedFiles = [];
+    const pathEl = document.getElementById('openlist-path');
+    if (pathEl) pathEl.textContent = path;
+
+    const listEl = document.getElementById('openlist-file-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<div style="text-align:center;color:var(--text-secondary,#6b7280);padding:40px 0;">加载中...</div>';
+
+    try {
+        if (!_openListClient) await initOpenListClient();
+        const result = await _openListClient.listFiles(path);
+        const items = result.data?.content || [];
+
+        if (items.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;color:var(--text-secondary,#6b7280);padding:40px 0;">此目录为空</div>';
+            return;
+        }
+
+        // Sort: folders first, then files
+        items.sort((a, b) => {
+            if (a.is_dir && !b.is_dir) return -1;
+            if (!a.is_dir && b.is_dir) return 1;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+
+        listEl.innerHTML = '';
+        for (const item of items) {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;padding:8px 12px;border-radius:6px;cursor:pointer;gap:10px;';
+            row.addEventListener('mouseenter', () => { row.style.background = 'var(--hover-bg,rgba(0,0,0,0.05))'; });
+            row.addEventListener('mouseleave', () => { row.style.background = ''; });
+
+            const icon = item.is_dir ? '📁' : (isMediaFile(item.name) ? '🎵' : (isSubtitleFile(item.name) ? '📄' : '📄'));
+            const sizeStr = item.size ? ` (${(item.size / 1024 / 1024).toFixed(1)} MB)` : '';
+
+            row.innerHTML = `
+                <span style="font-size:18px;">${icon}</span>
+                <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</span>
+                ${!item.is_dir ? `<span style="font-size:11px;color:var(--text-secondary,#6b7280);">${sizeStr}</span>` : ''}
+            `;
+
+            if (item.is_dir) {
+                row.addEventListener('click', () => {
+                    const newPath = path === '/' ? '/' + item.name : path + '/' + item.name;
+                    openListNavigate(newPath);
+                });
+            } else {
+                row.addEventListener('click', () => {
+                    // Toggle selection
+                    const idx = _openListSelectedFiles.findIndex(f => f.name === item.name);
+                    if (idx >= 0) {
+                        _openListSelectedFiles.splice(idx, 1);
+                        row.style.background = '';
+                    } else {
+                        // Only allow one media + one subtitle
+                        const isMedia = isMediaFile(item.name);
+                        const isSub = isSubtitleFile(item.name);
+                        // Remove existing same-type selection
+                        _openListSelectedFiles = _openListSelectedFiles.filter(f => {
+                            if (isMedia && isMediaFile(f.name)) return false;
+                            if (isSub && isSubtitleFile(f.name)) return false;
+                            return true;
+                        });
+                        _openListSelectedFiles.push({ name: item.name, path: path === '/' ? '/' + item.name : path + '/' + item.name, is_dir: false });
+                        row.style.background = 'var(--accent-bg,rgba(196,167,125,0.15))';
+                    }
+                    updateOpenListSelectionInfo();
+                });
+            }
+
+            listEl.appendChild(row);
+        }
+    } catch (e) {
+        console.error('[LRC Toolkit] OpenList navigate error:', e);
+        listEl.innerHTML = `<div style="text-align:center;color:#ef4444;padding:40px 0;">加载失败: ${e.message}<br><br>请检查 OpenList 设置（地址、用户名、密码）</div>`;
+    }
+}
+
+function updateOpenListSelectionInfo() {
+    const infoEl = document.getElementById('openlist-selection-info');
+    const loadBtn = document.getElementById('openlist-load-btn');
+    if (!infoEl || !loadBtn) return;
+
+    if (_openListSelectedFiles.length === 0) {
+        infoEl.textContent = '未选择文件';
+        loadBtn.disabled = true;
+    } else {
+        const names = _openListSelectedFiles.map(f => f.name).join(', ');
+        infoEl.textContent = `已选: ${names}`;
+        loadBtn.disabled = false;
+    }
+}
+
+async function loadOpenListSelectedFiles() {
+    if (_openListSelectedFiles.length === 0) return;
+
+    const loadBtn = document.getElementById('openlist-load-btn');
+    if (loadBtn) {
+        loadBtn.disabled = true;
+        loadBtn.textContent = '加载中...';
+    }
+
+    try {
+        if (!_openListClient) await initOpenListClient();
+
+        let mediaLoaded = false;
+        for (const file of _openListSelectedFiles) {
+            if (isMediaFile(file.name)) {
+                // Get file detail for download URL
+                const detail = await _openListClient.getFileDetail(file.path);
+                const rawUrl = detail.data?.raw_url || detail.data?.url;
+                if (!rawUrl) {
+                    alert('无法获取文件播放链接: ' + file.name);
+                    continue;
+                }
+
+                const mediaType = isVideoFile(file.name) ? 'video' : 'audio';
+                switchToLocalEngine();
+                localMediaEngine.loadMedia(rawUrl, mediaType);
+                mediaLoaded = true;
+
+                const mediaTitle = document.getElementById('media-title');
+                if (mediaTitle) mediaTitle.textContent = file.name;
+            }
+        }
+
+        for (const file of _openListSelectedFiles) {
+            if (isSubtitleFile(file.name)) {
+                const detail = await _openListClient.getFileDetail(file.path);
+                const rawUrl = detail.data?.raw_url || detail.data?.url;
+                if (!rawUrl) {
+                    alert('无法获取字幕文件链接: ' + file.name);
+                    continue;
+                }
+
+                const resp = await fetch(rawUrl);
+                const text = await resp.text();
+                const ext = getFileExt(file.name);
+
+                if (ext === 'json3' || ext === 'json') {
+                    const jsonData = JSON.parse(text);
+                    await processSubtitles(jsonData, 'auto');
+                } else if (ext === 'srt' || ext === 'vtt') {
+                    const lines = parseSrtOrVtt(text, ext);
+                    if (lines.length > 0) {
+                        subtitlesData = lines;
+                        _renderSubtitleCards();
+                        _initAfterDataLoaded();
+                        showPlayer();
+                    }
+                } else if (ext === 'lrc') {
+                    const lines = parseLrc(text);
+                    if (lines.length > 0) {
+                        subtitlesData = lines;
+                        _renderSubtitleCards();
+                        _initAfterDataLoaded();
+                        showPlayer();
+                    }
+                } else if (ext === 'ass') {
+                    const lines = parseAss(text);
+                    if (lines.length > 0) {
+                        subtitlesData = lines;
+                        _renderSubtitleCards();
+                        _initAfterDataLoaded();
+                        showPlayer();
+                    }
+                }
+            }
+        }
+
+        if (mediaLoaded && subtitlesData.length === 0) {
+            showPlayer();
+        }
+
+        // Close modal
+        const modal = document.getElementById('openlist-browser-modal');
+        if (modal) modal.remove();
+
+    } catch (e) {
+        console.error('[LRC Toolkit] OpenList load error:', e);
+        alert('加载失败: ' + e.message);
+    } finally {
+        if (loadBtn) {
+            loadBtn.disabled = false;
+            loadBtn.textContent = '加载选中文件';
+        }
+    }
+}
+
+async function openOpenListBrowser() {
+    try {
+        await initOpenListClient();
+        const pingResult = await _openListClient.ping();
+        if (!pingResult.ok) {
+            alert('无法连接到 OpenList 服务。\n\n请检查：\n1. OpenList 服务是否运行\n2. 设置中的地址是否正确\n3. 网络是否可达');
+            return;
+        }
+    } catch (e) {
+        alert('无法连接到 OpenList 服务: ' + e.message);
+        return;
+    }
+
+    _openListCurrentPath = '/';
+    _openListSelectedFiles = [];
+    createOpenListBrowserModal();
+    openListNavigate('/');
+}
+
+// ============================================================
+// Local View UI Initialization
+// ============================================================
+function initLocalViewUI() {
+    const btnImportLocal = document.getElementById('btn-import-local');
+    const localFileInput = document.getElementById('local-file-input');
+
+    if (btnImportLocal && localFileInput) {
+        btnImportLocal.addEventListener('click', () => localFileInput.click());
+        localFileInput.addEventListener('change', handleLocalFileImport);
+    }
+
+    const btnOpenList = document.getElementById('btn-openlist');
+    if (btnOpenList) {
+        btnOpenList.addEventListener('click', openOpenListBrowser);
+    }
+
+    // 侧边栏设置 Tab 中的快捷入口
+    const sidebarBrowseOpenlist = document.getElementById('sidebar-browse-openlist');
+    if (sidebarBrowseOpenlist) {
+        sidebarBrowseOpenlist.addEventListener('click', openOpenListBrowser);
+    }
+
+    const sidebarImportLocal = document.getElementById('sidebar-import-local');
+    if (sidebarImportLocal && localFileInput) {
+        sidebarImportLocal.addEventListener('click', () => localFileInput.click());
+    }
 }
 
 function parseSrtOrVtt(text, format) {

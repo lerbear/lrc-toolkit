@@ -542,11 +542,13 @@ export async function getLyric(songId, songMid) {
     try {
       const qrcResult = await getQrcLyric(songId);
       console.log(`[QQMusic] getQrcLyric result:`, qrcResult);
-      if (qrcResult && qrcResult.lyric) {
-        if (/\[\d+,\d+\]/.test(qrcResult.lyric)) {
-          result.qrc = qrcResult.lyric;
-        } else {
-          result.lyric = qrcResult.lyric;
+      if (qrcResult) {
+        if (qrcResult.lyric) {
+          if (/\[\d+,\d+\]/.test(qrcResult.lyric)) {
+            result.qrc = qrcResult.lyric;
+          } else {
+            result.lyric = qrcResult.lyric;
+          }
         }
         if (qrcResult.translation) result.translation = qrcResult.translation;
         if (qrcResult.transliteration) result.transliteration = qrcResult.transliteration;
@@ -613,6 +615,7 @@ export async function getLyric(songId, songMid) {
 
   // 3. If still no lyrics, try musicu.fcg API
   if (!result.lyric && !result.qrc && songMid) {
+    console.log('[QQMusic] Trying musicu.fcg API for original lyrics...');
     try {
       const postData = {
         "music.musichallSong.PlayLyricInfo.GetPlayLyricInfo": {
@@ -642,9 +645,11 @@ export async function getLyric(songId, songMid) {
       });
 
       const data = await response.json();
-      console.log(`[QQMusic] musicu.fcg lyric response: code=${data.code}, has lyric=${!!data?.['music.musichallSong.PlayLyricInfo']?.data?.lyric}`);
+      console.log(`[QQMusic] musicu.fcg full response:`, JSON.stringify(data).slice(0, 500));
 
-      const lyricData = data?.['music.musichallSong.PlayLyricInfo']?.data;
+      // The response key includes the method name: "music.musichallSong.PlayLyricInfo.GetPlayLyricInfo"
+      const lyricData = data?.['music.musichallSong.PlayLyricInfo.GetPlayLyricInfo']?.data;
+      console.log(`[QQMusic] musicu.fcg lyric response: code=${data.code}, has lyric=${!!lyricData?.lyric}`);
       if (lyricData?.lyric) {
         // Base64 decode with UTF-8
         const binaryStr = atob(lyricData.lyric);
@@ -668,6 +673,7 @@ export async function getLyric(songId, songMid) {
     }
   }
 
+  console.log(`[QQMusic] getLyric final result: lyric=${result.lyric?.length}, qrc=${result.qrc?.length}, translation=${result.translation?.length}, transliteration=${result.transliteration?.length}`);
   return result;
 }
 
@@ -803,6 +809,8 @@ async function getQrcLyric(songId) {
   }
 
   // Return all extracted fields so caller can use lyric + translation
+  // IMPORTANT: 'orig' (from <content>) is the original lyrics, 'ts' (from <contentts>) is translation
+  // Never use translation as main lyric - let other APIs provide original lyrics instead
   return {
     lyric: results.lyric || results.orig || '',
     translation: results.ts || '',
@@ -947,9 +955,9 @@ export async function getSongUrl(songMid) {
       method: 'CgiGetVkey',
       module: 'vkey.GetVkeyServer',
       param: {
-        guid: '8348972662',
+        guid: guid,
         songmid: [songMid],
-        songtype: [1],
+        songtype: [0],
         uin: '0',
         loginflag: 1,
         platform: '20'
@@ -964,15 +972,36 @@ export async function getSongUrl(songMid) {
   };
   
   const result = await postJsonRequest(QQ_API.SONG_URL, data);
+  console.log('[QQMusic] getSongUrl response code:', result.code);
   
   if (result.code !== 0 || !result.req_0?.data?.midurlinfo?.[0]) {
+    console.warn('[QQMusic] getSongUrl: no midurlinfo, result keys:', Object.keys(result));
     return '';
   }
   
-  const sip = result.req?.data?.freeflowsip?.[0] || result.req?.data?.vips?.[0] || 'http://ws.stream.qqmusic.qq.com/';
-  const purl = result.req_0.data.midurlinfo[0].purl;
+  const midurlinfo = result.req_0.data.midurlinfo[0];
+  const purl = midurlinfo.purl;
+  const vkey = midurlinfo.vkey;
+  console.log('[QQMusic] getSongUrl: purl length=', purl?.length, 'vkey length=', vkey?.length);
   
-  return purl ? sip + purl : '';
+  if (!purl && !vkey) {
+    console.warn('[QQMusic] getSongUrl: no purl or vkey, song may require VIP');
+    return '';
+  }
+  
+  // sip is in req_0.data.sip (array of CDN hosts)
+  const sip = result.req_0?.data?.sip?.[0] || result.req?.data?.freeflowsip?.[0] || 'http://dl.stream.qqmusic.qq.com/';
+  
+  if (purl) {
+    return sip + purl;
+  }
+  
+  // Fallback: construct URL from songmid + vkey
+  if (vkey) {
+    return `${sip}C400${songMid}.m4a?fromtag=38&guid=${guid}&vkey=${vkey}`;
+  }
+  
+  return '';
 }
 
 /**

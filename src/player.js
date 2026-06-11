@@ -103,14 +103,19 @@ function parseLrcStyleContent(content) {
     if (!content) return [];
     const result = [];
     const lines = content.trim().split('\n');
+    // LRC metadata tags to skip
+    const metaPattern = /^\[(ti|ar|al|by|offset|kana|language|encoding):/i;
     for (const line of lines) {
-        const match = line.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        // Skip metadata lines like [ti:...], [ar:...], etc.
+        if (metaPattern.test(trimmed)) continue;
+        const match = trimmed.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
         if (match) {
             const startTime = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
             result.push({ startTime, text: match[4].trim() });
-        } else if (line.trim()) {
-            result.push({ startTime: 0, text: line.trim() });
         }
+        // Skip non-timestamp lines that aren't metadata (shouldn't normally exist)
     }
     return result;
 }
@@ -118,15 +123,31 @@ function parseLrcStyleContent(content) {
 function applyTranslationContent(lines, content) {
     if (!content || !lines.length) return;
     const translations = parseLrcStyleContent(content);
+    console.log(`[Player] applyTranslationContent: ${lines.length} lines, ${translations.length} translations`);
     if (translations.length === lines.length) {
         for (let i = 0; i < lines.length; i++) lines[i].translation = translations[i].text;
     } else {
-        const transMap = new Map();
-        for (const t of translations) transMap.set(Math.round(t.startTime * 1000), t.text);
+        // Fuzzy timestamp matching: find closest translation within tolerance
+        const TOLERANCE_MS = 500; // 500ms tolerance
+        let matched = 0;
         for (const line of lines) {
-            const ts = Math.round((line.startTime || 0) * 1000);
-            if (transMap.has(ts)) line.translation = transMap.get(ts);
+            const ts = line.timestamp != null ? line.timestamp : Math.round((line.startTime || 0) * 1000);
+            let bestDist = Infinity;
+            let bestTrans = null;
+            for (const t of translations) {
+                const tMs = Math.round(t.startTime * 1000);
+                const dist = Math.abs(ts - tMs);
+                if (dist < bestDist && dist <= TOLERANCE_MS) {
+                    bestDist = dist;
+                    bestTrans = t.text;
+                }
+            }
+            if (bestTrans) {
+                line.translation = bestTrans;
+                matched++;
+            }
         }
+        console.log(`[Player] applyTranslationContent: fuzzy matched ${matched}/${lines.length} (tolerance=${TOLERANCE_MS}ms)`);
     }
 }
 
@@ -1595,7 +1616,15 @@ async function loadMusicSong(song) {
             if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
         } else {
             // Regular LRC: go through the standard pipeline
-            await window.loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', {});
+            const extras = {};
+            if (lyricData.translation) {
+                console.log('[Player] QQ Music translation available, length:', lyricData.translation.length, 'preview:', lyricData.translation.slice(0, 200));
+                extras.translation_content = lyricData.translation;
+            }
+            if (lyricData.transliteration) {
+                extras.ruby_content = lyricData.transliteration;
+            }
+            await window.loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
         }
 
     } catch (error) {

@@ -107,7 +107,7 @@ function parseLrcStyleContent(content) {
         const match = line.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
         if (match) {
             const startTime = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
-            result.push({ startTime, text: match[3].trim() });
+            result.push({ startTime, text: match[4].trim() });
         } else if (line.trim()) {
             result.push({ startTime: 0, text: line.trim() });
         }
@@ -1581,10 +1581,18 @@ async function loadMusicSong(song) {
 
             const lines = convertLinesToSubtitlesData(segmentedLines);
 
-            // Set subtitles data directly
+            // Apply translation from music API if available
+            if (lyricData.translation) {
+                applyTranslationContent(lines, lyricData.translation);
+            }
+
+            // Set subtitles data and trigger rendering
+            if (typeof window._setSubtitlesData === 'function') {
+                window._setSubtitlesData(lines);
+            }
             window.subtitlesData = lines;
-            if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
-            if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
+            if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
+            if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
         } else {
             // Regular LRC: go through the standard pipeline
             await window.loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', {});

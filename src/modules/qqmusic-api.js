@@ -541,15 +541,15 @@ export async function getLyric(songId, songMid) {
   if (songId) {
     try {
       const qrcResult = await getQrcLyric(songId);
-      console.log(`[QQMusic] getQrcLyric result:`, qrcResult);
-      if (qrcResult && qrcResult.lyric) {
-        if (/\[\d+,\d+\]/.test(qrcResult.lyric)) {
-          result.qrc = qrcResult.lyric;
+      console.log(`[QQMusic] getQrcLyric result: length=${qrcResult?.length}, preview=${qrcResult?.slice(0, 200)}`);
+      if (qrcResult) {
+        // Check if the result contains QRC format (has word-level timestamps)
+        if (/\[\d+,\d+\]/.test(qrcResult)) {
+          result.qrc = qrcResult;
         } else {
-          result.lyric = qrcResult.lyric;
+          // Regular LRC lyrics
+          result.lyric = qrcResult;
         }
-        if (qrcResult.translation) result.translation = qrcResult.translation;
-        if (qrcResult.transliteration) result.transliteration = qrcResult.transliteration;
       }
     } catch (e) {
       console.warn('[QQMusic] Failed to get lyrics via lyric_download:', e);
@@ -802,12 +802,10 @@ async function getQrcLyric(songId) {
     results[key] = decrypted;
   }
 
-  // Return all extracted fields so caller can use lyric + translation
-  return {
-    lyric: results.lyric || results.orig || '',
-    translation: results.ts || '',
-    transliteration: results.roma || ''
-  };
+  // Return QRC/lyrics in priority order
+  // 'lyric' key contains the QRC verbatim lyrics (from Lyric_1 node)
+  // 'orig' key contains the original lyrics (from content node)
+  return results.lyric || results.orig || results.ts || '';
 }
 
 /**

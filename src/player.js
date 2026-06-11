@@ -107,7 +107,7 @@ function parseLrcStyleContent(content) {
         const match = line.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
         if (match) {
             const startTime = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
-            result.push({ startTime, text: match[3].trim() });
+            result.push({ startTime, text: match[4].trim() });
         } else if (line.trim()) {
             result.push({ startTime: 0, text: line.trim() });
         }
@@ -1580,6 +1580,11 @@ async function loadMusicSong(song) {
             }
 
             const lines = convertLinesToSubtitlesData(segmentedLines);
+
+            // Apply translation from music API if available
+            if (lyricData.translation) {
+                applyTranslationContent(lines, lyricData.translation);
+            }
 
             // Set subtitles data directly
             window.subtitlesData = lines;

@@ -1,6 +1,6 @@
 /**
  * OpenList API Client
- * 封装 OpenList 服务端的 HTTP API 调用
+ * 通过 background.js service worker 代理 API 调用（避免 CORS 限制）
  */
 export class OpenListClient {
     constructor(baseUrl = 'http://127.0.0.1:5244', token = '') {
@@ -8,47 +8,53 @@ export class OpenListClient {
         this.token = token;
     }
 
-    _headers() {
-        const headers = { 'Content-Type': 'application/json' };
-        if (this.token) {
-            headers['Authorization'] = this.token;
-        }
-        return headers;
-    }
-
+    /**
+     * 通过 background.js 代理发送请求（service worker 不受 CORS 限制）
+     */
     async _request(method, path, body = null) {
-        const url = `${this.baseUrl}${path}`;
-        const options = {
-            method,
-            headers: this._headers(),
-        };
-        if (body) {
-            options.body = JSON.stringify(body);
-        }
-        const resp = await fetch(url, options);
-        if (!resp.ok) {
-            const text = await resp.text().catch(() => '');
-            throw new Error(`OpenList API ${resp.status}: ${text || resp.statusText}`);
-        }
-        return resp.json();
+        return new Promise((resolve, reject) => {
+            chrome.runtime.sendMessage({
+                type: 'OPENLIST_API',
+                method,
+                path,
+                body,
+                baseUrl: this.baseUrl,
+                token: this.token,
+            }, (response) => {
+                if (chrome.runtime.lastError) {
+                    reject(new Error(chrome.runtime.lastError.message));
+                    return;
+                }
+                if (!response) {
+                    reject(new Error('No response from background'));
+                    return;
+                }
+                if (response.error) {
+                    reject(new Error(response.error));
+                    return;
+                }
+                resolve(response.data);
+            });
+        });
     }
 
     /**
      * 测试连接是否可用
+     * 使用 /api/public/settings 端点（OpenList v4 的公开端点）
+     * 如果不可用则尝试 /api/ping
      */
     async ping() {
         try {
-            const resp = await fetch(`${this.baseUrl}/api/ping`, {
-                method: 'GET',
-                headers: this._headers(),
-            });
-            if (resp.ok) {
-                const data = await resp.json().catch(() => ({}));
-                return { ok: true, data };
-            }
-            return { ok: false, error: `HTTP ${resp.status}` };
+            const data = await this._request('GET', '/api/public/settings');
+            return { ok: true, data };
         } catch (e) {
-            return { ok: false, error: e.message };
+            // Fallback: try /api/ping
+            try {
+                const data = await this._request('GET', '/api/ping');
+                return { ok: true, data };
+            } catch (e2) {
+                return { ok: false, error: e2.message };
+            }
         }
     }
 
@@ -56,76 +62,55 @@ export class OpenListClient {
      * 登录获取 token
      */
     async login(username, password) {
-        const data = await this._request('POST', '/api/auth/login', {
+        const result = await this._request('POST', '/api/auth/login', {
             username,
             password,
         });
-        if (data.token) {
-            this.token = data.token;
+        const token = result?.data?.token || result?.token || '';
+        if (token) {
+            this.token = token;
         }
-        return data;
+        return result;
     }
 
     /**
      * 列出目录文件
-     * @param {string} path 目录路径
-     * @param {number} page 页码
-     * @param {number} perPage 每页数量
-     * @param {string} password 目录密码
      */
-    async listFiles(path = '/', page = 1, perPage = 0, password = '') {
-        const body = {
+    async listFiles(path = '/', page = 1, perPage = 100, password = '') {
+        return this._request('POST', '/api/fs/list', {
             path,
             page,
             per_page: perPage,
             password,
-        };
-        return this._request('POST', '/api/fs/list', body);
+        });
     }
 
     /**
      * 获取文件详情（含下载/播放链接）
-     * @param {string} path 文件路径
-     * @param {string} password 目录密码
      */
     async getFileDetail(path, password = '') {
-        const body = {
+        return this._request('POST', '/api/fs/get', {
             path,
             password,
-        };
-        return this._request('POST', '/api/fs/get', body);
+        });
     }
 
     /**
      * 获取目录信息
-     * @param {string} path 目录路径
      */
     async getDirInfo(path) {
-        const body = { path };
-        return this._request('POST', '/api/fs/dirs', body);
+        return this._request('POST', '/api/fs/dirs', { path });
     }
 
     /**
      * 搜索文件
-     * @param {string} keyword 关键词
-     * @param {string} scope 搜索范围
-     * @param {number} page 页码
-     * @param {number} perPage 每页数量
      */
     async search(keyword, scope = '/', page = 1, perPage = 20) {
-        const body = {
+        return this._request('POST', '/api/fs/search', {
             keyword,
             scope,
             page,
             per_page: perPage,
-        };
-        return this._request('POST', '/api/fs/search', body);
-    }
-
-    /**
-     * 获取设置（用于验证管理员权限）
-     */
-    async getSettings() {
-        return this._request('GET', '/api/admin/setting/list');
+        });
     }
 }

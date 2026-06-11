@@ -829,16 +829,29 @@ async function processSubtitles(jsonData, lang) {
 
     let lines;
     if (lang === 'ja') {
-        // 优先使用 BudouX + Intl.Segmenter 统一断句
+        // 方案A: kuromoji优先（提供词性/原形/读音），无kuromoji时回退BudouX+Intl.Segmenter
+        let kuromojiReady = false;
         try {
-            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
-        } catch (e) {
-            console.warn('[LRC Toolkit] BudouX segmentation failed, falling back:', e);
-            // fallback: 尝试 kuromoji
             const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
-            if (statusResp?.ready) {
+            kuromojiReady = statusResp?.ready;
+        } catch (e) {}
+
+        if (kuromojiReady) {
+            try {
                 lines = await segmentWithTokenizer(parseResult);
-            } else {
+            } catch (e) {
+                console.warn('[LRC Toolkit] Kuromoji segmentation failed, falling back to BudouX:', e);
+                try {
+                    lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+                } catch (e2) {
+                    lines = segmentJapaneseSubtitles(parseResult, null);
+                }
+            }
+        } else {
+            try {
+                lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+            } catch (e) {
+                console.warn('[LRC Toolkit] BudouX segmentation failed, falling back:', e);
                 lines = segmentJapaneseSubtitles(parseResult, null);
             }
         }
@@ -853,10 +866,12 @@ async function processSubtitles(jsonData, lang) {
     }
 
     for (let i = 0; i < lines.length; i++) {
-        if (i + 1 < lines.length) {
-            lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
-        } else {
-            lines[i].durationMs = 3000;
+        if (!lines[i].durationMs) {
+            if (i + 1 < lines.length) {
+                lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
+            } else {
+                lines[i].durationMs = 3000;
+            }
         }
     }
 
@@ -941,10 +956,12 @@ async function processXmlSubtitles(xmlText, lang) {
     }
 
     for (let i = 0; i < lines.length; i++) {
-        if (i + 1 < lines.length) {
-            lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
-        } else {
-            lines[i].durationMs = 3000;
+        if (!lines[i].durationMs) {
+            if (i + 1 < lines.length) {
+                lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
+            } else {
+                lines[i].durationMs = 3000;
+            }
         }
     }
 
@@ -1010,6 +1027,8 @@ async function annotateVocab(lines) {
         });
     });
 
+    const PUNCT_RE = /[。、，．！？…⋯｣）】」』!?,.;:)\]}\u3001\u3002「『｢（【(\[{]+/g;
+
     const enabledLevels = new Set();
     if (levelSettings.levelN5 !== false) enabledLevels.add('N5');
     if (levelSettings.levelN4 !== false) enabledLevels.add('N4');
@@ -1018,19 +1037,28 @@ async function annotateVocab(lines) {
     if (levelSettings.levelN1 !== false) enabledLevels.add('N1');
     const allowUnknown = levelSettings.levelUnknown !== false;
 
+    let vocabCount = 0;
+    let totalWords = 0;
+    let lookupCount = 0;
+
     for (const line of lines) {
         for (const word of line.words || []) {
+            totalWords++;
             const pos = Array.isArray(word.partOfSpeech) ? word.partOfSpeech[0] : (word.partOfSpeech || '');
             if (SKIP_POS_JA.has(pos)) continue;
 
             const surface = word.surface || '';
-            const dictForm = word.dictionaryForm || surface;
-            if (SKIP_WORDS_JA.has(surface) || SKIP_WORDS_JA.has(dictForm)) continue;
+            // Strip punctuation for lookup
+            const cleanSurface = surface.replace(PUNCT_RE, '');
+            if (!cleanSurface) continue;
+            const dictForm = (word.dictionaryForm || surface).replace(PUNCT_RE, '') || cleanSurface;
+            if (SKIP_WORDS_JA.has(cleanSurface) || SKIP_WORDS_JA.has(dictForm)) continue;
 
+            lookupCount++;
             const lookupKey = dictForm;
-            let result = await dictManager.lookup(lookupKey, currentLanguage, word.dictionaryForm);
-            if (!result && surface !== dictForm) {
-                result = await dictManager.lookup(surface, currentLanguage, dictForm);
+            let result = await dictManager.lookup(lookupKey, currentLanguage, dictForm);
+            if (!result && cleanSurface !== dictForm) {
+                result = await dictManager.lookup(cleanSurface, currentLanguage, dictForm);
             }
             if (result) {
                 const wordLevel = result.level || '';
@@ -1043,9 +1071,11 @@ async function annotateVocab(lines) {
                 word.vocabMeaning = result.meaning;
                 word.vocabLevel = result.level;
                 word.vocabReading = result.reading;
+                vocabCount++;
             }
         }
     }
+    console.log(`[LRC Toolkit] annotateVocab: totalWords=${totalWords}, lookups=${lookupCount}, vocabFound=${vocabCount}`);
 }
 
 function convertLinesToSubtitlesData(lines) {
@@ -2326,8 +2356,12 @@ function updateSubtitleHighlight() {
 
         if (cardIndexToUse !== lastActiveLineIndex) {
             try {
-                const isMasked = activeCard.classList.contains('speaker-masked');
-                if (isMasked && isMuteOnSpeakerMask) {
+                // 遮罩时静音：说话人遮罩 或 背诵遮罩 时都静音
+                const isSpeakerMasked = activeCard.classList.contains('speaker-masked');
+                const isRecitationMode = document.body.classList.contains('recitation-mode');
+                const hasVocabWords = activeCard.querySelector('.ai-vocab') !== null;
+                const shouldMute = isMuteOnSpeakerMask && (isSpeakerMasked || (isRecitationMode && hasVocabWords));
+                if (shouldMute) {
                     if (!mediaEngine.getMuted()) {
                         mediaEngine.setMuted(true);
                         isMutedByMask = true;
@@ -2651,6 +2685,10 @@ function switchTab(tabName, btnElement) {
     document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
     const tabEl = document.getElementById('tab-' + tabName);
     if (tabEl) tabEl.classList.add('active');
+    if (tabName === 'study') {
+        renderStudyList();
+        renderFilters();
+    }
 }
 
 function setupSidebarScrollListeners() {
@@ -2912,13 +2950,20 @@ function renderStudyList() {
         const line = subtitlesData[i];
         if (!line.words) continue;
         for (const word of line.words) {
-            if (!word.is_vocab) continue;
+            if (!word.isVocab && !word.is_vocab) continue;
             if (filterState.type.size > 0 && word.vocab_type && !filterState.type.has(word.vocab_type)) continue;
             if (filterState.level.size > 0 && word.vocab_level && !filterState.level.has(word.vocab_level)) continue;
 
-            const key = word.vocab_prototype || word.surface;
+            const key = word.vocab_prototype || word.dictionaryForm || word.surface;
             if (!seen.has(key)) {
-                seen.set(key, { surface: word.surface, vocab_prototype: word.vocab_prototype, vocab_meaning: word.vocab_meaning, vocab_level: word.vocab_level, lineIdx: i, pos: word.pos });
+                seen.set(key, {
+                    surface: word.surface,
+                    vocab_prototype: word.dictionaryForm || word.vocab_prototype,
+                    vocab_meaning: word.vocabMeaning || word.vocab_meaning,
+                    vocab_level: word.vocabLevel || word.vocab_level,
+                    lineIdx: i,
+                    pos: word.partOfSpeech || word.pos
+                });
             }
         }
     }
@@ -3073,10 +3118,10 @@ function initSpeakerFilter() {
     }
 
     const maskModeCheckbox = document.getElementById('speaker-mask-mode-checkbox');
-    if (maskModeCheckbox) maskModeCheckbox.addEventListener('change', (e) => { isSpeakerMaskMode = e.target.checked; updateSpeakerVisibility(); });
+    if (maskModeCheckbox) maskModeCheckbox.addEventListener('change', (e) => { isSpeakerMaskMode = e.target.checked; updateSpeakerVisibility(); syncToggleToStorage('speakerMaskMode', e.target.checked); });
 
     const maskMuteCheckbox = document.getElementById('speaker-mask-mute-checkbox');
-    if (maskMuteCheckbox) maskMuteCheckbox.addEventListener('change', (e) => { isMuteOnSpeakerMask = e.target.checked; });
+    if (maskMuteCheckbox) maskMuteCheckbox.addEventListener('change', (e) => { isMuteOnSpeakerMask = e.target.checked; syncToggleToStorage('speakerMaskMute', e.target.checked); });
 
     const maskReadingCheckbox = document.getElementById('mask-show-reading-checkbox');
     if (maskReadingCheckbox) {
@@ -3190,7 +3235,7 @@ function initChapters() {
         chapterBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             const wasVisible = chapterPopup.classList.contains('show');
-            document.querySelectorAll('.popup-menu').forEach(p => { p.classList.remove('show'); p.style.display = ''; });
+            document.querySelectorAll('.popup-menu').forEach(p => { p.classList.remove('show'); });
             if (!wasVisible) {
                 chapterPopup.classList.add('show');
                 const activeItem = chapterList?.querySelector('.active-chapter');
@@ -4179,6 +4224,18 @@ function setupPopupManagement() {
             });
         }
     }
+
+    // Chapter popup
+    const chapterBtn = document.getElementById('chapter-btn');
+    const chapterPopup = document.getElementById('chapter-popup');
+    if (chapterBtn && chapterPopup) {
+        chapterBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wasVisible = chapterPopup.classList.contains('show');
+            document.querySelectorAll('.popup-menu').forEach(p => p.classList.remove('show'));
+            if (!wasVisible) chapterPopup.classList.add('show');
+        });
+    }
 }
 
 // ============================================================
@@ -4193,6 +4250,17 @@ const state = {
 // ============================================================
 // DOMContentLoaded - Main Initialization
 // ============================================================
+
+// Expose functions to window for inline onclick handlers in sidepanel.html
+window.toggleTheme = toggleTheme;
+window.toggleFullscreen = toggleFullscreen;
+window.toggleDrawer = toggleDrawer;
+window.switchTab = switchTab;
+window.toggleSearchBox = toggleSearchBox;
+window.toggleFocusMode = toggleFocusMode;
+window.toggleFilterSection = toggleFilterSection;
+window.toggleChapterFilterMode = toggleChapterFilterMode;
+
 document.addEventListener('DOMContentLoaded', () => {
     console.log('[LRC Toolkit] Side Panel DOMContentLoaded');
 
@@ -4242,6 +4310,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (e) { return null; }
             })().then(sendResponse);
             return true;
+        }
+
+        if (message.type === 'AUTO_LOAD_SUBTITLES') {
+            if (subtitlesData.length === 0) {
+                loadYouTubeSubtitles();
+            }
+        }
+    });
+
+    // Check if sidepanel was opened from "Learn" button (auto-load flag)
+    chrome.storage.session.get('autoLoadSubtitles').then((result) => {
+        if (result.autoLoadSubtitles && subtitlesData.length === 0) {
+            chrome.storage.session.remove('autoLoadSubtitles');
+            loadYouTubeSubtitles();
         }
     });
 
@@ -4330,6 +4412,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const openOptionsHeaderBtn = document.getElementById('open-options-header-btn');
     if (openOptionsHeaderBtn) openOptionsHeaderBtn.addEventListener('click', () => {
         chrome.runtime.openOptionsPage();
+    });
+
+    const refreshBtn = document.getElementById('refresh-btn');
+    if (refreshBtn) refreshBtn.addEventListener('click', async () => {
+        // Clear current subtitle content
+        subtitlesData = [];
+        chaptersData = [];
+        const subtitlesContainerEl = document.getElementById('subtitles-container');
+        if (subtitlesContainerEl) {
+            subtitlesContainerEl.innerHTML = '<div class="keyboard-indicator" id="keyboard-indicator">键盘控制模式</div>';
+            subtitlesContainerEl.style.display = 'none';
+        }
+        const playerFooter = document.getElementById('player-footer');
+        if (playerFooter) playerFooter.style.display = 'none';
+        const welcomeScreen = document.getElementById('welcome-screen');
+        if (welcomeScreen) welcomeScreen.style.display = '';
+        const mediaTitle = document.getElementById('media-title');
+        if (mediaTitle) mediaTitle.textContent = 'LRC Toolkit';
+
+        // Re-fetch subtitles from YouTube
+        await loadYouTubeSubtitles();
     });
 
     loadAndApplyOptionsSettings();
@@ -4424,6 +4527,12 @@ function loadAndApplyOptionsSettings() {
         if (settings.speakerMaskMute !== undefined) {
             const cb = document.getElementById('speaker-mask-mute-checkbox');
             if (cb) cb.checked = settings.speakerMaskMute;
+            isMuteOnSpeakerMask = settings.speakerMaskMute;
+        }
+        if (settings.speakerMaskMode !== undefined) {
+            const cb = document.getElementById('speaker-mask-mode-checkbox');
+            if (cb) cb.checked = settings.speakerMaskMode;
+            isSpeakerMaskMode = settings.speakerMaskMode;
         }
     });
 
@@ -4441,6 +4550,12 @@ function loadAndApplyOptionsSettings() {
         }
         if (newSettings.maskShowReading !== undefined) {
             document.body.classList.toggle('mask-show-reading', newSettings.maskShowReading);
+        }
+        if (newSettings.speakerMaskMute !== undefined) {
+            isMuteOnSpeakerMask = newSettings.speakerMaskMute;
+        }
+        if (newSettings.speakerMaskMode !== undefined) {
+            isSpeakerMaskMode = newSettings.speakerMaskMode;
         }
     });
 }
@@ -4544,7 +4659,8 @@ async function loadYouTubeSubtitles() {
 
         setStatus('正在获取章节信息...');
         try {
-            const chapters = await executeInMainWorld(tab.id, () => {
+            // Method 1: executeInMainWorld (direct script injection)
+            let chapters = await executeInMainWorld(tab.id, () => {
                 try {
                     var playerResponse = null;
                     try { var player = document.querySelector('#movie_player'); if (player && player.getPlayerResponse) playerResponse = player.getPlayerResponse(); } catch (e) {}
@@ -4566,6 +4682,19 @@ async function loadYouTubeSubtitles() {
                     return chapters;
                 } catch (e) { return []; }
             });
+
+            // Method 2: fallback via content-bridge message
+            if (!chapters || chapters.length === 0) {
+                try {
+                    const bridgeResult = await chrome.tabs.sendMessage(tab.id, { type: 'GET_CHAPTERS' });
+                    if (bridgeResult && Array.isArray(bridgeResult) && bridgeResult.length > 0) {
+                        chapters = bridgeResult;
+                    }
+                } catch (e) {
+                    console.warn('[LRC Toolkit] Content-bridge chapters fallback failed:', e);
+                }
+            }
+
             if (chapters && chapters.length > 0) {
                 chaptersData = chapters.map((ch, idx) => ({
                     title: ch.title,
@@ -4574,6 +4703,8 @@ async function loadYouTubeSubtitles() {
                     endTime: idx < chapters.length - 1 ? chapters[idx + 1].timeRangeStartMillis / 1000 : Infinity,
                 }));
                 initChapters();
+            } else {
+                console.log('[LRC Toolkit] No chapters found for this video');
             }
         } catch (e) {
             console.warn('[LRC Toolkit] Chapters fetch failed:', e);
@@ -4683,77 +4814,70 @@ async function handleLocalFileImport(e) {
         return;
     }
 
-    // Load media file
-    if (mediaFiles.length > 0) {
-        const mediaFile = mediaFiles[0];
-        const objectUrl = URL.createObjectURL(mediaFile);
-        const mediaType = isVideoFile(mediaFile.name) ? 'video' : 'audio';
-
-        switchToLocalEngine();
-        localMediaEngine.setObjectUrl(objectUrl);
-        localMediaEngine.loadMedia(objectUrl, mediaType);
-
-        const mediaTitle = document.getElementById('media-title');
-        if (mediaTitle) mediaTitle.textContent = mediaFile.name;
-
-        if (subtitleFiles.length === 0) {
-            setStatus('已加载媒体文件，可同时导入字幕文件', 'info');
-        }
+    // 本地文件无法跨标签页传递（Object URL 不跨页面，Data URL 太大）
+    // 方案：将文件暂存到 IndexedDB，然后在 player.html 中读取
+    const fileStore = await openFileStore();
+    const fileIds = [];
+    for (const f of [...mediaFiles, ...subtitleFiles]) {
+        const id = `file_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        await fileStore.put(id, f);
+        fileIds.push({ id, name: f.name, type: isMediaFile(f.name) ? 'media' : 'subtitle' });
     }
 
-    // Load subtitle files
-    if (subtitleFiles.length > 0) {
-        const subFile = subtitleFiles[0];
-        const text = await subFile.text();
-        const ext = getFileExt(subFile.name);
+    // 打开 player.html，通过 URL 参数传递文件 ID
+    const params = new URLSearchParams();
+    params.set('files', JSON.stringify(fileIds));
+    chrome.tabs.create({
+        url: chrome.runtime.getURL('src/player.html') + '?' + params.toString()
+    });
+}
 
-        try {
-            if (ext === 'json3' || ext === 'json') {
-                const jsonData = JSON.parse(text);
-                await processSubtitles(jsonData, 'auto');
-            } else if (ext === 'srt' || ext === 'vtt') {
-                const lines = parseSrtOrVtt(text, ext);
-                if (lines.length === 0) {
-                    alert('未找到字幕内容');
-                    return;
-                }
-                subtitlesData = lines;
-                _renderSubtitleCards();
-                _initAfterDataLoaded();
-                showPlayer();
-            } else if (ext === 'lrc') {
-                const lines = parseLrc(text);
-                if (lines.length === 0) {
-                    alert('未找到字幕内容');
-                    return;
-                }
-                subtitlesData = lines;
-                _renderSubtitleCards();
-                _initAfterDataLoaded();
-                showPlayer();
-            } else if (ext === 'ass') {
-                const lines = parseAss(text);
-                if (lines.length === 0) {
-                    alert('未找到字幕内容');
-                    return;
-                }
-                subtitlesData = lines;
-                _renderSubtitleCards();
-                _initAfterDataLoaded();
-                showPlayer();
+/**
+ * 简易 IndexedDB 文件暂存（用于跨标签页传递本地文件）
+ */
+const FILE_STORE_DB = 'LrcToolkitFileStore';
+const FILE_STORE_OBJ = 'files';
+
+async function openFileStore() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open(FILE_STORE_DB, 1);
+        req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(FILE_STORE_OBJ)) {
+                db.createObjectStore(FILE_STORE_OBJ);
             }
-        } catch (err) {
-            console.error('[LRC Toolkit] Subtitle parse error:', err);
-            alert('字幕解析失败: ' + err.message);
-        }
-    }
-
-    // If we have media but no subtitle, still show player
-    if (mediaFiles.length > 0 && subtitleFiles.length === 0 && subtitlesData.length === 0) {
-        showPlayer();
-    }
-
-    e.target.value = '';
+        };
+        req.onsuccess = () => {
+            const db = req.result;
+            resolve({
+                async put(key, value) {
+                    return new Promise((res, rej) => {
+                        const tx = db.transaction(FILE_STORE_OBJ, 'readwrite');
+                        tx.objectStore(FILE_STORE_OBJ).put(value, key);
+                        tx.oncomplete = res;
+                        tx.onerror = rej;
+                    });
+                },
+                async get(key) {
+                    return new Promise((res, rej) => {
+                        const tx = db.transaction(FILE_STORE_OBJ, 'readonly');
+                        const req2 = tx.objectStore(FILE_STORE_OBJ).get(key);
+                        req2.onsuccess = () => res(req2.result);
+                        req2.onerror = rej;
+                    });
+                },
+                async delete(key) {
+                    return new Promise((res, rej) => {
+                        const tx = db.transaction(FILE_STORE_OBJ, 'readwrite');
+                        tx.objectStore(FILE_STORE_OBJ).delete(key);
+                        tx.oncomplete = res;
+                        tx.onerror = rej;
+                    });
+                },
+            });
+        };
+        req.onerror = reject;
+    });
 }
 
 // ============================================================
@@ -4762,6 +4886,27 @@ async function handleLocalFileImport(e) {
 let _openListClient = null;
 let _openListCurrentPath = '/';
 let _openListSelectedFiles = [];
+
+/**
+ * 解析字幕文本（统一入口）
+ */
+function parseSubtitleText(text, ext) {
+    try {
+        if (ext === '.json3' || ext === '.json') {
+            const jsonData = JSON.parse(text);
+            return { _rawJson: jsonData, _type: 'json3' };
+        } else if (ext === '.srt' || ext === '.vtt') {
+            return parseSrtOrVtt(text, ext);
+        } else if (ext === '.lrc') {
+            return parseLrc(text);
+        } else if (ext === '.ass') {
+            return parseAss(text);
+        }
+    } catch (e) {
+        console.error('[LRC Toolkit] Subtitle parse error:', e);
+    }
+    return null;
+}
 
 async function getOpenListSettings() {
     return new Promise((resolve) => {
@@ -4796,8 +4941,10 @@ async function initOpenListClient() {
     if (!settings.token && settings.username) {
         try {
             const result = await _openListClient.login(settings.username, settings.password);
-            if (result.token) {
-                settings.token = result.token;
+            // AList/OpenList API: { code: 200, data: { token: "xxx" }, message: "ok" }
+            const token = result?.data?.token || result?.token || '';
+            if (token) {
+                settings.token = token;
                 await saveOpenListSettings(settings);
             }
         } catch (e) {
@@ -4878,11 +5025,28 @@ async function openListNavigate(path) {
 
     try {
         if (!_openListClient) await initOpenListClient();
+        console.log('[LRC Toolkit] OpenList client ready, token:', _openListClient.token ? 'yes' : 'no');
         const result = await _openListClient.listFiles(path);
-        const items = result.data?.content || [];
+        console.log('[LRC Toolkit] OpenList raw response:', JSON.stringify(result).slice(0, 500));
+
+        // OpenList/AList API 返回: { code: 200, data: { content: [...], total, ... }, message }
+        // 也可能直接返回: { content: [...], total: ... }（某些版本）
+        let items = [];
+        if (result?.data?.content && Array.isArray(result.data.content)) {
+            items = result.data.content;
+        } else if (result?.content && Array.isArray(result.content)) {
+            items = result.content;
+        } else if (Array.isArray(result?.data)) {
+            items = result.data;
+        } else if (Array.isArray(result)) {
+            items = result;
+        }
+        console.log('[LRC Toolkit] OpenList items count:', items.length, 'path:', path);
 
         if (items.length === 0) {
-            listEl.innerHTML = '<div style="text-align:center;color:var(--text-secondary,#6b7280);padding:40px 0;">此目录为空</div>';
+            // 显示 API 返回的原始数据以便调试
+            const debugInfo = result?.message ? `<br><span style="font-size:11px;color:#999;">API: ${result.message}, code: ${result.code}</span>` : '';
+            listEl.innerHTML = `<div style="text-align:center;color:var(--text-secondary,#6b7280);padding:40px 0;">此目录为空${debugInfo}</div>`;
             return;
         }
 
@@ -4973,27 +5137,28 @@ async function loadOpenListSelectedFiles() {
     try {
         if (!_openListClient) await initOpenListClient();
 
-        let mediaLoaded = false;
+        let mediaUrl = null;
+        let mediaType = 'video';
+        let fileName = '';
+        let subtitleData = null;
+
+        // 获取媒体文件 URL
         for (const file of _openListSelectedFiles) {
             if (isMediaFile(file.name)) {
-                // Get file detail for download URL
                 const detail = await _openListClient.getFileDetail(file.path);
                 const rawUrl = detail.data?.raw_url || detail.data?.url;
                 if (!rawUrl) {
                     alert('无法获取文件播放链接: ' + file.name);
                     continue;
                 }
-
-                const mediaType = isVideoFile(file.name) ? 'video' : 'audio';
-                switchToLocalEngine();
-                localMediaEngine.loadMedia(rawUrl, mediaType);
-                mediaLoaded = true;
-
-                const mediaTitle = document.getElementById('media-title');
-                if (mediaTitle) mediaTitle.textContent = file.name;
+                mediaUrl = rawUrl;
+                mediaType = isVideoFile(file.name) ? 'video' : 'audio';
+                fileName = file.name;
+                break;
             }
         }
 
+        // 获取字幕文件内容
         for (const file of _openListSelectedFiles) {
             if (isSubtitleFile(file.name)) {
                 const detail = await _openListClient.getFileDetail(file.path);
@@ -5006,40 +5171,32 @@ async function loadOpenListSelectedFiles() {
                 const resp = await fetch(rawUrl);
                 const text = await resp.text();
                 const ext = getFileExt(file.name);
-
-                if (ext === 'json3' || ext === 'json') {
-                    const jsonData = JSON.parse(text);
-                    await processSubtitles(jsonData, 'auto');
-                } else if (ext === 'srt' || ext === 'vtt') {
-                    const lines = parseSrtOrVtt(text, ext);
-                    if (lines.length > 0) {
-                        subtitlesData = lines;
-                        _renderSubtitleCards();
-                        _initAfterDataLoaded();
-                        showPlayer();
-                    }
-                } else if (ext === 'lrc') {
-                    const lines = parseLrc(text);
-                    if (lines.length > 0) {
-                        subtitlesData = lines;
-                        _renderSubtitleCards();
-                        _initAfterDataLoaded();
-                        showPlayer();
-                    }
-                } else if (ext === 'ass') {
-                    const lines = parseAss(text);
-                    if (lines.length > 0) {
-                        subtitlesData = lines;
-                        _renderSubtitleCards();
-                        _initAfterDataLoaded();
-                        showPlayer();
-                    }
-                }
+                subtitleData = parseSubtitleText(text, ext);
+                break;
             }
         }
 
-        if (mediaLoaded && subtitlesData.length === 0) {
-            showPlayer();
+        // 打开 player.html 标签页播放
+        if (mediaUrl || subtitleData) {
+            const tab = await chrome.tabs.create({
+                url: chrome.runtime.getURL('src/player.html')
+            });
+
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            if (mediaUrl) {
+                chrome.tabs.sendMessage(tab.id, {
+                    action: 'LOAD_MEDIA',
+                    data: { mediaUrl, mediaType, fileName }
+                });
+            }
+
+            if (subtitleData) {
+                chrome.tabs.sendMessage(tab.id, {
+                    action: 'LOAD_SUBTITLE',
+                    data: subtitleData
+                });
+            }
         }
 
         // Close modal

@@ -77,11 +77,16 @@ function tokenize(text) {
   return tokens.map(t => ({
     surface: t.surface_form,
     pos: t.pos,
+    partOfSpeech: [t.pos, t.pos_detail_1 || '*', t.pos_detail_2 || '*', '*'],
     posDetail1: t.pos_detail_1 || '',
     posDetail2: t.pos_detail_2 || '',
     reading: t.reading || '',
+    readingForm: t.reading || '',
     pronunciation: t.pronunciation || '',
     basicForm: t.basic_form || '',
+    basic_form: t.basic_form || '',
+    dictionaryForm: t.basic_form || '',
+    base_form: t.basic_form || '',
     isKnown: t.word_type !== 'UNKNOWN'
   }));
 }
@@ -131,9 +136,14 @@ function segmentJapanese(chars) {
       tStartMs: wordStartMs,
       dDurationMs: wordEndMs - wordStartMs,
       pos: token.pos || 'その他',
+      partOfSpeech: token.partOfSpeech || [token.pos || 'その他', '*', '*', '*'],
       reading: token.reading || '',
+      readingForm: token.reading || '',
       pronunciation: token.pronunciation || '',
-      basicForm: token.basicForm || '',
+      basicForm: token.basicForm || token.basic_form || '',
+      basic_form: token.basicForm || token.basic_form || '',
+      dictionaryForm: token.dictionaryForm || token.basicForm || token.basic_form || '',
+      base_form: token.dictionaryForm || token.basicForm || token.basic_form || '',
       isKnown: token.isKnown
     });
 

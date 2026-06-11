@@ -16,7 +16,19 @@
   "host_permissions": [
     "https://www.youtube.com/*",
     "http://127.0.0.1:5244/*",
-    "http://localhost:5244/*"
+    "http://localhost:5244/*",
+    "https://*.baidupcs.com/*",
+    "https://*.pcs.baidu.com/*",
+    "https://pan.baidu.com/*",
+    "http://*.baidupcs.com/*",
+    "http://*.pcs.baidu.com/*",
+    "http://pan.baidu.com/*",
+    "https://music.163.com/*",
+    "https://*.music.163.com/*",
+    "https://u.y.qq.com/*",
+    "https://c.y.qq.com/*",
+    "https://y.qq.com/*",
+    "https://*.y.qq.com/*"
   ],
   "background": {
     "service_worker": "src/background.js",
@@ -24,6 +36,14 @@
   },
   "side_panel": {
     "default_path": "src/sidepanel.html"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
@@ -51,6 +71,10 @@
     {
       "resources": ["dict/*", "dicts/*", "src/pageScript.js"],
       "matches": ["https://www.youtube.com/*"]
+    },
+    {
+      "resources": ["src/player.html"],
+      "matches": ["<all_urls>"]
     }
   ]
 }

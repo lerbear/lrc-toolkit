@@ -1439,11 +1439,12 @@ export function segmentSubtitlesUnified(parseResult, lang, segmenter) {
     var lineStartMs = _getTimeAtPosition(charTimeMap, chunkStart);
     var lineEndMs = _getTimeAtPosition(charTimeMap, chunkEnd - 1);
 
-    var lineWords = _getWordsInRange(intlWords, chunkStart, chunkEnd, lineStartMs, lineEndMs, lang);
+    var lineWords = _getWordsInRange(intlWords, chunkStart, chunkEnd, lineStartMs, lineEndMs, lang, charTimeMap);
 
     lines.push({
       text: chunkText,
       tStartMs: lineStartMs,
+      durationMs: Math.max(lineEndMs - lineStartMs, 100),
       words: lineWords
     });
 
@@ -1600,19 +1601,57 @@ function _splitLongEnglishLine(lineWords, maxWords) {
  */
 function _buildCharTimeMap(wordsData, fullText, separator) {
   var map = [];
-  for (var i = 0; i < wordsData.length; i++) {
-    var wd = wordsData[i];
-    var wordChars = wd.char;
-    // 为该词的每个字符添加时间映射
-    for (var j = 0; j < wordChars.length; j++) {
-      map.push({ char: wordChars[j], tStart: wd.tStart });
+
+  // Group consecutive chars with the same tStart into segments,
+  // then distribute timestamps evenly within each segment
+  var i = 0;
+  while (i < wordsData.length) {
+    var segStart = i;
+    var segTStart = wordsData[i].tStart;
+
+    // Find the end of this segment (consecutive chars with same tStart)
+    while (i < wordsData.length && wordsData[i].tStart === segTStart) {
+      i++;
     }
-    // 词间分隔符的时间戳 = 下一个词的时间（或当前词时间）
-    if (separator && i < wordsData.length - 1) {
-      var nextT = wordsData[i + 1].tStart;
-      map.push({ char: separator, tStart: nextT != null ? nextT : wd.tStart });
+
+    // Calculate the end time for this segment
+    var segEndTime;
+    if (i < wordsData.length) {
+      segEndTime = wordsData[i].tStart;
+    } else if (segStart > 0) {
+      // Last segment: estimate duration based on previous segment duration
+      var prevDuration = wordsData[segStart].tStart - wordsData[segStart - 1].tStart;
+      segEndTime = wordsData[segStart].tStart + Math.max(prevDuration, 500);
+    } else {
+      segEndTime = segTStart + 500;
+    }
+
+    // Count total chars in this segment (excluding separator)
+    var totalChars = 0;
+    for (var j = segStart; j < i; j++) {
+      totalChars += wordsData[j].char.length;
+    }
+
+    // Distribute timestamps evenly within the segment
+    var segDuration = segEndTime - segTStart;
+    var charIdx = 0;
+    for (var j2 = segStart; j2 < i; j2++) {
+      var wordChars = wordsData[j2].char;
+      for (var k = 0; k < wordChars.length; k++) {
+        var charTime = totalChars > 1
+          ? segTStart + Math.round(segDuration * charIdx / (totalChars - 1 || 1))
+          : segTStart;
+        map.push({ char: wordChars[k], tStart: charTime });
+        charIdx++;
+      }
+
+      // Add separator between words (for English)
+      if (separator && j2 < i - 1) {
+        map.push({ char: separator, tStart: segEndTime });
+      }
     }
   }
+
   return map;
 }
 
@@ -1637,8 +1676,9 @@ function _getTimeAtPosition(charTimeMap, pos) {
 
 /**
  * 获取指定范围内的词信息
+ * 标点符号合并到前一词（与 kuromoji 路径行为一致）
  */
-function _getWordsInRange(intlWords, start, end, lineStartMs, lineEndMs, lang) {
+function _getWordsInRange(intlWords, start, end, lineStartMs, lineEndMs, lang, charTimeMap) {
   var words = [];
   for (var i = 0; i < intlWords.length; i++) {
     var w = intlWords[i];
@@ -1650,26 +1690,86 @@ function _getWordsInRange(intlWords, start, end, lineStartMs, lineEndMs, lang) {
     var wordEnd = Math.min(w.index + w.segment.length, end);
     var wordText = w.segment;
 
-    // 计算词的时间戳（基于字符位置比例插值）
-    var lineLen = end - start;
-    var wordStartRatio = lineLen > 0 ? (wordStart - start) / lineLen : 0;
-    var wordEndRatio = lineLen > 0 ? (wordEnd - start) / lineLen : 1;
-    var wordDuration = lineEndMs - lineStartMs;
-    var wordStartMs = Math.round(lineStartMs + wordDuration * wordStartRatio);
-    var wordEndMsCalc = Math.round(lineStartMs + wordDuration * wordEndRatio);
+    // 计算词的时间戳
+    // 优先使用 charTimeMap 中的精确时间戳（来自 YouTube json3 等有字符级时间的数据）
+    // 降级为字符位置比例插值（用于估算时间的数据）
+    var wordStartMs, wordEndMsCalc;
+    if (charTimeMap && charTimeMap.length > 0) {
+      wordStartMs = _getTimeAtPosition(charTimeMap, wordStart);
+      wordEndMsCalc = _getTimeAtPosition(charTimeMap, wordEnd - 1);
+      // 如果词尾和词首时间相同（单字符词或时间戳缺失），用下一个字符的时间作为词尾
+      if (wordEndMsCalc <= wordStartMs && wordEnd < charTimeMap.length) {
+        wordEndMsCalc = _getTimeAtPosition(charTimeMap, wordEnd);
+      }
+    } else {
+      // Fallback: 字符位置比例插值
+      var lineLen = end - start;
+      var wordStartRatio = lineLen > 0 ? (wordStart - start) / lineLen : 0;
+      var wordEndRatio = lineLen > 0 ? (wordEnd - start) / lineLen : 1;
+      var wordDuration = lineEndMs - lineStartMs;
+      wordStartMs = Math.round(lineStartMs + wordDuration * wordStartRatio);
+      wordEndMsCalc = Math.round(lineStartMs + wordDuration * wordEndRatio);
+    }
 
     var isPunct = !w.isWordLike;
 
-    words.push({
-      surface: wordText,
-      dictionaryForm: wordText.toLowerCase().replace(/[.,!?;:'"()\[\]{}\-–—…]+$/, ''),
-      readingForm: '',
-      partOfSpeech: isPunct ? ['記号', '*', '*', '*'] : [lang === 'ja' ? 'その他' : 'EN', '*', '*', '*'],
-      isOov: false,
-      tStartMs: wordStartMs,
-      tEndMs: wordEndMsCalc
-    });
+    // 标点符号合并到前一词（与 kuromoji 路径行为一致）
+    // 开括号作为前缀附加到下一词，闭括号/一般标点追加到前一词
+    var isOpenBracket = isPunct && /^[「『（(【[<〈]/.test(wordText);
+    var isCloseBracket = isPunct && /^[」』）)】]>〉]/.test(wordText);
+
+    if (isPunct && words.length > 0 && !isOpenBracket) {
+      // 闭括号或一般标点：合并到前一词
+      var prevWord = words[words.length - 1];
+      prevWord.surface += wordText;
+      prevWord.tEndMs = wordEndMsCalc;
+      // 句末标点标记
+      if (/[。！？!?…]+$/.test(wordText)) {
+        prevWord.isSentenceEnd = true;
+      }
+      // 更新 dictionaryForm（去掉尾随标点）
+      prevWord.dictionaryForm = prevWord.surface.toLowerCase().replace(/[.,!?;:'"()\[\]{}\-–—…「」『』（）】【〕〔<>〈〉]+$/, '');
+    } else if (isOpenBracket) {
+      // 开括号：暂存为 pendingPrefix，附加到下一个非标点词
+      // 先作为独立词推入，后续合并到下一词
+      words.push({
+        surface: wordText,
+        dictionaryForm: '',
+        readingForm: '',
+        partOfSpeech: ['記号', '*', '*', '*'],
+        isOov: false,
+        tStartMs: wordStartMs,
+        tEndMs: wordEndMsCalc,
+        _pendingPrefix: true,
+      });
+    } else {
+      // 正常词
+      var newWord = {
+        surface: wordText,
+        dictionaryForm: wordText.toLowerCase().replace(/[.,!?;:'"()\[\]{}\-–—…]+$/, ''),
+        readingForm: '',
+        partOfSpeech: isPunct ? ['記号', '*', '*', '*'] : [lang === 'ja' ? 'その他' : 'EN', '*', '*', '*'],
+        isOov: false,
+        tStartMs: wordStartMs,
+        tEndMs: wordEndMsCalc,
+      };
+
+      // 合并之前的 pendingPrefix（开括号）
+      while (words.length > 0 && words[words.length - 1]._pendingPrefix) {
+        var prefix = words.pop();
+        newWord.surface = prefix.surface + newWord.surface;
+        newWord.tStartMs = prefix.tStartMs;
+      }
+
+      words.push(newWord);
+    }
   }
+
+  // 清理：移除 _pendingPrefix 标记
+  for (var j = 0; j < words.length; j++) {
+    delete words[j]._pendingPrefix;
+  }
+
   return words;
 }
 
@@ -1697,9 +1797,14 @@ function _mergeShortLinesUnified(lines, maxChars) {
 
       // 两个短行且时间接近，且合并后不超过 maxChars
       if (nextIsShort && isClose && combinedLen <= maxChars) {
+        var mergedDurationMs = (next.durationMs || 0) + (current.durationMs || 0);
+        if (next.tStartMs > current.tStartMs) {
+          mergedDurationMs = Math.max(mergedDurationMs, (next.tStartMs - current.tStartMs) + (next.durationMs || 0));
+        }
         merged.push({
           text: current.text + next.text,
           tStartMs: current.tStartMs,
+          durationMs: mergedDurationMs,
           words: current.words.concat(next.words)
         });
         i += 2;
@@ -1708,9 +1813,14 @@ function _mergeShortLinesUnified(lines, maxChars) {
 
       // 当前短行但下一行不短，尝试合并到下一行
       if (!nextIsShort && combinedLen <= maxChars && isClose) {
+        var mergedDurationMs2 = (next.durationMs || 0) + (current.durationMs || 0);
+        if (next.tStartMs > current.tStartMs) {
+          mergedDurationMs2 = Math.max(mergedDurationMs2, (next.tStartMs - current.tStartMs) + (next.durationMs || 0));
+        }
         merged.push({
           text: current.text + next.text,
           tStartMs: current.tStartMs,
+          durationMs: mergedDurationMs2,
           words: current.words.concat(next.words)
         });
         i += 2;

@@ -507,9 +507,20 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; gap: 8px; margin-top: 12px;">
+                    <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
                         <button class="btn-secondary" id="opt-btn-generate-script">生成启动脚本</button>
                         <button class="btn-secondary" id="opt-btn-open-openlist">打开 OpenList 管理页</button>
+                        <button class="btn-secondary" id="opt-btn-reset-password" style="color: var(--warning, #F59E0B);">重置密码</button>
+                    </div>
+
+                    <div class="setting-card" style="margin-top: 12px; background: var(--bg-tertiary, #f9fafb); border: 1px dashed var(--border-subtle, #e5e7eb);">
+                        <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary, #6b7280);">常见问题</h4>
+                        <div style="font-size: 12px; color: var(--text-tertiary, #9ca3af); line-height: 1.8;">
+                            <strong>忘记密码？</strong> 在浏览器打开 <a href="http://127.0.0.1:5244" target="_blank" style="color: var(--accent-primary, #FF6B35);">http://127.0.0.1:5244</a>，点击"忘记密码"重置；或删除 <code>data\data.db</code> 后重启（会丢失所有配置）<br>
+                            <strong>默认密码？</strong> OpenList 首次启动默认用户名 <code>admin</code>，密码在数据库中自动生成<br>
+                            <strong>关闭 OpenList？</strong> 关闭启动时的终端窗口，或任务管理器 (Ctrl+Shift+Esc) 结束 <code>openlist.exe</code><br>
+                            <strong>连接失败？</strong> 确认 OpenList 正在运行，然后重新点击"连接"刷新 token（token 有效期 48 小时）
+                        </div>
                     </div>
                 </div>
 
@@ -526,6 +537,16 @@
                             <input type="checkbox" id="opt-baidu-ua-enabled" checked>
                             <span class="slider-round"></span>
                         </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">挂载点路径关键词</div>
+                            <div class="setting-hint">OpenList 中百度网盘的挂载点名称（如 baidu、百度网盘），用于识别请求是否来自百度网盘</div>
+                        </div>
+                        <div class="setting-control" style="flex:1; max-width: 360px;">
+                            <input type="text" id="opt-baidu-mount-keyword" class="setting-input" value="baidu" placeholder="baidu">
+                        </div>
                     </div>
 
                     <div class="setting-row">
@@ -549,7 +570,7 @@
                     <div class="setting-row">
                         <div class="setting-info">
                             <div class="setting-label">自定义 CDN 域名</div>
-                            <div class="setting-hint">取消则使用预设域名匹配规则</div>
+                            <div class="setting-hint">域名格式如 baidupcs.com（自动匹配该域名及所有子域名）</div>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="opt-baidu-custom-domains">
@@ -560,23 +581,15 @@
                     <div id="opt-baidu-cdn-domains-area" style="display: none;">
                         <div class="cdn-domains-list" id="opt-cdn-domains-list">
                             <div class="cdn-domain-item">
-                                <input type="text" class="setting-input cdn-domain-input" value="*://*.baidupcs.com/*">
+                                <input type="text" class="setting-input cdn-domain-input" value="baidupcs.com">
                                 <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
                             </div>
                             <div class="cdn-domain-item">
-                                <input type="text" class="setting-input cdn-domain-input" value="*://*.pcs.baidu.com/*">
+                                <input type="text" class="setting-input cdn-domain-input" value="pcs.baidu.com">
                                 <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
                             </div>
                             <div class="cdn-domain-item">
-                                <input type="text" class="setting-input cdn-domain-input" value="*://d.pcs.baidu.com/*">
-                                <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
-                            </div>
-                            <div class="cdn-domain-item">
-                                <input type="text" class="setting-input cdn-domain-input" value="*://nj.baidupcs.com/*">
-                                <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
-                            </div>
-                            <div class="cdn-domain-item">
-                                <input type="text" class="setting-input cdn-domain-input" value="*://pan.baidu.com/*">
+                                <input type="text" class="setting-input cdn-domain-input" value="pan.baidu.com">
                                 <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
                             </div>
                         </div>

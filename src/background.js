@@ -5,11 +5,9 @@ let creating = null;
 // 百度网盘 UA 智能切换 - 默认 CDN 域名匹配规则
 // ============================================================
 const DEFAULT_BAIDU_CDN_DOMAINS = [
-    '*://*.baidupcs.com/*',
-    '*://*.pcs.baidu.com/*',
-    '*://d.pcs.baidu.com/*',
-    '*://nj.baidupcs.com/*',
-    '*://pan.baidu.com/*'
+    'baidupcs.com',
+    'pcs.baidu.com',
+    'pan.baidu.com'
 ];
 
 const UA_RULE_START_ID = 9001;
@@ -37,14 +35,20 @@ async function updateUARules(localViewSettings) {
 
     const userAgent = localViewSettings.baiduUserAgent || 'pan.baidu.com';
     const referer = localViewSettings.baiduReferer || 'https://pan.baidu.com/';
+    const mountKeyword = localViewSettings.baiduMountKeyword || 'baidu';
     const newRules = [];
 
-    // 规则1：匹配 OpenList 本地路径中的百度网盘关键词
+    // 规则1：匹配 OpenList 请求中的百度网盘挂载点关键词
+    // 只对路径包含挂载点名称（如 /d/baidu/）的请求设置 UA
+    // 不对 OpenList 的所有请求设置 UA，避免影响其他网盘（阿里/夸克等）
     if (localViewSettings.openlistUrl) {
         const openlistHost = new URL(localViewSettings.openlistUrl).host;
+        // 匹配路径中包含挂载点关键词的请求
+        // 例如: http://127.0.0.1:5244/d/baidu/xxx 会被匹配
+        // 而:   http://127.0.0.1:5244/d/aliyun/xxx 不会被匹配
         newRules.push({
             id: UA_RULE_START_ID,
-            priority: 1,
+            priority: 2,
             action: {
                 type: 'modifyHeaders',
                 requestHeaders: [
@@ -52,16 +56,16 @@ async function updateUARules(localViewSettings) {
                 ]
             },
             condition: {
-                urlFilter: `||${openlistHost}`,
+                urlFilter: `*://${openlistHost}/*${mountKeyword}*`,
                 resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest', 'media', 'other']
             }
         });
     }
 
-    // 规则2-N：匹配百度 CDN 域名
+    // 规则2-N：匹配百度 CDN 域名（使用 declarativeNetRequest 域名锚定语法）
     domains.forEach((domain, idx) => {
         newRules.push({
-            id: UA_RULE_START_ID + 1 + idx,
+            id: UA_RULE_START_ID + 200 + idx,
             priority: 1,
             action: {
                 type: 'modifyHeaders',
@@ -71,7 +75,7 @@ async function updateUARules(localViewSettings) {
                 ]
             },
             condition: {
-                urlFilter: domain,
+                urlFilter: `||${domain}`,
                 resourceTypes: ['xmlhttprequest', 'media', 'other']
             }
         });
@@ -134,7 +138,9 @@ chrome.runtime.onInstalled.addListener(() => {
     refreshUARulesFromStorage();
 });
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+// 显式禁用侧边栏自动打开，确保 popup 正常显示
+// （之前设置过 openPanelOnActionClick: true，Chrome 会持久化，必须显式关闭）
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
 
 // 监听设置变化，自动更新 UA 规则
 chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -167,6 +173,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }).then(sendResponse).catch(err => {
                 sendResponse({ error: err.message });
             });
+        }).catch(err => {
+            sendResponse({ error: 'Offscreen setup failed: ' + err.message });
         });
         return true;
     }
@@ -210,6 +218,140 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(err => {
             sendResponse({ error: err.message });
         });
+        return true;
+    }
+
+    // ============================================================
+    // 302 重定向解析（获取百度 CDN 真实 URL）
+    // service worker 的 fetch 会自动跟随重定向，
+    // 我们用 redirect: 'manual' 获取 Location header
+    // ============================================================
+    if (message.type === 'RESOLVE_REDIRECT') {
+        const { url } = message;
+        const headers = {};
+
+        // Set UA/Referer for Baidu CDN
+        const baiduPatterns = ['baidupcs.com', 'pcs.baidu.com', 'pan.baidu.com'];
+        const isOpenList = url.includes('127.0.0.1') || url.includes('localhost');
+        const isBaidu = baiduPatterns.some(p => url.includes(p));
+
+        (async () => {
+            if (isOpenList || isBaidu) {
+                try {
+                    const result = await chrome.storage.local.get('lrc_toolkit_settings');
+                    const lv = result.lrc_toolkit_settings?.localView;
+                    if (lv?.baiduUAEnabled !== false) {
+                        headers['user-agent'] = lv?.baiduUserAgent || 'pan.baidu.com';
+                        if (isBaidu) {
+                            headers['referer'] = lv?.baiduReferer || 'https://pan.baidu.com/';
+                        }
+                    }
+                } catch (e) {
+                    headers['user-agent'] = 'pan.baidu.com';
+                    if (isBaidu) headers['referer'] = 'https://pan.baidu.com/';
+                }
+            }
+
+            // First try: follow redirect manually to get the final URL
+            try {
+                const resp = await fetch(url, {
+                    method: 'GET',
+                    headers,
+                    redirect: 'manual', // Don't auto-follow, get the 302 Location
+                });
+
+                if (resp.status === 301 || resp.status === 302 || resp.status === 303 || resp.status === 307 || resp.status === 308) {
+                    const location = resp.headers.get('location');
+                    if (location) {
+                        // Resolve relative URLs
+                        const resolvedUrl = new URL(location, url).href;
+                        console.log('[BG] Resolved redirect:', url, '->', resolvedUrl);
+                        sendResponse({ url: resolvedUrl });
+                        return;
+                    }
+                }
+
+                // If no redirect (direct URL or already resolved), return original
+                // But check if it's an OpenList URL that might need UA
+                if (resp.ok) {
+                    // This might be a direct file response (non-302 mode)
+                    // Return original URL - declarativeNetRequest should handle it
+                    sendResponse({ url: url });
+                    return;
+                }
+
+                // Error case
+                sendResponse({ error: `HTTP ${resp.status}`, url: url });
+            } catch (e) {
+                sendResponse({ error: e.message, url: url });
+            }
+        })();
+        return true;
+    }
+
+    // ============================================================
+    // OpenList API 代理（service worker 不受 CORS 限制）
+    // 注意：declarativeNetRequest 对 service worker 请求可能不生效，
+    // 所以对百度 CDN URL 需要手动设置 UA/Referer
+    // ============================================================
+    if (message.type === 'OPENLIST_API') {
+        const { method, path, body, baseUrl, token } = message;
+        // If baseUrl is 'DIRECT', path is already a full URL
+        const url = (baseUrl === 'DIRECT' || path.startsWith('http')) ? path : `${baseUrl || 'http://127.0.0.1:5244'}${path}`;
+        const isDirectFile = (baseUrl === 'DIRECT' || path.startsWith('http')) && (method || 'GET') === 'GET';
+        const headers = {};
+        // Only set Content-Type for API requests, not for direct file downloads
+        if (!isDirectFile) {
+            headers['Content-Type'] = 'application/json';
+        }
+        if (token) headers['Authorization'] = token;
+
+        // For direct file downloads, check if URL matches Baidu CDN patterns
+        // and manually set UA/Referer (since declarativeNetRequest may not work for SW fetch)
+        (async () => {
+            if (isDirectFile) {
+                const baiduPatterns = ['baidupcs.com', 'pcs.baidu.com', 'pan.baidu.com'];
+                const isBaiduCDN = baiduPatterns.some(p => url.includes(p));
+                if (isBaiduCDN) {
+                    // Read UA settings from storage
+                    try {
+                        const result = await chrome.storage.local.get('lrc_toolkit_settings');
+                        const lv = result.lrc_toolkit_settings?.localView;
+                        if (lv?.baiduUAEnabled !== false) {
+                            headers['user-agent'] = lv?.baiduUserAgent || 'pan.baidu.com';
+                            headers['referer'] = lv?.baiduReferer || 'https://pan.baidu.com/';
+                        }
+                    } catch (e) {
+                        // Fallback to defaults
+                        headers['user-agent'] = 'pan.baidu.com';
+                        headers['referer'] = 'https://pan.baidu.com/';
+                    }
+                }
+            }
+
+            const options = { method: method || 'POST', headers };
+            if (body) options.body = JSON.stringify(body);
+
+            try {
+                const resp = await fetch(url, options);
+                if (!resp.ok) {
+                    const text = await resp.text().catch(() => '');
+                    sendResponse({ error: `HTTP ${resp.status}: ${text?.substring(0, 200) || resp.statusText}`, status: resp.status });
+                    return;
+                }
+                const contentType = resp.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await resp.json();
+                    sendResponse({ data });
+                } else {
+                    // Non-JSON response (e.g., HTML page, raw file)
+                    const text = await resp.text();
+                    sendResponse({ data: text });
+                }
+            } catch (err) {
+                sendResponse({ error: err.message });
+            }
+        })();
         return true;
     }
 

@@ -27,6 +27,15 @@
                 </svg>
             </button>
 
+            <button class="header-icon-btn" id="refresh-btn" title="刷新字幕">
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+            </button>
+
             <button class="header-icon-btn" id="more-btn">
                 <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                     stroke-linecap="round" stroke-linejoin="round">
@@ -35,13 +44,7 @@
                 </svg>
             </button>
 
-            <button class="header-icon-btn" id="open-options-header-btn" title="设置">
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
-            </button>
+
         </div>
     </header>
 
@@ -55,10 +58,6 @@
                 <div class="divider"><span>或</span></div>
                 <button class="secondary-btn" id="btn-upload-file">📁 上传字幕文件</button>
                 <input type="file" id="file-input" accept=".srt,.vtt,.ass,.lrc,.json3,.json" style="display:none">
-                <div class="divider"><span>本地播放</span></div>
-                <button class="secondary-btn" id="btn-import-local">🎵 导入本地文件</button>
-                <input type="file" id="local-file-input" accept="audio/*,video/*,.srt,.vtt,.ass,.lrc,.json3,.json" multiple style="display:none">
-                <button class="secondary-btn" id="btn-openlist">☁️ 浏览云盘文件</button>
             </div>
         </div>
 
@@ -596,35 +595,6 @@
                         <input type="checkbox" id="mask-show-reading-checkbox">
                         <span class="slider-round"></span>
                     </label>
-                </div>
-
-                <div class="drawer-header">本地观看</div>
-                <div class="settings-group-container">
-                    <div class="settings-action-item" id="sidebar-browse-openlist">
-                        <div class="settings-text-col">
-                            <div class="settings-title">浏览云盘文件</div>
-                            <div class="settings-desc">通过 OpenList 访问百度网盘等</div>
-                        </div>
-                        <div class="settings-arrow">
-                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2"
-                                fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="9 18 15 12 9 6"></polyline>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div class="settings-action-item" id="sidebar-import-local">
-                        <div class="settings-text-col">
-                            <div class="settings-title">导入本地文件</div>
-                            <div class="settings-desc">音视频 + 字幕文件</div>
-                        </div>
-                        <div class="settings-arrow">
-                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2"
-                                fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="9 18 15 12 9 6"></polyline>
-                            </svg>
-                        </div>
-                    </div>
                 </div>
 
                 <div class="drawer-header">更多设置</div>

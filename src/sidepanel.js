@@ -155,8 +155,9 @@ document.addEventListener('DOMContentLoaded', () => {
         text: text
       });
 
-      if (response && response.morphemes) {
-        renderMorphemes(response.morphemes);
+      if (response && (response.morphemes || response.tokens)) {
+        const morphemes = response.morphemes || response.tokens;
+        renderMorphemes(morphemes);
         testTokenizer.textContent = '✅ 通过';
         testTokenizer.className = 'status ok';
       } else if (response && response.error) {
@@ -186,13 +187,13 @@ document.addEventListener('DOMContentLoaded', () => {
     tokenizeResult.style.display = 'block';
     let html = `<div style="margin-bottom:4px;color:#888">共 ${morphemes.length} 个词素</div>`;
     for (const m of morphemes) {
-      const posStr = Array.isArray(m.partOfSpeech) ? m.partOfSpeech.join('/') : m.partOfSpeech;
-      const dictFormHtml = m.dictionaryForm !== m.surface
-        ? `<span class="dict-form">→${m.dictionaryForm}</span>`
+      const posStr = Array.isArray(m.partOfSpeech) ? m.partOfSpeech.join('/') : (m.partOfSpeech || m.pos || '');
+      const dictFormHtml = (m.dictionaryForm || m.basic_form || '') !== m.surface
+        ? `<span class="dict-form">→${m.dictionaryForm || m.basic_form || ''}</span>`
         : '';
       html += `<div class="morpheme-row">
         <span class="surface">${m.surface}</span>
-        <span class="reading">${m.readingForm || ''}</span>
+        <span class="reading">${m.readingForm || m.reading || ''}</span>
         <span class="pos">${posStr}</span>
         ${dictFormHtml}
       </div>`;

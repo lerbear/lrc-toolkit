@@ -1,0 +1,161 @@
+/* ========================================
+   Extension-specific Styles
+   ======================================== */
+
+/* ========================================
+   Music Platform Search Styles
+   ======================================== */
+
+.music-search-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.music-source-tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 12px;
+}
+
+.music-source-tab {
+    padding: 8px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+}
+
+.music-source-tab:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.music-source-tab.active {
+    background: var(--accent-bg);
+    color: var(--accent-primary);
+    font-weight: 500;
+}
+
+.music-search-box {
+    display: flex;
+    gap: 10px;
+}
+
+.music-search-box .welcome-overlay-input {
+    flex: 1;
+}
+
+.music-search-results {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+}
+
+.music-search-placeholder {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-tertiary);
+    font-size: 14px;
+}
+
+.music-search-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.music-search-item:last-child {
+    border-bottom: none;
+}
+
+.music-search-item:hover {
+    background: var(--bg-hover);
+}
+
+.music-search-item-thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-xs);
+    object-fit: cover;
+    background: var(--bg-tertiary);
+    flex-shrink: 0;
+}
+
+.music-search-item-info {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.music-search-item-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.music-search-item-artist {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.music-search-item-album {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.music-search-item-btn {
+    padding: 6px 14px;
+    background: var(--accent-primary);
+    color: white;
+    border: none;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.music-search-item-btn:hover {
+    background: var(--accent-secondary);
+}
+
+.music-search-loading {
+    padding: 40px;
+    text-align: center;
+    color: var(--text-tertiary);
+}
+
+.music-search-error {
+    padding: 40px;
+    text-align: center;
+    color: var(--error);
+}
+
+.music-search-empty {
+    padding: 40px;
+    text-align: center;
+    color: var(--text-tertiary);
+}

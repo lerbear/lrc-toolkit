@@ -3,11 +3,9 @@ import { OpenListClient } from './modules/openlist-client.js';
 const STORAGE_KEY = 'lrc_toolkit_settings';
 
 const DEFAULT_BAIDU_CDN_DOMAINS = [
-    '*://*.baidupcs.com/*',
-    '*://*.pcs.baidu.com/*',
-    '*://d.pcs.baidu.com/*',
-    '*://nj.baidupcs.com/*',
-    '*://pan.baidu.com/*'
+    'baidupcs.com',
+    'pcs.baidu.com',
+    'pan.baidu.com'
 ];
 
 const DEFAULT_SETTINGS = {
@@ -43,6 +41,7 @@ const DEFAULT_SETTINGS = {
         openlistPath: '',
         autoStartOpenlist: false,
         baiduUAEnabled: true,
+        baiduMountKeyword: 'baidu',
         baiduUserAgent: 'pan.baidu.com',
         baiduReferer: 'https://pan.baidu.com/',
         baiduCustomDomains: false,
@@ -395,6 +394,7 @@ function initLocalView(settings) {
     const btnOpenOpenlist = document.getElementById('opt-btn-open-openlist');
 
     const baiduUAEnabled = document.getElementById('opt-baidu-ua-enabled');
+    const baiduMountKeyword = document.getElementById('opt-baidu-mount-keyword');
     const baiduUserAgent = document.getElementById('opt-baidu-user-agent');
     const baiduReferer = document.getElementById('opt-baidu-referer');
     const baiduCustomDomains = document.getElementById('opt-baidu-custom-domains');
@@ -410,6 +410,7 @@ function initLocalView(settings) {
     autoStartToggle.checked = lv.autoStartOpenlist;
     openlistPath.value = lv.openlistPath || '';
     baiduUAEnabled.checked = lv.baiduUAEnabled;
+    baiduMountKeyword.value = lv.baiduMountKeyword || 'baidu';
     baiduUserAgent.value = lv.baiduUserAgent;
     baiduReferer.value = lv.baiduReferer;
     baiduCustomDomains.checked = lv.baiduCustomDomains;
@@ -490,7 +491,7 @@ function initLocalView(settings) {
                 openlistPassword.value
             );
 
-            if (loginResult.token || loginResult.code === 200) {
+            if (loginResult.code === 200 || client.token) {
                 lv.openlistToken = client.token;
                 lv.openlistConnected = true;
                 lv.openlistUrl = openlistUrl.value.trim();
@@ -516,12 +517,13 @@ function initLocalView(settings) {
             alert('请先配置 OpenList 路径');
             return;
         }
-        const script = `Set WshShell = CreateObject("WScript.Shell")\nWshShell.Run """${path}\\openlist.exe"" server", 0, False\n`;
-        const blob = new Blob([script], { type: 'text/vbs' });
+        // 生成 .bat 脚本，保留终端窗口可以看到密码
+        const script = `@echo off\r\nchcp 65001 >nul\r\ntitle OpenList Server\r\necho ========================================\r\necho   OpenList 正在启动...\r\necho   关闭此窗口将停止 OpenList\r\necho   初始密码会在下方显示\r\necho ========================================\r\necho.\r\ncd /d "${path}"\r\nopenlist.exe server\r\npause\r\n`;
+        const blob = new Blob([script], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'start_openlist.vbs';
+        a.download = 'start_openlist.bat';
         a.click();
         URL.revokeObjectURL(url);
     });
@@ -531,12 +533,30 @@ function initLocalView(settings) {
         window.open(openlistUrl.value.trim(), '_blank');
     });
 
+    // 重置密码
+    const btnResetPassword = document.getElementById('opt-btn-reset-password');
+    if (btnResetPassword) {
+        btnResetPassword.addEventListener('click', () => {
+            const path = openlistPath.value.trim();
+            const steps = path
+                ? `重置 OpenList 密码步骤：\n\n1. 关闭 OpenList 进程\n   打开任务管理器 (Ctrl+Shift+Esc)，找到 openlist.exe，结束进程\n\n2. 删除配置文件\n   删除目录下的 data\\config.json\n   路径: ${path}\\data\\config.json\n\n3. 重新启动 OpenList\n   在终端运行: ${path}\\openlist.exe\n   启动时会打印新的初始密码\n\n4. 用新密码登录后，回到此页面点击"连接"`
+                : `重置 OpenList 密码步骤：\n\n1. 关闭 OpenList 进程\n   打开任务管理器 (Ctrl+Shift+Esc)，找到 openlist.exe，结束进程\n\n2. 删除配置文件\n   在 OpenList 目录下删除 data\\config.json\n\n3. 重新启动 OpenList\n   在终端运行: openlist.exe\n   启动时会打印新的初始密码\n\n4. 用新密码登录后，回到此页面点击"连接"`;
+            alert(steps);
+        });
+    }
+
     // --- 百度网盘 UA 设置 ---
 
     baiduUAEnabled.addEventListener('change', async () => {
         lv.baiduUAEnabled = baiduUAEnabled.checked;
         await saveSettings(settings);
         // 通知 background 更新 UA 规则
+        chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
+    });
+
+    baiduMountKeyword.addEventListener('change', async () => {
+        lv.baiduMountKeyword = baiduMountKeyword.value.trim();
+        await saveSettings(settings);
         chrome.runtime.sendMessage({ type: 'UPDATE_UA_RULES', localViewSettings: lv });
     });
 
@@ -564,7 +584,7 @@ function initLocalView(settings) {
         const newItem = document.createElement('div');
         newItem.className = 'cdn-domain-item';
         newItem.innerHTML = `
-            <input type="text" class="setting-input cdn-domain-input" value="" placeholder="*://*.example.com/*">
+            <input type="text" class="setting-input cdn-domain-input" value="" placeholder="example.com">
             <button class="btn-icon-small cdn-remove-btn" title="删除">&times;</button>
         `;
         cdnDomainsList.appendChild(newItem);

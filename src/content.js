@@ -46,9 +46,10 @@
       const pot = u.searchParams.get('pot');
       if (videoId) {
         const existing = timedtextUrlMap.get(videoId);
+        // 优先缓存带pot参数的URL；如果没有已缓存的URL，也缓存不带pot的
         if (!existing || (pot && !existing.includes('pot='))) {
           timedtextUrlMap.set(videoId, url);
-          console.log('[LRC Toolkit] Captured timedtext URL for video:', videoId);
+          console.log('[LRC Toolkit] Captured timedtext URL for video:', videoId, pot ? '(with pot)' : '(no pot)');
         }
         const resolvers = pendingTimedtext.get(videoId);
         if (resolvers) {
@@ -415,7 +416,8 @@
     extractChapters,
     getPlayerState,
     getTimedtextUrls: () => Object.fromEntries(timedtextUrlMap),
-    version: '0.4.1'
+    waitForTimedtextUrl,
+    version: '0.4.2'
   };
 
   console.log('[LRC Toolkit] Interceptor ready. Video ID:', getVideoId());

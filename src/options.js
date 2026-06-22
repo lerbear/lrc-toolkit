@@ -187,6 +187,20 @@ function initAppearance(settings) {
 }
 
 function initCCSubtitles(settings) {
+    // 自动翻译 YouTube
+    const autoTranslateYouTube = document.getElementById('opt-auto-translate-youtube');
+    // 从 lrc_translation_settings 读取
+    chrome.storage.local.get('lrc_translation_settings', (result) => {
+        const ts = result.lrc_translation_settings || {};
+        autoTranslateYouTube.checked = ts.autoTranslateYouTube !== false;
+    });
+    autoTranslateYouTube.addEventListener('change', async () => {
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const ts = result.lrc_translation_settings || {};
+        ts.autoTranslateYouTube = autoTranslateYouTube.checked;
+        await chrome.storage.local.set({ lrc_translation_settings: ts });
+    });
+
     const ccFontSizeRange = document.getElementById('opt-cc-font-size');
     const ccFontSizeVal = document.getElementById('opt-cc-font-size-val');
     const ccFsFontSizeRange = document.getElementById('opt-cc-fs-font-size');

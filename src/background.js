@@ -156,6 +156,131 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 // ============================================================
+// 翻译 API（Google Translate / Microsoft Translator）
+// ============================================================
+const translationCache = new Map();
+
+async function translateWithGoogle(texts, sourceLang, targetLang) {
+    // Google Translate 非官方 API（免费，无需 API Key）
+    const sl = sourceLang === 'auto' ? 'auto' : sourceLang;
+    const tl = targetLang;
+    const results = [];
+
+    // 逐条翻译
+    for (const text of texts) {
+        if (!text || !text.trim()) {
+            results.push('');
+            continue;
+        }
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
+        try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10000);
+            const resp = await fetch(url, { signal: controller.signal });
+            clearTimeout(timeout);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (data && data[0]) {
+                const translated = data[0].map(item => item[0]).join('');
+                results.push(translated || '');
+            } else {
+                results.push('');
+            }
+        } catch (e) {
+            console.error('[LRC Toolkit] Google Translate error:', e.message);
+            results.push('');
+        }
+    }
+    return results;
+}
+
+async function translateWithMicrosoft(texts, sourceLang, targetLang) {
+    // Microsoft Translator 非官方 API（免费，无需 API Key）
+    const results = [];
+
+    try {
+        // Step 1: 获取 token
+        const tokenController = new AbortController();
+        const tokenTimeout = setTimeout(() => tokenController.abort(), 10000);
+        const tokenResp = await fetch('https://edge.microsoft.com/translate/auth', {
+            signal: tokenController.signal
+        });
+        clearTimeout(tokenTimeout);
+        if (!tokenResp.ok) throw new Error(`Token HTTP ${tokenResp.status}`);
+        const jwtToken = await tokenResp.text();
+
+        // Step 2: 翻译
+        const body = texts.map(text => ({ Text: text }));
+        const transController = new AbortController();
+        const transTimeout = setTimeout(() => transController.abort(), 15000);
+        const translateResp = await fetch(
+            `https://api.cognitive.microsofttranslator.com/translate?from=${sourceLang === 'auto' ? '' : sourceLang}&to=${targetLang}&api-version=3.0`,
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${jwtToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(body),
+                signal: transController.signal
+            }
+        );
+        clearTimeout(transTimeout);
+        if (!translateResp.ok) throw new Error(`Translate HTTP ${translateResp.status}`);
+        const data = await translateResp.json();
+
+        for (const item of data) {
+            if (item.translations && item.translations[0]) {
+                results.push(item.translations[0].text);
+            } else {
+                results.push('');
+            }
+        }
+    } catch (e) {
+        console.error('[LRC Toolkit] Microsoft Translate error:', e);
+        return texts.map(() => '');
+    }
+    return results;
+}
+
+async function translateTexts(texts, sourceLang, targetLang, provider) {
+    // 检查缓存
+    const cacheKey = (text, prov) => `${prov}:${sourceLang}:${targetLang}:${text}`;
+    const cached = [];
+    const toTranslate = [];
+    const toTranslateIndices = [];
+
+    for (let i = 0; i < texts.length; i++) {
+        const key = cacheKey(texts[i], provider);
+        if (translationCache.has(key)) {
+            cached[i] = translationCache.get(key);
+        } else {
+            cached[i] = null;
+            toTranslate.push(texts[i]);
+            toTranslateIndices.push(i);
+        }
+    }
+
+    if (toTranslate.length > 0) {
+        let translated;
+        if (provider === 'microsoft') {
+            translated = await translateWithMicrosoft(toTranslate, sourceLang, targetLang);
+        } else {
+            translated = await translateWithGoogle(toTranslate, sourceLang, targetLang);
+        }
+
+        for (let j = 0; j < toTranslate.length; j++) {
+            const idx = toTranslateIndices[j];
+            cached[idx] = translated[j];
+            const key = cacheKey(toTranslate[j], provider);
+            translationCache.set(key, translated[j]);
+        }
+    }
+
+    return cached;
+}
+
+// ============================================================
 // 消息路由
 // ============================================================
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -163,7 +288,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return false;
     }
 
-    const needOffscreen = ['TOKENIZE', 'CHECK_STATUS', 'INIT_DICT', 'GET_CACHE_INFO', 'CLEAR_CACHE', 'SEGMENT_SUBTITLES'];
+    const needOffscreen = ['TOKENIZE', 'TOKENIZE_HYBRID', 'CHECK_STATUS', 'INIT_DICT', 'GET_CACHE_INFO', 'CLEAR_CACHE', 'SEGMENT_SUBTITLES'];
 
     if (needOffscreen.includes(message.type)) {
         setupOffscreenDocument().then(() => {
@@ -199,6 +324,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(err => {
             sendResponse({ error: err.message });
         });
+        return true;
+    }
+
+    // 翻译消息
+    if (message.type === 'TRANSLATE') {
+        const { texts, sourceLang, targetLang, provider } = message;
+        console.log('[LRC Toolkit BG] TRANSLATE request:', { textCount: texts?.length, sourceLang, targetLang, provider });
+        translateTexts(texts || [], sourceLang || 'auto', targetLang || 'zh-CN', provider || 'google')
+            .then(results => {
+                console.log('[LRC Toolkit BG] TRANSLATE result:', results.length, 'translations, first:', results[0]);
+                sendResponse({ translations: results });
+            })
+            .catch(err => {
+                console.error('[LRC Toolkit BG] TRANSLATE error:', err);
+                sendResponse({ error: err.message, translations: texts.map(() => '') });
+            });
         return true;
     }
 

@@ -40,7 +40,8 @@ function getZhHansParser() {
 }
 
 /**
- * 英语启发式断句（语法关节 + 方差平衡）
+ * 英语启发式断句（语法关节 + 超长块拆分）
+ * 产出语义块供 varianceBalancedBreak 进一步优化
  */
 function englishHeuristicChunk(text, maxC, minC) {
   maxC = maxC || SEGMENT_CONFIG.maxChars;
@@ -65,15 +66,56 @@ function englishHeuristicChunk(text, maxC, minC) {
       if (cfg.phrasalVerbs.has(bigram)) inPhrasalVerb = true;
     }
 
+    // 加入当前词后是否会超长
+    var newLen = currentLen > 0 ? currentLen + 1 + w.length : w.length;
+
     if (current.length > 0 && cfg.breakBefore.has(lower) && currentLen > minC && !inPhrasalVerb) {
+      // 语法关节断句（在连词/介词前断开）
       chunks.push(currentText);
       current = [w];
+    } else if (newLen > maxC && current.length > 0) {
+      // 超长保护：当前块已超过 maxC，在标点处优先断开
+      var splitAtPunct = _findPunctSplit(current, maxC);
+      if (splitAtPunct > 0) {
+        chunks.push(current.slice(0, splitAtPunct).join(' '));
+        current = current.slice(splitAtPunct);
+        current.push(w);
+      } else {
+        // 无标点，强制在 maxC 附近断开
+        chunks.push(currentText);
+        current = [w];
+      }
     } else {
       current.push(w);
     }
   }
   if (current.length > 0) chunks.push(current.join(' '));
   return chunks;
+}
+
+/**
+ * 在词数组中找到最接近 maxC 的标点分割位置
+ * 优先级：句号 > 逗号 > 分号
+ */
+function _findPunctSplit(wordArr, maxC) {
+  var bestIdx = -1;
+  var bestWeight = -1;
+  var len = 0;
+
+  for (var i = 0; i < wordArr.length; i++) {
+    len += (i > 0 ? 1 : 0) + wordArr[i].length;
+    if (len > maxC) break; // 超过 maxC 就不再搜索
+    var w = wordArr[i].trim();
+    var weight = 0;
+    if (w && '.!?'.indexOf(w[w.length - 1]) !== -1) weight = 3;
+    else if (w && w[w.length - 1] === ',') weight = 2;
+    else if (w && ';:'.indexOf(w[w.length - 1]) !== -1) weight = 1;
+    if (weight > bestWeight && i < wordArr.length - 1) {
+      bestWeight = weight;
+      bestIdx = i + 1; // 在标点词之后断开
+    }
+  }
+  return bestIdx;
 }
 
 export class SubtitleSegmenter {
@@ -116,15 +158,14 @@ export class SubtitleSegmenter {
       // 简体中文: BudouX 中文模型
       rawChunks = getZhHansParser().parse(text);
     } else if (lang === 'en') {
-      // 英语: 启发式断句（已内置长度控制，已含空格）
+      // 英语: 启发式断句（语法关节 + 方差平衡）
       rawChunks = englishHeuristicChunk(text, maxChars, minChars);
-      return rawChunks;
     } else {
       // 其他语言: 简单按句号分割
       rawChunks = this._simpleSentenceSplit(text);
     }
 
-    // 对 BudouX 输出应用方差平衡换行
+    // 对语义断句输出应用方差平衡换行（英语也走此路径）
     return varianceBalancedBreak(rawChunks, maxChars, minChars, separator);
   }
 

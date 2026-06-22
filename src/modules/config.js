@@ -19,10 +19,13 @@ export const SEGMENT_CONFIG = {
 
   // 英语参数
   en: {
-    maxWords: 15,       // 单行最大单词数
-    maxCurrentWords: 10, // 当前行超过此单词数时考虑换行
-    shortThresholdWords: 5, // 短句阈值（单词数）
-    singleSentenceLimitWords: 15, // 单句超过此单词数时强制拆分
+    maxChars: 50,       // 单行最大字符数（适度放宽，避免过度拆分）
+    minChars: 20,       // 单行最小字符数（分割点搜索下限）
+    maxWords: 10,       // 单行最大单词数（备用路径使用）
+    maxCurrentWords: 7, // 当前行超过此单词数时考虑换行（备用路径使用）
+    shortThresholdWords: 4, // 短句阈值（单词数）
+    singleSentenceLimitWords: 10, // 单句超过此单词数时强制拆分（备用路径使用）
+    timeGapMs: 2500,    // 两句间时间间隔超过此值时强制拆分（对齐非插件版 Python）
   },
 
   // 方差平衡算法参数

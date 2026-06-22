@@ -405,7 +405,7 @@ async function tokenizeLineWordsWithDetails(text, lang, segmenter, tStartMs, dur
 
     // Priority 1: kuromoji tokenizer (gives POS, dictionaryForm, readingForm)
     try {
-        const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+        const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
         if (resp?.tokens && resp.tokens.length > 0) {
             const rawTokens = resp.tokens;
             const totalChars = rawTokens.reduce((sum, t) => sum + [...(t.surface || t)].length, 0);
@@ -607,7 +607,7 @@ window.fetch = async function(url, options = {}) {
                         if (kuromojiReady) {
                             try {
                                 segmentedData = await segmentJapaneseSubtitlesAsync(parsedData, async (text) => {
-                                    const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+                                    const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
                                     return resp?.tokens || null;
                                 });
                             } catch (e) {
@@ -1648,7 +1648,7 @@ async function tokenizeVerbatimLine(text, verbatimWords, lineStartMs, lang) {
 
     // Try kuromoji first
     try {
-        const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+        const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
         if (resp?.tokens && resp.tokens.length > 0) {
             const rawTokens = resp.tokens;
 
@@ -2125,11 +2125,263 @@ function setupPlayerPopups() {
 }
 
 // ============================================================
+// 11b. YouTube Mode (Migrated from Sidebar)
+// ============================================================
+async function initYouTubeMode() {
+    console.log('[Player] Initializing YouTube mode...');
+
+    try {
+        // Read migrated state from session storage
+        const result = await chrome.storage.session.get('lrc_migrated_state');
+        const migratedState = result.lrc_migrated_state;
+
+        if (!migratedState || !migratedState.subtitlesData || migratedState.subtitlesData.length === 0) {
+            console.warn('[Player] No migrated state found, falling back to normal mode');
+            return;
+        }
+
+        // Clear the session storage to prevent stale data
+        await chrome.storage.session.remove('lrc_migrated_state');
+
+        // Create YouTube mediaEngine (similar to app.js)
+        const ytTabId = migratedState.ytTabId;
+        const ytMediaEngine = {
+            type: 'youtube',
+            _tabId: ytTabId,
+            _currentTime: migratedState.currentTime || 0,
+            _duration: 0,
+            _paused: true,
+            _volume: 1,
+            _muted: false,
+            _playbackRate: 1,
+
+            async _executeInMainWorld(fn, args = []) {
+                if (!this._tabId) return null;
+                try {
+                    const results = await chrome.scripting.executeScript({
+                        target: { tabId: this._tabId },
+                        world: 'MAIN',
+                        func: fn,
+                        args: args,
+                    });
+                    return results?.[0]?.result;
+                } catch (e) { return null; }
+            },
+
+            async play() {
+                await this._executeInMainWorld(() => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player && player.playVideo) player.playVideo();
+                });
+                this._paused = false;
+            },
+            async pause() {
+                await this._executeInMainWorld(() => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player && player.pauseVideo) player.pauseVideo();
+                });
+                this._paused = true;
+            },
+            async togglePlay() {
+                if (this._paused) await this.play(); else await this.pause();
+            },
+            getCurrentTime() { return this._currentTime; },
+            getDuration() { return this._duration; },
+            isPaused() { return this._paused; },
+            hasMedia() { return this._tabId !== null; },
+            getVolume() { return this._volume; },
+            getMuted() { return this._muted; },
+            async setCurrentTime(time) {
+                await this._executeInMainWorld((t) => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player && player.seekTo) player.seekTo(t, true);
+                }, [time]);
+                this._currentTime = time;
+            },
+            async seekTo(time) { await this.setCurrentTime(time); },
+            async setVolume(vol) {
+                await this._executeInMainWorld((v) => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player && player.setVolume) player.setVolume(Math.round(v * 100));
+                }, [vol]);
+                this._volume = vol;
+            },
+            async setMuted(muted) {
+                await this._executeInMainWorld((m) => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player) { m ? player.mute() : player.unMute(); }
+                }, [muted]);
+                this._muted = muted;
+            },
+            async setPlaybackRate(rate) {
+                await this._executeInMainWorld((r) => {
+                    const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                    if (player && player.setPlaybackRate) player.setPlaybackRate(r);
+                }, [rate]);
+                this._playbackRate = rate;
+            },
+            async refreshState() {
+                const result = await this._executeInMainWorld(() => {
+                    try {
+                        const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+                        if (!player) return null;
+                        return {
+                            currentTime: player.getCurrentTime ? player.getCurrentTime() : 0,
+                            duration: player.getDuration ? player.getDuration() : 0,
+                            state: player.getPlayerState ? player.getPlayerState() : -1,
+                            volume: player.getVolume ? player.getVolume() / 100 : 1,
+                            muted: player.isMuted ? player.isMuted() : false,
+                        };
+                    } catch (e) { return null; }
+                });
+                if (result) {
+                    this._currentTime = result.currentTime || 0;
+                    this._duration = result.duration || 0;
+                    this._paused = result.state !== 1;
+                    this._volume = result.volume || 1;
+                    this._muted = result.muted || false;
+                }
+            },
+        };
+
+        // Replace window.mediaEngine with YouTube engine
+        window.mediaEngine = ytMediaEngine;
+
+        // Apply migrated subtitle data
+        window.subtitlesData = migratedState.subtitlesData;
+        if (typeof window._setSubtitlesData === 'function') {
+            window._setSubtitlesData(migratedState.subtitlesData);
+        }
+
+        // Hide welcome screen, show subtitles
+        const welcomeScreen = document.getElementById('welcome-screen');
+        if (welcomeScreen) welcomeScreen.style.display = 'none';
+
+        // Render subtitles
+        if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
+        if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+
+        // Update title
+        const mediaTitle = document.getElementById('media-title');
+        if (mediaTitle && migratedState.videoTitle) {
+            mediaTitle.textContent = migratedState.videoTitle;
+        }
+
+        // Show the "move to sidebar" button
+        const moveToSidebarBtn = document.getElementById('move-to-sidebar-btn');
+        if (moveToSidebarBtn) moveToSidebarBtn.style.display = '';
+
+        // Start time polling for YouTube
+        setupYouTubeTimePolling(ytMediaEngine);
+
+        // Seek to saved position
+        if (migratedState.currentTime && ytMediaEngine.hasMedia()) {
+            ytMediaEngine.setCurrentTime(migratedState.currentTime);
+        }
+
+        // Apply CC state
+        if (migratedState.ccActive && typeof window.activateCC === 'function') {
+            window.activateCC();
+        }
+
+        console.log('[Player] YouTube mode initialized, lines:', migratedState.subtitlesData.length);
+    } catch (e) {
+        console.error('[Player] Failed to initialize YouTube mode:', e);
+    }
+}
+
+function setupYouTubeTimePolling(ytEngine) {
+    let lastActiveLineIndex = -1;
+
+    async function poll() {
+        if (!ytEngine.hasMedia()) return;
+
+        await ytEngine.refreshState();
+
+        const currentTime = ytEngine.getCurrentTime();
+        const duration = ytEngine.getDuration();
+
+        // Update seek bar
+        const seekBar = document.getElementById('seek-bar');
+        if (seekBar && duration > 0) {
+            seekBar.value = (currentTime / duration) * 100;
+        }
+
+        // Update time display
+        const timeDisplay = document.getElementById('time-display');
+        if (timeDisplay) {
+            const formatTime = (s) => {
+                const m = Math.floor(s / 60);
+                const sec = Math.floor(s % 60);
+                return `${m}:${sec.toString().padStart(2, '0')}`;
+            };
+            timeDisplay.textContent = `${formatTime(currentTime)} / ${formatTime(duration)}`;
+        }
+
+        // Update active subtitle line
+        if (window.subtitlesData && window.subtitlesData.length > 0) {
+            const currentTimeMs = currentTime * 1000;
+            let cardIndex = -1;
+            for (let i = 0; i < window.subtitlesData.length; i++) {
+                const line = window.subtitlesData[i];
+                const start = line.timestamp != null ? line.timestamp : (line.startTime || 0) * 1000;
+                const end = line.endTimestamp != null ? line.endTimestamp : (line.endTime || start + 5000) * 1000;
+                if (currentTimeMs >= start && currentTimeMs <= end) {
+                    cardIndex = i;
+                    break;
+                }
+            }
+
+            if (cardIndex !== lastActiveLineIndex) {
+                lastActiveLineIndex = cardIndex;
+                // Update active card styling
+                document.querySelectorAll('.subtitle-card').forEach((card, idx) => {
+                    card.classList.toggle('active', idx === cardIndex);
+                });
+                // Scroll to active card
+                if (cardIndex >= 0) {
+                    const activeCard = document.querySelectorAll('.subtitle-card')[cardIndex];
+                    if (activeCard) {
+                        activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }
+                // Update CC overlay
+                if (typeof window._updateCC === 'function' && cardIndex >= 0) {
+                    window._updateCC(window.subtitlesData[cardIndex]);
+                }
+            }
+        }
+
+        // Update play/pause button
+        const playPauseBtn = document.getElementById('custom-play-btn');
+        if (playPauseBtn) {
+            const isPaused = ytEngine.isPaused();
+            const icon = playPauseBtn.querySelector('.btn-icon');
+            if (icon) {
+                icon.textContent = isPaused ? '▶' : '⏸';
+            }
+        }
+    }
+
+    // Poll every 500ms
+    setInterval(poll, 500);
+    poll(); // Initial poll
+}
+
+// ============================================================
 // 12. Initialization
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
     // Load settings
     await loadAndApplySettings();
+
+    // Check for YouTube mode (migrated from sidebar)
+    const urlParams = new URLSearchParams(window.location.search);
+    const isYouTubeMode = urlParams.get('mode') === 'youtube';
+
+    if (isYouTubeMode) {
+        await initYouTubeMode();
+    }
 
     // Load files from URL params (IndexedDB staging)
     await loadFilesFromUrlParams();
@@ -2178,6 +2430,45 @@ document.addEventListener('DOMContentLoaded', async () => {
             loadAndApplySettings();
         }
     });
+
+    // "Move to sidebar" button (only visible in YouTube mode)
+    const moveToSidebarBtn = document.getElementById('move-to-sidebar-btn');
+    if (moveToSidebarBtn) {
+        moveToSidebarBtn.addEventListener('click', async () => {
+            // Serialize current state and save to session storage
+            const exportState = {
+                subtitlesData: window.subtitlesData || [],
+                currentLanguage: window.currentLanguage || 'ja',
+                videoId: window._ytVideoId || '',
+                videoTitle: document.getElementById('media-title')?.textContent || '',
+                ytTabId: window.mediaEngine?._tabId || null,
+                currentTime: window.mediaEngine?.getCurrentTime?.() || 0,
+                translationSettings: window.translationSettings || {},
+                ccActive: document.body.classList.contains('cc-active') || false,
+                chaptersData: window.chaptersData || [],
+                isRubyVisible: window.isRubyVisible !== false,
+                isTranslationVisible: window.isTranslationVisible !== false,
+                source: 'player-tab',
+                timestamp: Date.now()
+            };
+
+            await chrome.storage.session.set({ lrc_migrated_state: exportState });
+
+            // Open sidepanel
+            try {
+                // Get the YouTube tab to open its sidepanel
+                const ytTabId = window.mediaEngine?._tabId;
+                if (ytTabId) {
+                    await chrome.sidePanel.open({ tabId: ytTabId });
+                }
+                // Close this tab
+                window.close();
+            } catch (e) {
+                console.error('[Player] Failed to move to sidebar:', e);
+                alert('无法打开侧边栏，请手动打开侧边栏后刷新');
+            }
+        });
+    }
 
     console.log('[Player] Extension player initialized');
 });

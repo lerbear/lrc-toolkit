@@ -41,6 +41,36 @@ function smartCharTimestamps(chars, startTime, endTime) {
   return timestamps;
 }
 
+/**
+ * 构建英文字符位置到词索引的映射
+ * 用于将 YouTube 原生换行的字符位置转换为 wordsWithTime 中的词索引
+ * @param {string} text - 块文本（不含换行）
+ * @param {number} wordStartOffset - 该块在 wordsWithTime 中的起始索引
+ * @returns {Object} 字符位置 → 全局词索引的映射
+ */
+function _buildCharToWordIndexMap(text, wordStartOffset) {
+  var map = {};
+  var charPos = 0;
+  var wordIdx = 0;
+  var inWord = false;
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    if (ch === ' ') {
+      inWord = false;
+      charPos++;
+    } else {
+      if (!inWord) {
+        // 新词开始，记录该词起始字符位置对应的词索引
+        map[charPos] = wordStartOffset + wordIdx;
+        wordIdx++;
+        inWord = true;
+      }
+      charPos++;
+    }
+  }
+  return map;
+}
+
 export function parseJson3(data, langHint) {
   var events = data.events || [];
   var allBlocks = [];
@@ -51,17 +81,38 @@ export function parseJson3(data, langHint) {
     var tStart = event.tStartMs || 0;
     var segs = event.segs;
     var eventDuration = event.dDurationMs || 0;
-    var textSegs = segs.filter(function(s) { return s.utf8 && s.utf8 !== '\n'; });
-    if (!textSegs.length) continue;
-    var text = textSegs.map(function(s) { return s.utf8; }).join('');
-    var charCount = text.replace(/\n/g, '').replace(/ /g, '').length;
+    // 保留所有含 utf8 的 seg（包括 '\n'），用于检测换行位置
+    var textSegs = segs.filter(function(s) { return s.utf8; });
+    // 将 \n 替换为空格，保留词边界（避免 "Hello\nworld" 变成 "Helloworld"）
+    var processedSegs = textSegs.map(function(s) {
+      if (s.utf8 === '\n') {
+        return { utf8: ' ', tOffsetMs: s.tOffsetMs };
+      }
+      return s;
+    });
+    if (!processedSegs.some(function(s) { return s.utf8.trim(); })) continue;
+    var text = processedSegs.map(function(s) { return s.utf8; }).join('');
+    var charCount = text.replace(/ /g, '').length;
+    // 记录 YouTube 原生换行在文本中的位置（\n 被替换为空格后的位置）
+    // 指向空格后的第一个字符（即下一个词的首字符），以便正确映射到词索引
+    var lineBreakPositions = [];
+    var pos = 0;
+    for (var lb = 0; lb < textSegs.length; lb++) {
+      if (textSegs[lb].utf8 === '\n') {
+        pos += 1; // \n 被替换为空格，占 1 个字符位置
+        lineBreakPositions.push(pos); // 指向空格后的下一个字符位置
+      } else {
+        pos += textSegs[lb].utf8.length;
+      }
+    }
     allBlocks.push({
       index: eventIdx,
       startMs: tStart,
       durationMs: eventDuration,
-      textSegs: textSegs,
+      textSegs: processedSegs,
       text: text,
-      charCount: charCount
+      charCount: charCount,
+      lineBreakPositions: lineBreakPositions
     });
   }
 
@@ -91,6 +142,8 @@ export function parseJson3(data, langHint) {
   }
 
   var wordsWithTime = [];
+  // 收集所有 block 的换行位置，转换为全局词索引（英文）或字符索引（日文）
+  var lineBreakWordIndices = [];
 
   for (var blockIdx = 0; blockIdx < allBlocks.length; blockIdx++) {
     var block = allBlocks[blockIdx];
@@ -99,6 +152,7 @@ export function parseJson3(data, langHint) {
     var textSegs = block.textSegs;
     var text = block.text;
     var charCount = block.charCount;
+    var blockLineBreaks = block.lineBreakPositions || [];
 
     var nextStart = null;
     if (blockIdx + 1 < allBlocks.length) {
@@ -112,6 +166,7 @@ export function parseJson3(data, langHint) {
       var segTimes = textSegs.map(function(seg) { return tStart + (seg.tOffsetMs || 0); });
 
       if (language === 'en') {
+        var blockWordStartIdx = wordsWithTime.length;
         for (var i = 0; i < textSegs.length; i++) {
           var textSeg = textSegs[i].utf8;
           var absStart = segTimes[i];
@@ -129,13 +184,24 @@ export function parseJson3(data, langHint) {
             });
           }
         }
+        // 将 block 内的字符级换行位置转换为词索引
+        if (blockLineBreaks.length > 0) {
+          var charPosToWordIdx = _buildCharToWordIndexMap(text, blockWordStartIdx);
+          for (var bi = 0; bi < blockLineBreaks.length; bi++) {
+            var wordIdx = charPosToWordIdx[blockLineBreaks[bi]];
+            if (wordIdx !== undefined) {
+              lineBreakWordIndices.push(wordIdx);
+            }
+          }
+        }
       } else {
         for (var i2 = 0; i2 < textSegs.length; i2++) {
           var textSeg2 = textSegs[i2].utf8;
           var absStart2 = segTimes[i2];
           for (var ci3 = 0; ci3 < textSeg2.length; ci3++) {
             var ch = textSeg2[ci3];
-            if (ch && ch !== '\n') {
+            // 跳过空格（原 \n 被替换为空格）和换行
+            if (ch && ch !== '\n' && ch !== ' ') {
               wordsWithTime.push({
                 char: ch,
                 tStart: absStart2,
@@ -149,6 +215,7 @@ export function parseJson3(data, langHint) {
       }
     } else {
       if (language === 'en') {
+        var blockWordStartIdx2 = wordsWithTime.length;
         var allWords = [];
         for (var si = 0; si < textSegs.length; si++) {
           var segText = (textSegs[si].utf8 || '').trim();
@@ -166,6 +233,16 @@ export function parseJson3(data, langHint) {
             });
           }
         }
+        // 将 block 内的字符级换行位置转换为词索引
+        if (blockLineBreaks.length > 0) {
+          var charPosToWordIdx2 = _buildCharToWordIndexMap(text, blockWordStartIdx2);
+          for (var bi2 = 0; bi2 < blockLineBreaks.length; bi2++) {
+            var wordIdx2 = charPosToWordIdx2[blockLineBreaks[bi2]];
+            if (wordIdx2 !== undefined) {
+              lineBreakWordIndices.push(wordIdx2);
+            }
+          }
+        }
       } else {
         var msPerChar = charCount > 0 ? eventDuration / charCount : eventDuration;
         var isSeverelyEstimated = false;
@@ -177,7 +254,8 @@ export function parseJson3(data, langHint) {
         var charDuration = charCount > 0 ? eventDuration / charCount : eventDuration;
         for (var j3 = 0; j3 < text.length; j3++) {
           var ch2 = text[j3];
-          if (ch2 && ch2 !== '\n') {
+          // 跳过空格（原 \n 被替换为空格）和换行
+          if (ch2 && ch2 !== '\n' && ch2 !== ' ') {
             wordsWithTime.push({
               char: ch2,
               tStart: tStart + j3 * charDuration,
@@ -281,7 +359,7 @@ export function parseJson3(data, langHint) {
     wordsWithTime = deduplicated;
   }
 
-  return { wordsWithTime: wordsWithTime, language: language };
+  return { wordsWithTime: wordsWithTime, language: language, lineBreakWordIndices: lineBreakWordIndices };
 }
 
 export function detectLanguage(parseResult) {
@@ -292,6 +370,16 @@ export function segmentEnglishSubtitles(parseResult) {
   var wordsData = parseResult.wordsWithTime;
   if (!wordsData || wordsData.length === 0) return [];
 
+  var maxLineWords = SEGMENT_CONFIG.en.maxWords;
+  var maxCurrentWords = SEGMENT_CONFIG.en.maxCurrentWords;
+  var shortThresholdWords = SEGMENT_CONFIG.en.shortThresholdWords;
+  var singleSentenceLimitWords = SEGMENT_CONFIG.en.singleSentenceLimitWords;
+  var timeGapMs = SEGMENT_CONFIG.en.timeGapMs;
+
+  // 构建 YouTube 原生换行的词索引 Set
+  var lineBreakSet = new Set(parseResult.lineBreakWordIndices || []);
+
+  // 1. 按句号分句 + YouTube 原生换行感知
   var sentences = [];
   var currentSentence = [];
 
@@ -300,7 +388,11 @@ export function segmentEnglishSubtitles(parseResult) {
     var word = wordData.char;
     var wordStripped = word.trim();
     currentSentence.push({ word: word, tStart: wordData.tStart });
-    if (wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1) {
+
+    var hasLineBreak = lineBreakSet.has(i + 1);
+    var isSentenceEnd = wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1;
+
+    if (isSentenceEnd || hasLineBreak) {
       sentences.push(currentSentence);
       currentSentence = [];
     }
@@ -309,13 +401,7 @@ export function segmentEnglishSubtitles(parseResult) {
     sentences.push(currentSentence);
   }
 
-  var maxLineWords = 15;
-  var maxCurrentWords = 10;
-  var shortThresholdWords = 5;
-  var singleSentenceLimitWords = 15;
-
-  var sentenceLengths = sentences.map(function(s) { return s.length; });
-
+  // 2. 合并短句为行（时间戳感知 + 句子完整性保护）
   var mergedLines = [];
   var currentLineWords = [];
   var currentLineWordCount = 0;
@@ -326,26 +412,37 @@ export function segmentEnglishSubtitles(parseResult) {
     var shouldSplit = false;
 
     if (currentLineWords.length > 0) {
-      if (sentenceWordCount > singleSentenceLimitWords) {
+      // 时间戳感知：两句间时间间隔
+      var lastTime = currentLineWords[currentLineWords.length - 1].tStart;
+      var firstTime = sentence[0].tStart;
+      var timeGap = firstTime - lastTime;
+
+      // 规则A：时间间隔过大 → 强制拆分
+      if (timeGap > timeGapMs) {
         shouldSplit = true;
-      } else if (currentLineWordCount > maxCurrentWords) {
+      }
+      // 规则B：新句子本身太长 → 拆分
+      else if (sentenceWordCount > singleSentenceLimitWords) {
         shouldSplit = true;
-      } else if (currentLineWordCount + sentenceWordCount > maxLineWords) {
+      }
+      // 规则C：当前行已累积较多词 → 拆分
+      else if (currentLineWordCount > maxCurrentWords) {
+        shouldSplit = true;
+      }
+      // 规则D：合并后总词数超限
+      else if (currentLineWordCount + sentenceWordCount > maxLineWords) {
         var lastWordStripped = currentLineWords[currentLineWords.length - 1].word.trim();
         if (lastWordStripped && '.!?,;:'.indexOf(lastWordStripped[lastWordStripped.length - 1]) !== -1) {
           shouldSplit = true;
         } else if (currentLineWordCount + sentenceWordCount > maxLineWords + 3) {
           shouldSplit = true;
         }
-      } else if (si < sentences.length - 1) {
-        var nextWordCount = sentenceLengths[si + 1];
-        var sentenceHasEnding = sentence.length > 0 && (function() {
-          var lastW = sentence[sentence.length - 1].word.trim();
-          return lastW && '.!?'.indexOf(lastW[lastW.length - 1]) !== -1;
-        })();
-        if (sentenceHasEnding && nextWordCount > shortThresholdWords) {
-          shouldSplit = true;
-        }
+      }
+      // 规则E：句子完整性保护
+      else if (currentLineWordCount <= shortThresholdWords
+               && !_oldLineHasSentenceEnd(currentLineWords)
+               && _oldLineHasSentenceEnd(sentence)) {
+        shouldSplit = true;
       }
     }
 
@@ -363,7 +460,7 @@ export function segmentEnglishSubtitles(parseResult) {
   }
 
   function splitLongLine(lineWords, maxWords) {
-    maxWords = maxWords || 15;
+    maxWords = maxWords || maxLineWords;
     if (lineWords.length <= maxWords) return [lineWords];
     var result = [];
     var queue = [lineWords];
@@ -434,6 +531,16 @@ export function segmentEnglishSubtitles(parseResult) {
       })
     };
   });
+}
+
+/**
+ * 检查旧格式词数组({ word, tStart })的最后一个词是否以句末标点结尾
+ */
+function _oldLineHasSentenceEnd(lineWords) {
+  if (!lineWords || lineWords.length === 0) return false;
+  var last = lineWords[lineWords.length - 1];
+  var lastChar = (last.word || '').trim();
+  return lastChar && '.!?'.indexOf(lastChar[lastChar.length - 1]) !== -1;
 }
 
 var OPENING_BRACKETS = new Set(['「', '『', '（', '(', '【', '[', '<', '〈']);
@@ -892,41 +999,9 @@ function _segmentJapaneseChunkWithTokens(wordsData, tokens, maxChars, minChars) 
   var keptIndices = cleanResult.keptIndices;
   var cleanedWordRanges = keptIndices.map(function(idx) { return lineWordRanges[idx]; });
 
-  var mergedLines = [];
-  var mergedWordRanges = [];
-  var mi2 = 0;
-  while (mi2 < lines.length) {
-    var currentLine = lines[mi2];
-    var currentText = currentLine.map(function(x) { return x.char; }).join('');
-    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
-    var isShort = currentLineLen < 8;
-
-    if (isShort && mi2 + 1 < lines.length) {
-      var nextLine = lines[mi2 + 1];
-      var nextText = nextLine.map(function(x) { return x.char; }).join('');
-      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
-      var nextIsShort = nextLen < 8;
-      var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
-      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
-      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
-      var isClose = timeGap !== null && timeGap < 2000;
-      if (nextIsShort && isClose && mi2 < cleanedWordRanges.length && mi2 + 1 < cleanedWordRanges.length) {
-        mergedLines.push(currentLine.concat(nextLine));
-        mergedWordRanges.push({
-          start: cleanedWordRanges[mi2].start,
-          end: cleanedWordRanges[mi2 + 1].end
-        });
-        mi2 += 2;
-        continue;
-      }
-    }
-
-    mergedLines.push(currentLine);
-    if (mi2 < cleanedWordRanges.length) {
-      mergedWordRanges.push(cleanedWordRanges[mi2]);
-    }
-    mi2++;
-  }
+  // _buildLinesFromWords 已包含合并短行逻辑，无需再次合并
+  var mergedLines = lines;
+  var mergedWordRanges = cleanedWordRanges;
 
   return mergedLines.map(function(line, lineIdx) {
     var lineText = line.map(function(x) { return x.char; }).join('');
@@ -956,130 +1031,175 @@ function _segmentJapaneseChunkWithTokens(wordsData, tokens, maxChars, minChars) 
 }
 
 function _buildLinesFromWords(words, alignedData, maxChars, minChars) {
-  var lines = [];
-  var lineWordRanges = [];
-  var currentWords = [];
-  var currentLen = 0;
-  var wordStartIdx = 0;
+  // 三步策略（借鉴 Python 版）: 先在句号处断句 → 合并短行 → 拆分长行
+  // 同时加入时间间隔断句：当两个词之间的时间间隔超过阈值时强制断开
 
-  function flushLine(startIdx, endIdx) {
+  var TIME_GAP_THRESHOLD = 2000; // ms，超过此间隔强制断句
+
+  // ---- Step 1: 在句号处断句 + 时间间隔断句 ----
+  var rawLines = [];
+  var rawWordRanges = [];
+  var currentWords = [];
+  var currentStartIdx = 0;
+
+  function flushRawLine(endIdx) {
+    if (currentWords.length === 0) return;
     var lineChars = [];
-    for (var w = startIdx; w < endIdx; w++) {
+    for (var w = currentStartIdx; w < endIdx; w++) {
       lineChars = lineChars.concat(alignedData.slice(words[w].start, words[w].end));
     }
-    lines.push(lineChars);
-    lineWordRanges.push({ start: startIdx, end: endIdx });
+    rawLines.push(lineChars);
+    rawWordRanges.push({ start: currentStartIdx, end: endIdx });
+    currentWords = [];
+    currentStartIdx = endIdx;
   }
 
   for (var wi = 0; wi < words.length; wi++) {
     var word = words[wi];
-    var wordLen = word.text.replace(/ /g, '').length;
-    currentWords.push(word);
-    currentLen += wordLen;
 
-    if (word.isSentenceEnd) {
-      if (currentLen > maxChars && currentWords.length > 1) {
-        var bestSplitIdx = -1;
-        var bestScore = -1;
-        for (var idx = currentWords.length - 1; idx > 0; idx--) {
-          var testLen = 0;
-          for (var w = 0; w <= idx; w++) {
-            testLen += currentWords[w].text.replace(/ /g, '').length;
-          }
-          if (minChars <= testLen && testLen <= maxChars) {
-            var score = getSplitScore(idx, currentWords, currentLen, minChars, maxChars);
-            if (score > bestScore) {
-              bestScore = score;
-              bestSplitIdx = idx;
-            }
-          }
-        }
-        if (bestSplitIdx >= 0) {
-          // Bug A fix: flush first part only, keep second part in currentWords for continued accumulation
-          flushLine(wordStartIdx, wordStartIdx + bestSplitIdx + 1);
-          wordStartIdx = wordStartIdx + bestSplitIdx + 1;
-          currentWords = currentWords.slice(bestSplitIdx + 1);
-          currentLen = 0;
-          for (var wA = 0; wA < currentWords.length; wA++) {
-            currentLen += currentWords[wA].text.replace(/ /g, '').length;
-          }
-        } else {
-          // Bug D fix: no good split point found, hard split at middle position (aligned with Python split_long_line)
-          var midIdx = Math.floor(currentWords.length / 2);
-          if (midIdx < 1) midIdx = 1;
-          flushLine(wordStartIdx, wordStartIdx + midIdx);
-          wordStartIdx = wordStartIdx + midIdx;
-          currentWords = currentWords.slice(midIdx);
-          currentLen = 0;
-          for (var wD1 = 0; wD1 < currentWords.length; wD1++) {
-            currentLen += currentWords[wD1].text.replace(/ /g, '').length;
-          }
-        }
-      } else {
-        flushLine(wordStartIdx, wi + 1);
-        wordStartIdx = wi + 1;
-        currentWords = [];
-        currentLen = 0;
-      }
-    } else if (currentLen >= maxChars) {
-      var bestSplitIdx2 = -1;
-      var bestScore2 = -1;
-      for (var idx2 = currentWords.length - 1; idx2 > 0; idx2--) {
-        if (currentWords[idx2].text.endsWith('、') || currentWords[idx2].text.endsWith(',')) {
-          var testLen2 = 0;
-          for (var w6 = 0; w6 <= idx2; w6++) {
-            testLen2 += currentWords[w6].text.replace(/ /g, '').length;
-          }
-          if (testLen2 >= 10 && testLen2 <= maxChars) {
-            bestSplitIdx2 = idx2;
-            bestScore2 = 1000;
-            break;
-          }
-        }
-      }
-      if (bestSplitIdx2 < 0) {
-        for (var idx3 = currentWords.length - 1; idx3 > 0; idx3--) {
-          var testLen3 = 0;
-          for (var w7 = 0; w7 <= idx3; w7++) {
-            testLen3 += currentWords[w7].text.replace(/ /g, '').length;
-          }
-          if (minChars <= testLen3 && testLen3 <= maxChars) {
-            var score2 = getSplitScore(idx3, currentWords, currentLen, minChars, maxChars);
-            if (score2 > bestScore2) {
-              bestScore2 = score2;
-              bestSplitIdx2 = idx3;
-            }
-          }
-        }
-      }
-      if (bestSplitIdx2 >= 0) {
-        flushLine(wordStartIdx, wordStartIdx + bestSplitIdx2 + 1);
-        wordStartIdx = wordStartIdx + bestSplitIdx2 + 1;
-        currentWords = currentWords.slice(bestSplitIdx2 + 1);
-        currentLen = 0;
-        for (var w9 = 0; w9 < currentWords.length; w9++) {
-          currentLen += currentWords[w9].text.replace(/ /g, '').length;
-        }
-      } else {
-        // Bug D fix: no good split point found, hard split at middle position (aligned with Python split_long_line)
-        var midIdx2 = Math.floor(currentWords.length / 2);
-        if (midIdx2 < 1) midIdx2 = 1;
-        flushLine(wordStartIdx, wordStartIdx + midIdx2);
-        wordStartIdx = wordStartIdx + midIdx2;
-        currentWords = currentWords.slice(midIdx2);
-        currentLen = 0;
-        for (var wD2 = 0; wD2 < currentWords.length; wD2++) {
-          currentLen += currentWords[wD2].text.replace(/ /g, '').length;
+    // 检查时间间隔：当前词与上一个词的时间间隔
+    if (currentWords.length > 0) {
+      var prevWord = words[wi - 1];
+      var prevCharTime = alignedData[prevWord.end - 1] ? alignedData[prevWord.end - 1].tStart : null;
+      var currCharTime = alignedData[word.start] ? alignedData[word.start].tStart : null;
+      if (prevCharTime !== null && currCharTime !== null) {
+        var timeGap = currCharTime - prevCharTime;
+        if (timeGap > TIME_GAP_THRESHOLD) {
+          // 时间间隔过大，强制断句
+          flushRawLine(wi);
         }
       }
     }
+
+    currentWords.push(word);
+
+    if (word.isSentenceEnd) {
+      flushRawLine(wi + 1);
+    }
   }
 
-  if (wordStartIdx < words.length) {
-    flushLine(wordStartIdx, words.length);
+  // 处理剩余的词
+  if (currentWords.length > 0) {
+    flushRawLine(words.length);
   }
 
-  return { lines: lines, lineWordRanges: lineWordRanges };
+  // ---- Step 2: 合并短行 ----
+  var mergedLines = [];
+  var mergedWordRanges = [];
+  var mi = 0;
+  while (mi < rawLines.length) {
+    var currentLine = rawLines[mi];
+    var currentText = currentLine.map(function(x) { return x.char; }).join('');
+    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
+    var isShort = currentLineLen < 8;
+
+    if (isShort && mi + 1 < rawLines.length) {
+      var nextLine = rawLines[mi + 1];
+      var nextText = nextLine.map(function(x) { return x.char; }).join('');
+      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
+      var nextIsShort = nextLen < 8;
+      var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
+      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
+      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
+      var isClose = timeGap !== null && timeGap < 2000;
+
+      // 只合并两个都短且时间接近的行
+      if (nextIsShort && isClose) {
+        mergedLines.push(currentLine.concat(nextLine));
+        mergedWordRanges.push({
+          start: rawWordRanges[mi].start,
+          end: rawWordRanges[mi + 1].end
+        });
+        mi += 2;
+        continue;
+      }
+    }
+
+    mergedLines.push(currentLine);
+    mergedWordRanges.push(rawWordRanges[mi]);
+    mi++;
+  }
+
+  // ---- Step 3: 拆分长行 ----
+  var finalLines = [];
+  var finalWordRanges = [];
+
+  function splitLongLine(lineChars, wordRange) {
+    var lineText = lineChars.map(function(x) { return x.char; }).join('');
+    var lineLen = lineText.replace(/ /g, '').replace(/\n/g, '').length;
+    if (lineLen <= maxChars) {
+      finalLines.push(lineChars);
+      finalWordRanges.push(wordRange);
+      return;
+    }
+
+    var rangeStart = wordRange.start;
+    var rangeEnd = wordRange.end;
+
+    // 优先在逗号词处拆分，要求左右两侧都 >= minChars
+    var bestSplitWordIdx = -1;
+    var bestBalance = Infinity;
+
+    for (var wIdx = rangeStart + 1; wIdx < rangeEnd; wIdx++) {
+      var prevW = words[wIdx - 1];
+      if (prevW.text.endsWith('、') || prevW.text.endsWith(',')) {
+        var leftLen = 0;
+        for (var w = rangeStart; w < wIdx; w++) {
+          leftLen += words[w].text.replace(/ /g, '').length;
+        }
+        var rightLen = lineLen - leftLen;
+        if (leftLen >= minChars && rightLen >= minChars) {
+          var balance = Math.abs(leftLen - rightLen);
+          if (balance < bestBalance) {
+            bestBalance = balance;
+            bestSplitWordIdx = wIdx;
+          }
+        }
+      }
+    }
+
+    if (bestSplitWordIdx >= 0) {
+      var firstChars = [];
+      for (var w2 = rangeStart; w2 < bestSplitWordIdx; w2++) {
+        firstChars = firstChars.concat(alignedData.slice(words[w2].start, words[w2].end));
+      }
+      var secondChars = [];
+      for (var w3 = bestSplitWordIdx; w3 < rangeEnd; w3++) {
+        secondChars = secondChars.concat(alignedData.slice(words[w3].start, words[w3].end));
+      }
+      finalLines.push(firstChars);
+      finalWordRanges.push({ start: rangeStart, end: bestSplitWordIdx });
+      finalLines.push(secondChars);
+      finalWordRanges.push({ start: bestSplitWordIdx, end: rangeEnd });
+      return;
+    }
+
+    // 无逗号则在中间词边界拆分
+    var midWordIdx = Math.floor((rangeStart + rangeEnd) / 2);
+    if (midWordIdx > rangeStart && midWordIdx < rangeEnd) {
+      var firstChars2 = [];
+      for (var w4 = rangeStart; w4 < midWordIdx; w4++) {
+        firstChars2 = firstChars2.concat(alignedData.slice(words[w4].start, words[w4].end));
+      }
+      var secondChars2 = [];
+      for (var w5 = midWordIdx; w5 < rangeEnd; w5++) {
+        secondChars2 = secondChars2.concat(alignedData.slice(words[w5].start, words[w5].end));
+      }
+      finalLines.push(firstChars2);
+      finalWordRanges.push({ start: rangeStart, end: midWordIdx });
+      finalLines.push(secondChars2);
+      finalWordRanges.push({ start: midWordIdx, end: rangeEnd });
+    } else {
+      finalLines.push(lineChars);
+      finalWordRanges.push(wordRange);
+    }
+  }
+
+  for (var li = 0; li < mergedLines.length; li++) {
+    splitLongLine(mergedLines[li], mergedWordRanges[li]);
+  }
+
+  return { lines: finalLines, lineWordRanges: finalWordRanges };
 }
 
 function _mergeShortLines(lines) {
@@ -1290,42 +1410,9 @@ function _segmentJapaneseChunk(wordsData, tokenizer, maxChars, minChars) {
   var keptIndices = cleanResult.keptIndices;
   var cleanedWordRanges = keptIndices.map(function(idx) { return lineWordRanges[idx]; });
 
-  var mergedLines = [];
-  var mergedWordRanges = [];
-  var mi = 0;
-  while (mi < lines.length) {
-    var currentLine = lines[mi];
-    var currentText = currentLine.map(function(x) { return x.char; }).join('');
-    var currentLineLen = currentText.replace(/ /g, '').replace(/\n/g, '').length;
-    var currentStart = currentLine.length > 0 ? currentLine[0].tStart : null;
-    var currentEnd = currentLine.length > 0 ? currentLine[currentLine.length - 1].tStart : null;
-    var isShort = currentLineLen < 8;
-
-    if (isShort && mi + 1 < lines.length) {
-      var nextLine = lines[mi + 1];
-      var nextText = nextLine.map(function(x) { return x.char; }).join('');
-      var nextLen = nextText.replace(/ /g, '').replace(/\n/g, '').length;
-      var nextStart = nextLine.length > 0 ? nextLine[0].tStart : null;
-      var nextIsShort = nextLen < 8;
-      var timeGap = (currentEnd !== null && nextStart !== null) ? nextStart - currentEnd : null;
-      var isClose = timeGap !== null && timeGap < 2000;
-      if (nextIsShort && isClose && mi < cleanedWordRanges.length && mi + 1 < cleanedWordRanges.length) {
-        mergedLines.push(currentLine.concat(nextLine));
-        mergedWordRanges.push({
-          start: cleanedWordRanges[mi].start,
-          end: cleanedWordRanges[mi + 1].end
-        });
-        mi += 2;
-        continue;
-      }
-    }
-
-    mergedLines.push(currentLine);
-    if (mi < cleanedWordRanges.length) {
-      mergedWordRanges.push(cleanedWordRanges[mi]);
-    }
-    mi++;
-  }
+  // _buildLinesFromWords 已包含合并短行逻辑，无需再次合并
+  var mergedLines = lines;
+  var mergedWordRanges = cleanedWordRanges;
 
   return mergedLines.map(function(line, lineIdx) {
     var lineText = line.map(function(x) { return x.char; }).join('');
@@ -1395,6 +1482,10 @@ function segmentByTimeGap(wordsData, gapMs, maxChars) {
 /**
  * 使用 BudouX + Intl.Segmenter 的统一断句函数
  * 替代原有的日/英双轨逻辑
+ *
+ * 英文路径：预拆分(时间间隔+换行) → 文本重构 → englishHeuristicChunk + varianceBalancedBreak → 映射回时间戳
+ * 日文路径：BudouX + 方差平衡 → 映射回时间戳
+ *
  * @param {object} parseResult - 解析结果，包含 wordsWithTime 和 language
  * @param {string} lang - 语言代码 ('ja', 'en', 'zh-hans')
  * @param {object} segmenter - SubtitleSegmenter 实例
@@ -1409,12 +1500,14 @@ export function segmentSubtitlesUnified(parseResult, lang, segmenter) {
   if (lang === 'ja') {
     maxChars = SEGMENT_CONFIG.ja.maxChars;
     minChars = SEGMENT_CONFIG.ja.minChars;
+  } else if (lang === 'en') {
+    maxChars = SEGMENT_CONFIG.en.maxChars || SEGMENT_CONFIG.maxChars;
+    minChars = SEGMENT_CONFIG.en.minChars || SEGMENT_CONFIG.minChars;
   }
 
-  // 英语：直接用 wordsWithTime（每项 char 是单词），走专用英语断句逻辑
-  // 不走 Intl.Segmenter 路径，避免空格/标点被标记为独立词段
+  // 英语：走语义断句路径（englishHeuristicChunk + varianceBalancedBreak）
   if (lang === 'en') {
-    return _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter);
+    return _segmentEnglishSemantic(wordsData, maxChars, minChars, segmenter, parseResult.lineBreakWordIndices || []);
   }
 
   // 日语/中文：wordsWithTime 的 char 是单字符
@@ -1457,29 +1550,174 @@ export function segmentSubtitlesUnified(parseResult, lang, segmenter) {
 }
 
 /**
- * 英语统一断句 — 基于 wordsWithTime 的单词级断句
- * 直接使用原始单词数据，不经过 Intl.Segmenter
+ * 英语语义断句 — 文本级语义断句 + 词级时间戳映射
+ *
+ * 流程：
+ *   1. 预拆分：按时间间隔和 YouTube 原生换行将词流切为时间段
+ *   2. 语义断句：每个时间段重构文本 → englishHeuristicChunk + varianceBalancedBreak
+ *   3. 词级映射：将文本块映射回原始词的时间戳（避免 charTimeMap 对齐问题）
+ *   4. 短行合并
+ *
+ * @param {Array} wordsData - 词级时间数据（char 为单词）
+ * @param {number} maxChars - 单行最大字符数
+ * @param {number} minChars - 单行最小字符数
+ * @param {object} segmenter - SubtitleSegmenter 实例
+ * @param {Array} lineBreakWordIndices - YouTube 原生换行对应的词索引数组
  */
-function _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter) {
-  var maxWords = SEGMENT_CONFIG.en.maxWords;
-  var cfg = SEGMENT_CONFIG.enHeuristic;
+function _segmentEnglishSemantic(wordsData, maxChars, minChars, segmenter, lineBreakWordIndices) {
+  var timeGapMs = SEGMENT_CONFIG.en.timeGapMs;
+  var lineBreakSet = new Set(lineBreakWordIndices || []);
 
-  // 1. 按句号分句
+  // ---- Step 1: 预拆分 — 按时间间隔和换行位置切分词流 ----
+  var temporalSegments = [];
+  var currentSeg = [];
+
+  for (var i = 0; i < wordsData.length; i++) {
+    if (currentSeg.length > 0) {
+      var prevTime = wordsData[i - 1].tStart;
+      var currTime = wordsData[i].tStart;
+      var timeGap = currTime - prevTime;
+      var hasLineBreak = lineBreakSet.has(i);
+
+      if (timeGap > timeGapMs || hasLineBreak) {
+        temporalSegments.push(currentSeg);
+        currentSeg = [];
+      }
+    }
+    currentSeg.push(wordsData[i]);
+  }
+  if (currentSeg.length > 0) temporalSegments.push(currentSeg);
+
+  // ---- Step 2+3: 对每个时间段进行语义断句 + 词级映射 ----
+  var allLines = [];
+
+  for (var si = 0; si < temporalSegments.length; si++) {
+    var segment = temporalSegments[si];
+    if (segment.length === 0) continue;
+
+    // 重构文本（词间用空格连接）
+    var fullText = segment.map(function(w) { return w.char; }).join(' ');
+
+    // 语义断句：englishHeuristicChunk + varianceBalancedBreak
+    var chunks = segmenter.getVisualChunks(fullText, 'en', maxChars, minChars);
+
+    // 词级映射：将文本块映射回原始词
+    var wordOffset = 0; // 当前映射到 segment 中第几个词
+
+    for (var ci = 0; ci < chunks.length; ci++) {
+      var chunkText = chunks[ci];
+      if (!chunkText || !chunkText.trim()) continue;
+
+      // 从 chunkText 还原词列表
+      var chunkWords = chunkText.split(/\s+/).filter(function(w) { return w; });
+
+      // 在 segment 中从 wordOffset 开始匹配这些词
+      var matchedWords = [];
+      var searchIdx = wordOffset;
+
+      for (var wi = 0; wi < chunkWords.length; wi++) {
+        var targetWord = chunkWords[wi];
+        // 在 segment 中找到匹配的词（容错：忽略大小写和标点差异）
+        while (searchIdx < segment.length) {
+          var srcWord = segment[searchIdx].char;
+          var srcClean = srcWord.replace(/[.,!?;:'"()\[\]{}\-–—…]+$/, '');
+          var tgtClean = targetWord.replace(/[.,!?;:'"()\[\]{}\-–—…]+$/, '');
+          if (srcClean.toLowerCase() === tgtClean.toLowerCase() || srcWord === targetWord) {
+            matchedWords.push(segment[searchIdx]);
+            searchIdx++;
+            break;
+          }
+          searchIdx++;
+        }
+      }
+
+      wordOffset = searchIdx;
+
+      if (matchedWords.length === 0) continue;
+
+      // 构建输出行
+      var tStartMs = matchedWords[0].tStart;
+      var lineWordsInfo = matchedWords.map(function(w, idx) {
+        var nextWord = idx + 1 < matchedWords.length ? matchedWords[idx + 1] : null;
+        var surface = w.char;
+        var isPunct = surface.length <= 2 && /^[.,!?;:'"()\[\]{}\-–—…]+$/.test(surface);
+        return {
+          surface: surface,
+          dictionaryForm: surface.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+          readingForm: '',
+          partOfSpeech: [isPunct ? 'Punctuation' : 'EN', '*', '*', '*'],
+          isOov: false,
+          tStartMs: w.tStart,
+          tEndMs: nextWord ? nextWord.tStart : (w.tStart + 500)
+        };
+      });
+
+      allLines.push({
+        text: chunkText,
+        tStartMs: tStartMs,
+        durationMs: Math.max((lineWordsInfo[lineWordsInfo.length - 1].tEndMs || tStartMs + 500) - tStartMs, 100),
+        words: lineWordsInfo
+      });
+    }
+  }
+
+  // ---- Step 4: 短行合并 ----
+  allLines = _mergeShortLinesUnified(allLines, maxChars);
+
+  return allLines;
+}
+
+/**
+ * 英语统一断句 — 基于 wordsWithTime 的单词级断句（备用路径）
+ * 直接使用原始单词数据，不经过 Intl.Segmenter
+ *
+ * 三阶段策略（对齐非插件版 Python）：
+ *   1. 按句号分句 + YouTube 原生换行感知
+ *   2. 短句合并（时间戳感知 + 句子完整性保护）
+ *   3. BFS 拆分超长行
+ *
+ * @param {Array} wordsData - 词级时间数据
+ * @param {number} maxChars - 单行最大字符数
+ * @param {number} minChars - 单行最小字符数
+ * @param {object} segmenter - SubtitleSegmenter 实例（未使用，保留接口兼容）
+ * @param {Array} lineBreakWordIndices - YouTube 原生换行对应的词索引数组
+ */
+function _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter, lineBreakWordIndices) {
+  var maxWords = SEGMENT_CONFIG.en.maxWords;
+  var timeGapMs = SEGMENT_CONFIG.en.timeGapMs;
+  var shortThresholdWords = SEGMENT_CONFIG.en.shortThresholdWords;
+
+  // 构建 lineBreakWordIndices 的 Set 以便 O(1) 查询
+  var lineBreakSet = new Set(lineBreakWordIndices || []);
+
+  // 1. 按句号分句 + YouTube 原生换行感知
   var sentences = [];
   var currentSentence = [];
+  // 记录每个句子在 wordsData 中的起止词索引
+  var sentenceRanges = [];
+
   for (var i = 0; i < wordsData.length; i++) {
     var wd = wordsData[i];
     var word = wd.char;
     var wordStripped = word.trim();
     currentSentence.push(wd);
-    if (wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1) {
+
+    // YouTube 原生换行：如果当前词之后有换行标记，优先在此处断句
+    var hasLineBreak = lineBreakSet.has(i + 1); // 换行在词 i 之后
+    var isSentenceEnd = wordStripped && '.!?'.indexOf(wordStripped[wordStripped.length - 1]) !== -1;
+
+    if (isSentenceEnd || hasLineBreak) {
       sentences.push(currentSentence);
+      sentenceRanges.push({ start: i - currentSentence.length + 1, end: i + 1 });
       currentSentence = [];
     }
   }
-  if (currentSentence.length > 0) sentences.push(currentSentence);
+  if (currentSentence.length > 0) {
+    sentences.push(currentSentence);
+    sentenceRanges.push({ start: wordsData.length - currentSentence.length, end: wordsData.length });
+  }
 
-  // 2. 合并短句为行
+  // 2. 合并短句为行（时间戳感知 + 句子完整性保护）
   var mergedLines = [];
   var currentLine = [];
   var currentLineWordCount = 0;
@@ -1490,17 +1728,41 @@ function _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter) {
     var shouldSplit = false;
 
     if (currentLine.length > 0) {
-      if (sentenceWordCount > SEGMENT_CONFIG.en.singleSentenceLimitWords) {
+      // 计算当前行最后一个词与下一句第一个词的时间间隔
+      var lastTime = currentLine[currentLine.length - 1].tStart;
+      var firstTime = sentence[0].tStart;
+      var timeGap = firstTime - lastTime;
+
+      // 规则A：时间间隔过大 → 强制拆分（对齐非插件版 Python 的 3 秒阈值）
+      if (timeGap > timeGapMs) {
         shouldSplit = true;
-      } else if (currentLineWordCount > SEGMENT_CONFIG.en.maxCurrentWords) {
+      }
+      // 规则B：新句子本身太长 → 拆分，避免超长句被粘到当前行尾部
+      else if (sentenceWordCount > SEGMENT_CONFIG.en.singleSentenceLimitWords) {
         shouldSplit = true;
-      } else if (currentLineWordCount + sentenceWordCount > maxWords) {
+      }
+      // 规则C：当前行已累积较多词 → 拆分
+      else if (currentLineWordCount > SEGMENT_CONFIG.en.maxCurrentWords) {
+        shouldSplit = true;
+      }
+      // 规则D：合并后总词数超限
+      else if (currentLineWordCount + sentenceWordCount > maxWords) {
         var lastWordStripped = currentLine[currentLine.length - 1].char.trim();
+        // 当前行以句末标点结尾 → 自然断点，拆分
         if (lastWordStripped && '.!?,;:'.indexOf(lastWordStripped[lastWordStripped.length - 1]) !== -1) {
           shouldSplit = true;
-        } else if (currentLineWordCount + sentenceWordCount > maxWords + 3) {
+        }
+        // 超出太多 → 强制拆分
+        else if (currentLineWordCount + sentenceWordCount > maxWords + 3) {
           shouldSplit = true;
         }
+      }
+      // 规则E：句子完整性保护 — 避免长句残余碎片 + 下一句开头被粘在一起
+      // 如果当前行是短残余（≤shortThresholdWords）且没有句末标点，下一句是完整句（有句末标点）→ 不合并
+      else if (currentLineWordCount <= shortThresholdWords
+               && !_lineHasSentenceEnd(currentLine)
+               && _lineHasSentenceEnd(sentence)) {
+        shouldSplit = true;
       }
     }
 
@@ -1547,6 +1809,16 @@ function _segmentEnglishUnified(wordsData, maxChars, minChars, segmenter) {
       })
     };
   });
+}
+
+/**
+ * 检查一组词的最后一个词是否以句末标点(.!?)结尾
+ */
+function _lineHasSentenceEnd(lineWords) {
+  if (!lineWords || lineWords.length === 0) return false;
+  var last = lineWords[lineWords.length - 1];
+  var lastChar = (last.char || last || '').trim();
+  return lastChar && '.!?'.indexOf(lastChar[lastChar.length - 1]) !== -1;
 }
 
 /**

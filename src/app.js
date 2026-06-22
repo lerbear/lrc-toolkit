@@ -36,6 +36,8 @@ const posColors = {
 let subtitlesData = [];
 let chaptersData = [];
 let currentLanguage = 'ja';
+let isTranslating = false;
+let translationSettings = { provider: 'google', targetLang: 'zh-CN', autoTranslateYouTube: true };
 
 let cachedCards = [];
 let allCardElements = [];
@@ -471,17 +473,25 @@ function toggleTheme() {
     const body = document.body;
     const sunIcon = document.getElementById('theme-icon-sun');
     const moonIcon = document.getElementById('theme-icon-moon');
+    const sunIconDrawer = document.getElementById('theme-icon-sun-drawer');
+    const moonIconDrawer = document.getElementById('theme-icon-moon-drawer');
 
     if (body.classList.contains('dark-mode')) {
         body.classList.remove('dark-mode');
         if (sunIcon) sunIcon.style.display = 'none';
         if (moonIcon) moonIcon.style.display = 'block';
+        if (sunIconDrawer) sunIconDrawer.style.display = 'none';
+        if (moonIconDrawer) moonIconDrawer.style.display = 'block';
         localStorage.setItem('theme', 'light');
+        chrome.storage.local.set({ lrc_theme: 'light' });
     } else {
         body.classList.add('dark-mode');
         if (sunIcon) sunIcon.style.display = 'block';
         if (moonIcon) moonIcon.style.display = 'none';
+        if (sunIconDrawer) sunIconDrawer.style.display = 'block';
+        if (moonIconDrawer) moonIconDrawer.style.display = 'none';
         localStorage.setItem('theme', 'dark');
+        chrome.storage.local.set({ lrc_theme: 'dark' });
     }
 }
 
@@ -489,25 +499,30 @@ function initTheme() {
     const savedTheme = localStorage.getItem('theme');
     const sunIcon = document.getElementById('theme-icon-sun');
     const moonIcon = document.getElementById('theme-icon-moon');
+    const sunIconDrawer = document.getElementById('theme-icon-sun-drawer');
+    const moonIconDrawer = document.getElementById('theme-icon-moon-drawer');
 
-    if (savedTheme === 'dark') {
-        document.body.classList.add('dark-mode');
-        if (sunIcon) sunIcon.style.display = 'block';
-        if (moonIcon) moonIcon.style.display = 'none';
-    } else if (savedTheme === 'light') {
-        document.body.classList.remove('dark-mode');
-        if (sunIcon) sunIcon.style.display = 'none';
-        if (moonIcon) moonIcon.style.display = 'block';
-    } else {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (prefersDark) {
+    const applyTheme = (theme) => {
+        if (theme === 'dark') {
             document.body.classList.add('dark-mode');
             if (sunIcon) sunIcon.style.display = 'block';
             if (moonIcon) moonIcon.style.display = 'none';
+            if (sunIconDrawer) sunIconDrawer.style.display = 'block';
+            if (moonIconDrawer) moonIconDrawer.style.display = 'none';
         } else {
+            document.body.classList.remove('dark-mode');
             if (sunIcon) sunIcon.style.display = 'none';
             if (moonIcon) moonIcon.style.display = 'block';
+            if (sunIconDrawer) sunIconDrawer.style.display = 'none';
+            if (moonIconDrawer) moonIconDrawer.style.display = 'block';
         }
+    };
+
+    if (savedTheme === 'dark' || savedTheme === 'light') {
+        applyTheme(savedTheme);
+    } else {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(prefersDark ? 'dark' : 'light');
     }
 }
 
@@ -629,6 +644,28 @@ function debounce(fn, ms) {
 // ============================================================
 async function findYouTubeVideoTab() {
     try {
+        // 最高优先级：直接获取当前激活的标签页，判断是否为YouTube视频页
+        // 这解决了侧边栏跨标签页共享时，currentWindow查询可能返回错误标签的问题
+        const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (activeTab && activeTab.url && activeTab.url.includes('youtube.com') &&
+            (activeTab.url.includes('/watch?') || activeTab.url.includes('/shorts/') || activeTab.url.includes('/live/'))) {
+            console.log('[LRC Toolkit] findYouTubeVideoTab: using active tab', activeTab.id, activeTab.url);
+            return activeTab;
+        }
+
+        // 次优先级：在当前活动窗口查找YouTube视频标签页
+        const activeWindowTabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*', currentWindow: true });
+        const activeVideoTabs = activeWindowTabs.filter(t =>
+            t.url.includes('/watch?') || t.url.includes('/shorts/') || t.url.includes('/live/')
+        );
+        if (activeVideoTabs.length > 0) {
+            // 优先选择当前激活的tab
+            const active = activeVideoTabs.find(t => t.active);
+            console.log('[LRC Toolkit] findYouTubeVideoTab: found', activeVideoTabs.length, 'YT video tabs, active:', active?.id, 'first:', activeVideoTabs[0]?.id);
+            return active || activeVideoTabs[0];
+        }
+
+        // 回退到所有窗口查找
         const allYtTabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
         const videoTabs = allYtTabs.filter(t =>
             t.url.includes('/watch?') || t.url.includes('/shorts/') || t.url.includes('/live/')
@@ -807,6 +844,34 @@ async function fetchJson3(tabId, baseUrl, timedtextUrls, videoId, langCode) {
     }, [baseUrl]);
     if (result && result.data) return result;
 
+    // 最后的fallback: 等待XHR拦截器捕获到timedtext URL（可能需要CC开启后YouTube才会请求）
+    if (videoId && !cachedUrl) {
+        try {
+            var waitedUrl = await executeInMainWorld(tabId, (vid) => {
+                if (window.__lrcToolkit && typeof window.__lrcToolkit.waitForTimedtextUrl === 'function') {
+                    return window.__lrcToolkit.waitForTimedtextUrl(vid, 5000);
+                }
+                return null;
+            }, [videoId]);
+            if (waitedUrl) {
+                result = await executeInMainWorld(tabId, (url) => {
+                    return fetch(url, { credentials: 'include' })
+                        .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.text(); })
+                        .then(function(text) {
+                            if (!text || text.length < 5) throw new Error('Empty response body');
+                            if (text.trim().startsWith('{')) { try { var data = JSON.parse(text); if (data.events || data.xml || data.body) return { data: data, format: 'json3' }; } catch (e) {} }
+                            if (text.trim().startsWith('<')) return { data: text, format: 'xml' };
+                            throw new Error('Unknown format');
+                        })
+                        .catch(function(err) { return { error: err.message }; });
+                }, [waitedUrl]);
+                if (result && result.data) return result;
+            }
+        } catch (e) {
+            console.warn('[LRC Toolkit] waitForTimedtextUrl fallback failed:', e.message);
+        }
+    }
+
     return { error: 'All fetch methods failed' };
 }
 
@@ -883,6 +948,11 @@ async function processSubtitles(jsonData, lang) {
     _renderSubtitleCards();
     _initAfterDataLoaded();
     showPlayer();
+
+    // 自动翻译（YouTube 字幕，默认开启）
+    if (translationSettings.autoTranslateYouTube && mediaEngine._tabId && subtitlesData.length > 0) {
+        translateAllSubtitles(false);
+    }
 
     if (mediaEngine._tabId && ccActive) {
         activateCC();
@@ -974,6 +1044,8 @@ async function processXmlSubtitles(xmlText, lang) {
     _initAfterDataLoaded();
     showPlayer();
 
+    // 本地字幕不自动翻译，需要用户在 popup 手动点击翻译
+
     if (mediaEngine._tabId && ccActive) {
         activateCC();
     }
@@ -982,11 +1054,19 @@ async function processXmlSubtitles(xmlText, lang) {
 async function segmentWithTokenizer(parseResult) {
     try {
         return await segmentJapaneseSubtitlesAsync(parseResult, async (text) => {
-            const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+            const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
             return resp?.tokens || null;
         });
     } catch (e) {
-        console.warn('[LRC Toolkit] Tokenizer failed:', e);
+        console.warn('[LRC Toolkit] Hybrid tokenizer failed, falling back to pure kuromoji:', e);
+        try {
+            return await segmentJapaneseSubtitlesAsync(parseResult, async (text) => {
+                const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE', text: text });
+                return resp?.tokens || null;
+            });
+        } catch (e2) {
+            console.warn('[LRC Toolkit] Kuromoji tokenizer also failed:', e2);
+        }
     }
     return segmentJapaneseSubtitles(parseResult, null);
 }
@@ -1220,6 +1300,358 @@ function _renderSubtitleCards() {
 }
 
 // ============================================================
+// DOMAIN: Translation
+// ============================================================
+function _showTranslationStatus(status, detail) {
+    // 同步到 storage，供 popup 显示
+    const storageStatus = {
+        status: status,
+        detail: detail || '',
+        timestamp: Date.now()
+    };
+    chrome.storage.local.set({ lrc_translate_status: storageStatus });
+
+    // 侧边栏不再显示翻译状态提示（已移至 popup）
+    // 仅保留 storage 同步和翻译按钮样式反馈
+    const translateBtn = document.getElementById('translate-btn');
+    if (translateBtn) {
+        if (status === 'translating') {
+            translateBtn.style.opacity = '0.6';
+        } else {
+            translateBtn.style.opacity = '1';
+        }
+    }
+}
+
+async function translateAllSubtitles(forceRetranslate) {
+    if (!subtitlesData || subtitlesData.length === 0) {
+        console.warn('[LRC Toolkit] translateAllSubtitles: no subtitles data');
+        return;
+    }
+    if (isTranslating) {
+        console.warn('[LRC Toolkit] translateAllSubtitles: already translating');
+        return;
+    }
+    isTranslating = true;
+    console.log('[LRC Toolkit] Starting translation, forceRetranslate=', forceRetranslate, 'totalLines=', subtitlesData.length);
+
+    // 显示翻译状态
+    _showTranslationStatus('translating');
+
+    try {
+        // 加载翻译设置
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const settings = result.lrc_translation_settings || {};
+        const provider = settings.provider || 'google';
+        const targetLang = settings.targetLang || 'zh-CN';
+        const sourceLang = currentLanguage === 'ja' ? 'ja' : 'auto';
+        console.log('[LRC Toolkit] Translation settings:', { provider, targetLang, sourceLang });
+
+        // 收集需要翻译的文本
+        const texts = [];
+        const indices = [];
+        for (let i = 0; i < subtitlesData.length; i++) {
+            if (forceRetranslate || !subtitlesData[i].translation) {
+                texts.push(subtitlesData[i].text);
+                indices.push(i);
+            }
+        }
+
+        if (texts.length === 0) {
+            console.log('[LRC Toolkit] No texts to translate');
+            isTranslating = false;
+            _showTranslationStatus('done');
+            return;
+        }
+
+        console.log('[LRC Toolkit] Translating', texts.length, 'lines...');
+
+        // 播放位置优先翻译：以当前播放位置为中心，优先翻译附近的字幕
+        const BATCH_SIZE = 50;
+        const PRIORITY_RADIUS = 50; // 当前位置前后各50条
+
+        // 找到当前播放位置对应的字幕索引
+        const currentTimeMs = mediaEngine.getCurrentTime() * 1000;
+        let centerIndex = 0;
+        for (let i = 0; i < subtitlesData.length; i++) {
+            if (subtitlesData[i].timestamp <= currentTimeMs) centerIndex = i;
+            else break;
+        }
+
+        // 将索引按距离播放位置的远近排序
+        const indicesWithDistance = indices.map((idx, arrIdx) => ({
+            idx,
+            arrIdx,
+            distance: Math.abs(idx - centerIndex)
+        }));
+        indicesWithDistance.sort((a, b) => a.distance - b.distance);
+
+        // 分为优先部分和后台部分
+        const priorityCount = Math.min(PRIORITY_RADIUS * 2, indicesWithDistance.length);
+        const priorityItems = indicesWithDistance.slice(0, priorityCount);
+        const restItems = indicesWithDistance.slice(priorityCount);
+
+        // 按原始顺序排列优先部分（翻译API按序返回结果）
+        priorityItems.sort((a, b) => a.idx - b.idx);
+        const priorityIndices = priorityItems.map(item => item.idx);
+        const priorityTexts = priorityItems.map(item => texts[item.arrIdx]);
+
+        // 按原始顺序排列后台部分
+        restItems.sort((a, b) => a.idx - b.idx);
+        const restIndices = restItems.map(item => item.idx);
+        const restTexts = restItems.map(item => texts[item.arrIdx]);
+
+        // 先翻译优先部分（播放位置附近）
+        if (priorityTexts.length > 0) {
+            const priorityBatches = Math.ceil(priorityTexts.length / BATCH_SIZE);
+            for (let batch = 0; batch < priorityTexts.length; batch += BATCH_SIZE) {
+                const batchNum = Math.floor(batch / BATCH_SIZE) + 1;
+                const batchTexts = priorityTexts.slice(batch, batch + BATCH_SIZE);
+                const batchIndices = priorityIndices.slice(batch, batch + BATCH_SIZE);
+
+                try {
+                    const resp = await chrome.runtime.sendMessage({
+                        type: 'TRANSLATE',
+                        texts: batchTexts,
+                        sourceLang: sourceLang,
+                        targetLang: targetLang,
+                        provider: provider
+                    });
+
+                    if (resp && resp.translations) {
+                        for (let j = 0; j < batchIndices.length; j++) {
+                            const translation = resp.translations[j];
+                            if (translation !== undefined && translation !== null) {
+                                subtitlesData[batchIndices[j]].translation = translation;
+                            }
+                        }
+                        _renderSubtitleCards();
+                        _initAfterDataLoaded();
+                    }
+                    _showTranslationStatus('translating', `附近 ${batchNum}/${priorityBatches}`);
+                } catch (e) {
+                    console.warn('[LRC Toolkit] Translation batch failed:', e);
+                }
+            }
+        }
+
+        // 后台翻译剩余部分
+        if (restTexts.length > 0) {
+            const restBatches = Math.ceil(restTexts.length / BATCH_SIZE);
+            for (let batch = 0; batch < restTexts.length; batch += BATCH_SIZE) {
+                const batchNum = Math.floor(batch / BATCH_SIZE) + 1;
+                const batchTexts = restTexts.slice(batch, batch + BATCH_SIZE);
+                const batchIndices = restIndices.slice(batch, batch + BATCH_SIZE);
+
+                try {
+                    const resp = await chrome.runtime.sendMessage({
+                        type: 'TRANSLATE',
+                        texts: batchTexts,
+                        sourceLang: sourceLang,
+                        targetLang: targetLang,
+                        provider: provider
+                    });
+
+                    if (resp && resp.translations) {
+                        for (let j = 0; j < batchIndices.length; j++) {
+                            const translation = resp.translations[j];
+                            if (translation !== undefined && translation !== null) {
+                                subtitlesData[batchIndices[j]].translation = translation;
+                            }
+                        }
+                        // 每5批渲染一次，减少重绘开销
+                        if (batchNum % 5 === 0 || batchNum === restBatches) {
+                            _renderSubtitleCards();
+                            _initAfterDataLoaded();
+                        }
+                    }
+                    _showTranslationStatus('translating', `后台 ${batchNum}/${restBatches}`);
+                } catch (e) {
+                    console.warn('[LRC Toolkit] Translation batch failed:', e);
+                }
+            }
+        }
+
+        console.log('[LRC Toolkit] Translation complete, re-rendering...');
+        // 重新渲染
+        _renderSubtitleCards();
+        _initAfterDataLoaded();
+        _showTranslationStatus('done');
+    } catch (e) {
+        console.error('[LRC Toolkit] Translation failed:', e);
+        _showTranslationStatus('error');
+    } finally {
+        isTranslating = false;
+    }
+}
+
+function _initTranslation() {
+    console.log('[LRC Toolkit] _initTranslation() called');
+    // 加载翻译设置
+    chrome.storage.local.get('lrc_translation_settings', (result) => {
+        const settings = result.lrc_translation_settings || {};
+        translationSettings.provider = settings.provider || 'google';
+        translationSettings.targetLang = settings.targetLang || 'zh-CN';
+        translationSettings.autoTranslateYouTube = settings.autoTranslateYouTube !== false;
+        console.log('[LRC Toolkit] Translation settings loaded:', translationSettings);
+    });
+
+    // 监听来自 popup 的翻译请求（通过 chrome.storage，比 sendMessage 更可靠）
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'local' && changes.lrc_translate_request) {
+            const request = changes.lrc_translate_request.newValue;
+            console.log('[LRC Toolkit] storage change detected: lrc_translate_request', request);
+            if (request && request.timestamp) {
+                console.log('[LRC Toolkit] Received translate request from popup, forceRetranslate=', request.forceRetranslate);
+                // 清除请求标记，避免重复触发
+                chrome.storage.local.remove('lrc_translate_request');
+                translateAllSubtitles(request.forceRetranslate || false);
+            }
+        }
+    });
+
+    // 监听翻译设置变化
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'local' && changes.lrc_translation_settings) {
+            const newSettings = changes.lrc_translation_settings.newValue || {};
+            const oldProvider = translationSettings.provider;
+            const oldTargetLang = translationSettings.targetLang;
+            translationSettings.provider = newSettings.provider || 'google';
+            translationSettings.targetLang = newSettings.targetLang || 'zh-CN';
+            translationSettings.autoTranslateYouTube = newSettings.autoTranslateYouTube !== false;
+
+            // 翻译源或目标语言变化时重新翻译
+            if (oldProvider !== translationSettings.provider || oldTargetLang !== translationSettings.targetLang) {
+                for (const line of subtitlesData) {
+                    line.translation = '';
+                }
+                translateAllSubtitles(true);
+            }
+        }
+    });
+}
+
+// ============================================================
+// DOMAIN: Container Migration (Sidebar ↔ Tab)
+// ============================================================
+function serializeCurrentState() {
+    const exportState = {
+        // 字幕数据
+        subtitlesData: subtitlesData,
+        currentLanguage: currentLanguage,
+        videoId: state.videoId,
+        videoTitle: state.videoTitle,
+        ytTabId: state.ytTabId,
+
+        // 播放位置
+        currentTime: mediaEngine.getCurrentTime(),
+
+        // 翻译设置
+        translationSettings: translationSettings,
+
+        // CC 状态
+        ccActive: ccActive,
+
+        // 章节数据
+        chaptersData: chaptersData,
+
+        // UI 设置
+        isRubyVisible: isRubyVisible,
+        isTranslationVisible: isTranslationVisible,
+
+        // 来源标识
+        source: 'sidepanel',
+        timestamp: Date.now()
+    };
+    return exportState;
+}
+
+function deserializeAndApplyState(migratedState) {
+    if (!migratedState) return false;
+
+    try {
+        // 恢复字幕数据
+        if (migratedState.subtitlesData && migratedState.subtitlesData.length > 0) {
+            subtitlesData = migratedState.subtitlesData;
+            currentLanguage = migratedState.currentLanguage || 'ja';
+        }
+
+        // 恢复视频信息
+        if (migratedState.videoId) state.videoId = migratedState.videoId;
+        if (migratedState.videoTitle) state.videoTitle = migratedState.videoTitle;
+        if (migratedState.ytTabId) {
+            state.ytTabId = migratedState.ytTabId;
+            mediaEngine.setTabId(migratedState.ytTabId);
+        }
+
+        // 恢复翻译设置
+        if (migratedState.translationSettings) {
+            Object.assign(translationSettings, migratedState.translationSettings);
+        }
+
+        // 恢复CC状态
+        if (migratedState.ccActive) ccActive = migratedState.ccActive;
+
+        // 恢复章节数据
+        if (migratedState.chaptersData) chaptersData = migratedState.chaptersData;
+
+        // 恢复UI设置
+        if (migratedState.isRubyVisible !== undefined) isRubyVisible = migratedState.isRubyVisible;
+        if (migratedState.isTranslationVisible !== undefined) isTranslationVisible = migratedState.isTranslationVisible;
+
+        // 渲染
+        if (subtitlesData.length > 0) {
+            _renderSubtitleCards();
+            _initAfterDataLoaded();
+            showPlayer();
+
+            // 恢复播放位置
+            if (migratedState.currentTime && mediaEngine.hasMedia()) {
+                mediaEngine.setCurrentTime(migratedState.currentTime);
+            }
+
+            // 恢复CC
+            if (ccActive) activateCC();
+
+            // 更新标题
+            const mediaTitle = document.getElementById('media-title');
+            if (mediaTitle && state.videoTitle) mediaTitle.textContent = state.videoTitle;
+        }
+
+        console.log('[LRC Toolkit] State restored from migration:', {
+            lines: subtitlesData.length,
+            videoId: state.videoId,
+            currentTime: migratedState.currentTime
+        });
+        return true;
+    } catch (e) {
+        console.error('[LRC Toolkit] Failed to restore migrated state:', e);
+        return false;
+    }
+}
+
+async function migrateToTab() {
+    if (subtitlesData.length === 0) {
+        console.warn('[LRC Toolkit] No data to migrate');
+        return;
+    }
+
+    const exportState = serializeCurrentState();
+    console.log('[LRC Toolkit] Migrating state to tab, lines:', exportState.subtitlesData?.length);
+
+    try {
+        // 将状态写入 session storage
+        await chrome.storage.session.set({ lrc_migrated_state: exportState });
+
+        // 打开 player.html 标签页，带 YouTube 模式参数
+        const playerUrl = chrome.runtime.getURL('src/player.html') + '?mode=youtube';
+        await chrome.tabs.create({ url: playerUrl });
+    } catch (e) {
+        console.error('[LRC Toolkit] Migration failed:', e);
+    }
+}
+
+// ============================================================
 // DOMAIN: App Init / After Data Loaded
 // ============================================================
 function _initAfterDataLoaded() {
@@ -1256,6 +1688,11 @@ function showPlayer() {
     if (welcomeScreen) welcomeScreen.style.display = 'none';
     if (subtitlesContainerEl) subtitlesContainerEl.style.display = 'block';
     if (playerFooter) playerFooter.style.display = 'block';
+
+    // 根据当前语言动态设置 html lang，让 CSS 语言选择器生效
+    if (currentLanguage) {
+        document.documentElement.lang = currentLanguage === 'ja' ? 'ja' : 'en';
+    }
 }
 
 // ============================================================
@@ -2355,6 +2792,8 @@ function updateSubtitleHighlight() {
         activeCard.classList.add("active");
 
         if (cardIndexToUse !== lastActiveLineIndex) {
+            // 播放行切换时隐藏tooltip，避免快速切换时tooltip位置跳动
+            hideTooltip();
             try {
                 // 遮罩时静音：说话人遮罩 或 背诵遮罩 时都静音
                 const isSpeakerMasked = activeCard.classList.contains('speaker-masked');
@@ -2915,8 +3354,44 @@ function showTooltip(el) {
     tooltip.classList.add('visible');
 
     const rect = el.getBoundingClientRect();
-    tooltip.style.left = (rect.left + rect.width / 2) + 'px';
-    tooltip.style.top = rect.top + 'px';
+    const tooltipHeight = tooltip.offsetHeight || 40;
+    const tooltipWidth = tooltip.offsetWidth || 120;
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+
+    const centerX = rect.left + rect.width / 2;
+    const spaceAbove = rect.top;
+    const spaceBelow = viewportHeight - rect.bottom;
+
+    // 优先显示在上方，如果上方空间不够则显示在下方
+    let top, transformY;
+    if (spaceAbove >= tooltipHeight + 8) {
+        top = rect.top;
+        transformY = '-100%';
+    } else if (spaceBelow >= tooltipHeight + 8) {
+        top = rect.bottom;
+        transformY = '0';
+    } else {
+        // 上下都不够，选择空间较大的一方
+        if (spaceAbove >= spaceBelow) {
+            top = rect.top;
+            transformY = '-100%';
+        } else {
+            top = rect.bottom;
+            transformY = '0';
+        }
+    }
+
+    // 水平方向：居中但不超过视口边界
+    let left = centerX;
+    const halfWidth = tooltipWidth / 2;
+    if (left - halfWidth < 4) left = halfWidth + 4;
+    if (left + halfWidth > viewportWidth - 4) left = viewportWidth - halfWidth - 4;
+
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+    tooltip.style.transform = `translate(-50%, ${transformY})`;
+    tooltip.style.marginTop = transformY === '-100%' ? '-8px' : '8px';
 }
 
 function hideTooltip() {
@@ -4269,6 +4744,24 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     setupTimePolling();
     setupPopupManagement();
+    _initTranslation();
+
+    // 侧边栏翻译按钮
+    const translateBtn = document.getElementById('translate-btn');
+    if (translateBtn) {
+        translateBtn.addEventListener('click', () => {
+            console.log('[LRC Toolkit] Translate button clicked in sidepanel, subtitlesData length:', subtitlesData?.length);
+            translateAllSubtitles(true);
+        });
+    }
+
+    // Drawer: 迁移到新标签页按钮
+    const openInTabDrawerBtn = document.getElementById('open-in-tab-drawer-btn');
+    if (openInTabDrawerBtn) {
+        openInTabDrawerBtn.addEventListener('click', () => {
+            migrateToTab();
+        });
+    }
 
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message.type === 'DICT_DOWNLOAD_PROGRESS') {
@@ -4327,6 +4820,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // Check if sidepanel was opened from player.html migration
+    chrome.storage.session.get('lrc_migrated_state').then((result) => {
+        const migratedState = result.lrc_migrated_state;
+        if (migratedState && migratedState.source === 'player-tab' && subtitlesData.length === 0) {
+            chrome.storage.session.remove('lrc_migrated_state');
+            deserializeAndApplyState(migratedState);
+        }
+    });
+
     const btnLoadSubtitles = document.getElementById('btn-load-subtitles');
     const btnUploadFile = document.getElementById('btn-upload-file');
     const fileInput = document.getElementById('file-input');
@@ -4337,8 +4839,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initLocalViewUI();
 
-    const btnTheme = document.getElementById('theme-toggle-btn');
-    if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+    // Drawer: 主题切换按钮
+    const themeToggleDrawerBtn = document.getElementById('theme-toggle-drawer-btn');
+    if (themeToggleDrawerBtn) themeToggleDrawerBtn.addEventListener('click', toggleTheme);
 
     const btnDrawer = document.getElementById('more-btn');
     if (btnDrawer) btnDrawer.addEventListener('click', () => toggleDrawer(true));
@@ -4416,9 +4919,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const refreshBtn = document.getElementById('refresh-btn');
     if (refreshBtn) refreshBtn.addEventListener('click', async () => {
-        // Clear current subtitle content
+        // Clear current subtitle content and reset tab binding
         subtitlesData = [];
         chaptersData = [];
+        state.ytTabId = null;
+        mediaEngine.setTabId(null);
         const subtitlesContainerEl = document.getElementById('subtitles-container');
         if (subtitlesContainerEl) {
             subtitlesContainerEl.innerHTML = '<div class="keyboard-indicator" id="keyboard-indicator">键盘控制模式</div>';
@@ -4600,6 +5105,24 @@ async function loadYouTubeSubtitles() {
             console.warn('[LRC Toolkit] Page script injection skipped:', e.message);
         }
 
+        // 自动开启CC字幕，确保YouTube加载字幕数据（类似read-frog的做法）
+        // 开启CC后YouTube会发起timedtext API请求，XHR拦截器可以捕获到带pot参数的URL
+        setStatus('正在确保CC字幕已开启...');
+        try {
+            await executeInMainWorld(tab.id, () => {
+                try {
+                    var ccBtn = document.querySelector('.ytp-subtitles-button');
+                    if (ccBtn && ccBtn.getAttribute('aria-pressed') !== 'true') {
+                        ccBtn.click();
+                    }
+                } catch (e) { /* skip */ }
+            });
+            // 等待YouTube发起timedtext请求（XHR拦截器需要时间捕获）
+            await new Promise(r => setTimeout(r, 1500));
+        } catch (e) {
+            console.warn('[LRC Toolkit] Ensure subtitles on failed:', e.message);
+        }
+
         setStatus('正在从页面提取字幕轨道...');
         const trackData = await getCaptionTracks(tab.id);
 
@@ -4741,6 +5264,7 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
+            _tokenizeSubtitleLines(lines);
             subtitlesData = lines;
             _renderSubtitleCards();
             _initAfterDataLoaded();
@@ -4751,6 +5275,7 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
+            _tokenizeSubtitleLines(lines);
             subtitlesData = lines;
             _renderSubtitleCards();
             _initAfterDataLoaded();
@@ -4761,6 +5286,7 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
+            _tokenizeSubtitleLines(lines);
             subtitlesData = lines;
             _renderSubtitleCards();
             _initAfterDataLoaded();
@@ -5260,6 +5786,97 @@ function initLocalViewUI() {
     if (sidebarImportLocal && localFileInput) {
         sidebarImportLocal.addEventListener('click', () => localFileInput.click());
     }
+}
+
+/**
+ * 对 SRT/VTT/LRC/ASS 解析后的字幕行进行分词
+ * 修复 words:[] 导致整行文本被当成一个词的问题
+ * 英文按空格分词，日文用 Intl.Segmenter，其他语言用 Intl.Segmenter
+ */
+function _tokenizeSubtitleLines(lines) {
+    if (!lines || !lines.length) return;
+
+    // 检测语言
+    const allText = lines.map(l => l.text || '').join(' ');
+    const lang = _detectLangSimple(allText);
+
+    for (const line of lines) {
+        if (line.words && line.words.length > 0) continue; // 已有分词，跳过
+
+        const text = line.text || '';
+        const tStartMs = line.timestamp || line.tStartMs || 0;
+        const durationMs = line.durationMs || 3000;
+
+        if (lang === 'en') {
+            // 英文：按空格分词
+            const surfaces = text.split(/\s+/).filter(w => w);
+            const totalChars = surfaces.reduce((sum, w) => sum + w.length, 0);
+            let currentMs = tStartMs;
+            line.words = surfaces.map(w => {
+                const charCount = w.length;
+                const wordDuration = totalChars > 0 ? (charCount / totalChars) * durationMs : durationMs / surfaces.length;
+                const wordStart = currentMs;
+                currentMs += Math.round(wordDuration);
+                const isPunct = w.length <= 2 && /^[.,!?;:'"()\[\]{}\-–—…]+$/.test(w);
+                return {
+                    surface: w,
+                    readingForm: '',
+                    partOfSpeech: [isPunct ? 'Punctuation' : 'EN', '*', '*', '*'],
+                    tStartMs: wordStart,
+                    tEndMs: currentMs,
+                    dictionaryForm: w.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+                    isOov: false,
+                };
+            });
+        } else {
+            // 日文/其他：用 Intl.Segmenter
+            try {
+                const segmenter = new Intl.Segmenter(lang === 'ja' ? 'ja' : undefined, { granularity: 'word' });
+                const segments = [...segmenter.segment(text)].filter(s => s.isWordLike);
+                const totalChars = segments.reduce((sum, s) => sum + [...s.segment].length, 0);
+                let currentMs = tStartMs;
+                line.words = segments.map(seg => {
+                    const charCount = [...seg.segment].length;
+                    const wordDuration = totalChars > 0 ? (charCount / totalChars) * durationMs : durationMs / segments.length;
+                    const wordStart = currentMs;
+                    currentMs += Math.round(wordDuration);
+                    return {
+                        surface: seg.segment,
+                        readingForm: '',
+                        partOfSpeech: [lang === 'ja' ? '名詞' : 'Other', '*', '*', '*'],
+                        tStartMs: wordStart,
+                        tEndMs: currentMs,
+                        dictionaryForm: seg.segment,
+                        isOov: false,
+                    };
+                });
+            } catch (e) {
+                // Intl.Segmenter 不可用时，按字符拆分
+                const chars = [...text].filter(c => c.trim());
+                const charDuration = chars.length > 0 ? durationMs / chars.length : durationMs;
+                line.words = chars.map((c, i) => ({
+                    surface: c,
+                    readingForm: '',
+                    partOfSpeech: ['Other', '*', '*', '*'],
+                    tStartMs: tStartMs + i * charDuration,
+                    tEndMs: tStartMs + (i + 1) * charDuration,
+                    dictionaryForm: c,
+                    isOov: false,
+                }));
+            }
+        }
+    }
+}
+
+/**
+ * 简单语言检测（用于 SRT/VTT/LRC/ASS 分词）
+ */
+function _detectLangSimple(text) {
+    const sample = text.substring(0, 500);
+    const cjkCount = (sample.match(/[\u4E00-\u9FFF\u3040-\u309F\u30A0-\u30FF]/g) || []).length;
+    const latinCount = (sample.match(/[a-zA-Z]/g) || []).length;
+    if (cjkCount > latinCount * 0.5) return 'ja';
+    return 'en';
 }
 
 function parseSrtOrVtt(text, format) {

@@ -15,24 +15,20 @@
             <h1 class="media-title" id="media-title">LRC Toolkit</h1>
         </div>
         <div class="header-right">
-            <button class="header-icon-btn" id="theme-toggle-btn" onclick="toggleTheme()" title="切换主题">
-                <svg id="theme-icon-sun" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round" style="display: none;">
-                    <circle cx="12" cy="12" r="5"></circle>
-                    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
-                </svg>
-                <svg id="theme-icon-moon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </svg>
-            </button>
-
             <button class="header-icon-btn" id="refresh-btn" title="刷新字幕">
                 <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                     stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="23 4 23 10 17 10"></polyline>
                     <polyline points="1 20 1 14 7 14"></polyline>
                     <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+            </button>
+
+            <button class="header-icon-btn" id="translate-btn" title="翻译字幕">
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1"></path>
+                    <path d="M14 14l3 3 5-5"></path>
                 </svg>
             </button>
 
@@ -50,15 +46,35 @@
 
     <div class="container">
         <div class="welcome-screen" id="welcome-screen">
-            <div class="welcome-content">
-                <h2>🎬 LRC Toolkit</h2>
-                <p>打开 YouTube 视频页面，点击下方按钮加载字幕</p>
-                <button class="primary-btn" id="btn-load-subtitles">📺 加载 YouTube 字幕</button>
-                <div id="load-status" class="load-status" style="display:none"></div>
-                <div class="divider"><span>或</span></div>
-                <button class="secondary-btn" id="btn-upload-file">📁 上传字幕文件</button>
-                <input type="file" id="file-input" accept=".srt,.vtt,.ass,.lrc,.json3,.json" style="display:none">
+            <div class="welcome-hero">
+                <div class="welcome-logo">📖</div>
+                <h1 class="welcome-title">LRC Toolkit</h1>
+                <p class="welcome-subtitle">YouTube 逐字字幕 · 词汇分析 · 全屏播放</p>
             </div>
+
+            <div class="welcome-cards">
+                <button class="welcome-card" id="btn-load-subtitles">
+                    <div class="welcome-card-icon" style="background: linear-gradient(135deg, #FF6B35, #FF8F5E);">▶</div>
+                    <div class="welcome-card-body">
+                        <div class="welcome-card-title">加载 YouTube 字幕</div>
+                        <div class="welcome-card-desc">逐字注音 · 词汇标注 · AB复读</div>
+                    </div>
+                    <svg class="welcome-card-arrow" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+
+                <button class="welcome-card" id="btn-upload-file">
+                    <div class="welcome-card-icon" style="background: linear-gradient(135deg, #6C63FF, #8B83FF);">📁</div>
+                    <div class="welcome-card-body">
+                        <div class="welcome-card-title">上传字幕文件</div>
+                        <div class="welcome-card-desc">SRT / VTT / ASS / LRC / JSON</div>
+                    </div>
+                    <svg class="welcome-card-arrow" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+
+            <div id="load-status" class="load-status" style="display:none"></div>
+
+            <input type="file" id="file-input" accept=".srt,.vtt,.ass,.lrc,.json3,.json" style="display:none">
         </div>
 
         <div class="subtitles-container" id="subtitles-container" style="display:none">
@@ -595,6 +611,41 @@
                         <input type="checkbox" id="mask-show-reading-checkbox">
                         <span class="slider-round"></span>
                     </label>
+                </div>
+
+                <div class="drawer-header">外观</div>
+                <div class="settings-group-container">
+                    <div class="settings-action-item" id="theme-toggle-drawer-btn">
+                        <div class="settings-text-col">
+                            <div class="settings-title">主题模式</div>
+                            <div class="settings-desc">切换日间 / 夜间模式</div>
+                        </div>
+                        <div class="settings-arrow" id="theme-toggle-icon">
+                            <svg id="theme-icon-sun-drawer" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                                <circle cx="12" cy="12" r="5"></circle>
+                                <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+                            </svg>
+                            <svg id="theme-icon-moon-drawer" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="drawer-header">窗口</div>
+                <div class="settings-group-container">
+                    <div class="settings-action-item" id="open-in-tab-drawer-btn">
+                        <div class="settings-text-col">
+                            <div class="settings-title">在新标签页中打开</div>
+                            <div class="settings-desc">将当前字幕迁移到独立页面</div>
+                        </div>
+                        <div class="settings-arrow">
+                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2"
+                                fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="drawer-header">更多设置</div>

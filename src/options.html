@@ -77,6 +77,14 @@
                     <span>数据与缓存</span>
                 </button>
 
+                <button class="nav-item" data-section="wordbook">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>单词本</span>
+                </button>
+
                 <button class="nav-item" data-section="about">
                     <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -759,6 +767,77 @@
                 </div>
             </div>
 
+            <!-- 单词本 -->
+            <div class="section" id="section-wordbook">
+                <h2 class="section-title">单词本</h2>
+                <p class="section-desc">管理收藏的词汇，查看来源和上下文</p>
+
+                <!-- 统计概览 -->
+                <div class="setting-card" id="wordbook-stats-card">
+                    <h3 class="card-title">收藏概览</h3>
+                    <div id="wordbook-options-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:12px; margin-top:12px;">
+                        <!-- JS 填充 -->
+                    </div>
+                </div>
+
+                <!-- 设置 -->
+                <div class="setting-card">
+                    <h3 class="card-title">收藏设置</h3>
+                    <div style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between;">
+                            <div>
+                                <div style="font-size:14px; font-weight:500;">收藏时自动截图</div>
+                                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">仅视频源有效，截图会占用更多存储空间</div>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="wordbook-auto-screenshot-checkbox">
+                                <span class="slider-round"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 词汇列表 -->
+                <div class="setting-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <h3 class="card-title" style="margin:0;">收藏词汇</h3>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="text" id="wordbook-options-search" placeholder="搜索单词或释义..." style="font-size:13px; padding:6px 10px; border:1px solid var(--border-subtle); border-radius:6px; width:200px;">
+                            <select id="wordbook-options-filter-type" style="font-size:12px; padding:4px 8px; border:1px solid var(--border-subtle); border-radius:6px;">
+                                <option value="">全部类型</option>
+                                <option value="word">单词</option>
+                                <option value="phrase">词组</option>
+                                <option value="grammar">语法</option>
+                            </select>
+                            <select id="wordbook-options-filter-level" style="font-size:12px; padding:4px 8px; border:1px solid var(--border-subtle); border-radius:6px;">
+                                <option value="">全部等级</option>
+                                <option value="N1">N1</option>
+                                <option value="N2">N2</option>
+                                <option value="N3">N3</option>
+                                <option value="N4">N4</option>
+                                <option value="N5">N5</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="wordbook-options-list" style="max-height:600px; overflow-y:auto;">
+                        <!-- JS 填充 -->
+                    </div>
+                    <div id="wordbook-options-footer" style="padding:12px 0; font-size:12px; color:var(--text-secondary); display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); margin-top:8px;">
+                        <!-- JS 填充 -->
+                    </div>
+                </div>
+
+                <!-- 导出 -->
+                <div class="setting-card">
+                    <h3 class="card-title">导出</h3>
+                    <div style="display:flex; gap:12px; margin-top:12px;">
+                        <button class="panel-btn" id="wordbook-export-csv-options-btn">导出 CSV</button>
+                        <button class="panel-btn" id="wordbook-export-anki-options-btn">导出 Anki</button>
+                        <button class="panel-btn" id="wordbook-clear-all-btn" style="color:#ef4444;">清空全部收藏</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="section" id="section-about">
                 <h2 class="section-title">关于</h2>
                 <p class="section-desc">LRC Toolkit 版本信息</p>
@@ -819,7 +898,7 @@
         </main>
     </div>
 
-    <script type="module" src="options.js"></script>
+    <script type="module" src="../dist/options-bundle.js"></script>
 </body>
 
 </html>

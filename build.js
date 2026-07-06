@@ -68,6 +68,27 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// Build options bundle (设置页面 - 含单词本)
+await esbuild.build({
+  entryPoints: ['src/options.js'],
+  bundle: true,
+  outfile: 'dist/options-bundle.js',
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  define: {
+    'process.env.NODE_ENV': '"production"'
+  },
+  alias: {
+    'node:fs': './src/shims/node-fs.js',
+    'node:fs/promises': './src/shims/node-fs-promises.js',
+    'node:path': './src/shims/node-path.js',
+    'node:url': './src/shims/node-url.js',
+    'node:util': './src/shims/node-util.js',
+  },
+  logLevel: 'info',
+});
+
 // Copy non-extension version's styles.css as player-styles.css and merge with extension styles
 const srcStyles = resolve(__dirname, '../lrc-toolkit/frontend/styles.css');
 const extStyles = resolve(__dirname, 'src/extension-styles.css');

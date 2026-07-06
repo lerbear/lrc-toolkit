@@ -3,6 +3,7 @@ import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS }
 import { DictManager } from './modules/dict-manager.js';
 import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
 import { OpenListClient } from './modules/openlist-client.js';
+import '../../lrc-toolkit/frontend/js/wordbook.js';
 
 // ============================================================
 // Constants (inlined from state.js)
@@ -54,6 +55,7 @@ const filterState = {
     type: new Set(),
     level: new Set(),
     selectedSpeakers: null,
+    bookmarked: false,
 };
 
 let isRubyVisible = true;
@@ -1679,6 +1681,15 @@ function _initAfterDataLoaded() {
     } catch (e) {
         console.error("Init settings error:", e);
     }
+
+    // 初始化单词本 Dashboard
+    try {
+        if (window.Wordbook && window.Wordbook.updateDashboard) {
+            window.Wordbook.updateDashboard();
+        }
+    } catch (e) {
+        console.error("Init wordbook dashboard error:", e);
+    }
 }
 
 function showPlayer() {
@@ -1776,6 +1787,123 @@ function renderFilters() {
             });
         });
     }
+
+    // 收藏筛选
+    const bookmarkContainer = document.getElementById('filter-bookmark-container');
+    if (bookmarkContainer) {
+        const checked = filterState.bookmarked ? 'checked' : '';
+        bookmarkContainer.innerHTML = `<span class="filter-label">收藏</span><label class="filter-chip ${filterState.bookmarked ? 'active bookmark-active' : ''}"><input type="checkbox" ${checked} id="filter-bookmark-checkbox"><span>☆ 已收藏</span></label>`;
+
+        const checkbox = bookmarkContainer.querySelector('#filter-bookmark-checkbox');
+        if (checkbox) {
+            checkbox.addEventListener('change', (e) => {
+                filterState.bookmarked = e.target.checked;
+                renderFilters();
+            });
+        }
+    }
+}
+
+// ============================================================
+// DOMAIN: Bookmark / Wordbook Integration
+// ============================================================
+
+async function toggleStudyBookmark(btn, word) {
+    if (!window.Wordbook) return;
+
+    const isBookmarked = Wordbook.isBookmarked(word);
+    const svg = btn.querySelector('svg');
+
+    if (isBookmarked) {
+        await Wordbook.removeBookmark(word);
+        btn.classList.remove('bookmarked');
+        svg.setAttribute('fill', 'none');
+        btn.title = '收藏';
+    } else {
+        const item = studylistFilteredItems.find(i => (i.vocab_prototype || i.surface) === word);
+        if (!item) return;
+
+        const mediaTitle = document.getElementById('media-title')?.textContent || '';
+        const mediaType = _detectMediaTypeForTooltip();
+
+        await Wordbook.addBookmark(
+            {
+                word: item.vocab_prototype || item.surface,
+                surface: item.surface || '',
+                reading: item.vocab_reading || '',
+                meaning: item.vocab_meaning || '',
+                level: item.vocab_level || '',
+                type: item.vocab_type || 'word',
+            },
+            {
+                mediaTitle,
+                mediaType,
+                timestamp: item.timestamp ?? null,
+                contextSentence: item.lineText || '',
+                subtitleIndex: item.lineIdx ?? null,
+                screenshot: null,
+            }
+        );
+        btn.classList.add('bookmarked');
+        svg.setAttribute('fill', 'currentColor');
+        btn.title = '取消收藏';
+    }
+
+    if (filterState.bookmarked) {
+        renderStudyList();
+    }
+};
+
+// 监听单词本变更事件
+document.addEventListener('wordbook:changed', () => {
+    const studyItems = document.querySelectorAll('.study-item .study-bookmark-btn');
+    studyItems.forEach(btn => {
+        const word = btn.getAttribute('data-word');
+        if (!word) return;
+        const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+        const svg = btn.querySelector('svg');
+        if (isNowBookmarked) {
+            btn.classList.add('bookmarked');
+            btn.title = '取消收藏';
+            if (svg) svg.setAttribute('fill', 'currentColor');
+        } else {
+            btn.classList.remove('bookmarked');
+            btn.title = '收藏';
+            if (svg) svg.setAttribute('fill', 'none');
+        }
+    });
+});
+
+// 单词本 UI 事件绑定（兼容 ES module，不使用 onclick）
+function initWordbookUI() {
+    // 打开 options 页面的单词本
+    const openOptionsBtn = document.getElementById('wordbook-open-options-btn');
+    if (openOptionsBtn) openOptionsBtn.addEventListener('click', () => {
+        chrome.runtime.openOptionsPage();
+    });
+
+    // 模态框（如果存在）
+    const overlay = document.getElementById('wordbook-modal-overlay');
+    if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) window.closeWordbookModal?.(); });
+
+    const closeBtn = document.getElementById('wordbook-modal-close-btn');
+    if (closeBtn) closeBtn.addEventListener('click', () => window.closeWordbookModal?.());
+
+    const searchInput = document.getElementById('wordbook-search-input');
+    if (searchInput) searchInput.addEventListener('input', () => window.filterWordbookList?.());
+
+    const filterType = document.getElementById('wordbook-filter-type');
+    if (filterType) filterType.addEventListener('change', () => window.filterWordbookList?.());
+
+    const filterLevel = document.getElementById('wordbook-filter-level');
+    if (filterLevel) filterLevel.addEventListener('change', () => window.filterWordbookList?.());
+}
+
+// 在 DOM 就绪后绑定
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWordbookUI);
+} else {
+    initWordbookUI();
 }
 
 // ============================================================
@@ -1982,7 +2110,13 @@ function initSubtitles() {
 
     container.addEventListener('mouseout', function (e) {
         const vocabEl = e.target.closest('.ai-vocab');
-        if (vocabEl) { hideTooltip(); highlightSameWords(vocabEl, false); }
+        if (vocabEl) {
+            // 检查鼠标是否移向了 tooltip（允许用户点击收藏按钮）
+            const relatedTarget = e.relatedTarget;
+            if (relatedTarget && tooltip.contains(relatedTarget)) return;
+            hideTooltip();
+            highlightSameWords(vocabEl, false);
+        }
     });
 
     container.addEventListener('dblclick', function (e) {
@@ -3319,6 +3453,10 @@ const tooltip = document.createElement('div');
 tooltip.className = 'vocab-tooltip';
 document.body.appendChild(tooltip);
 
+// Tooltip 交互状态
+let _tooltipVocabData = null;
+let _tooltipHideTimer = null;
+
 function showTooltip(el) {
     const meaning = el.getAttribute('data-meaning');
     const level = el.getAttribute('data-level');
@@ -3329,7 +3467,21 @@ function showTooltip(el) {
 
     if (!meaning) return;
 
-    let content = `<div style="line-height: 1.4;">`;
+    _tooltipVocabData = { meaning, level, reading, prototype, origText, pos, el };
+
+    if (_tooltipHideTimer) {
+        clearTimeout(_tooltipHideTimer);
+        _tooltipHideTimer = null;
+    }
+
+    const displayWord = prototype || origText || '';
+    const isBookmarked = window.Wordbook && displayWord && Wordbook.isBookmarked(displayWord);
+    const bookmarkFill = isBookmarked ? 'currentColor' : 'none';
+    const bookmarkTitle = isBookmarked ? '取消收藏' : '收藏到单词本';
+
+    let content = `<div style="display:flex; align-items:flex-start; gap:8px;">`;
+    content += `<div style="flex:1; line-height:1.4;">`;
+
     let showReading = false;
     if (reading) {
         if (pos === 'EN') { showReading = true; }
@@ -3343,15 +3495,34 @@ function showTooltip(el) {
     }
 
     if (showReading) {
-        if (pos === 'EN') content += `<div style="font-size: 1.1em; color: #FFD700;">${reading}</div>`;
-        else content += `<div style="font-size: 1.1em; color: #FFD700;">${prototype}</div>`;
+        if (pos === 'EN') content += `<div style="font-size:1.1em; color:#FFD700;">${reading}</div>`;
+        else content += `<div style="font-size:1.1em; color:#FFD700;">${prototype}</div>`;
     }
 
     const formattedMeaning = (meaning || '').replace(/\r?\n/g, '<br>');
-    content += `<div style="font-size: 1em; color: white;">${level ? `【${level}・${formattedMeaning}】` : `【${formattedMeaning}】`}</div>`;
+    content += `<div style="font-size:1em; color:white;">${level ? `【${level}・${formattedMeaning}】` : `【${formattedMeaning}】`}</div>`;
+    content += `</div>`;
+
+    if (displayWord) {
+        content += `<button class="tooltip-bookmark-btn ${isBookmarked ? 'bookmarked' : ''}" data-tooltip-bookmark title="${bookmarkTitle}" style="background:none; border:none; cursor:pointer; padding:2px; flex-shrink:0; pointer-events:auto;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#f59e0b" stroke-width="2" fill="${bookmarkFill}" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+        </button>`;
+    }
+
     content += `</div>`;
     tooltip.innerHTML = content;
     tooltip.classList.add('visible');
+
+    // 给 tooltip 收藏按钮绑定事件
+    const tooltipBookmarkBtn = tooltip.querySelector('[data-tooltip-bookmark]');
+    if (tooltipBookmarkBtn) {
+        tooltipBookmarkBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleTooltipBookmark();
+        });
+    }
 
     const rect = el.getBoundingClientRect();
     const tooltipHeight = tooltip.offsetHeight || 40;
@@ -3363,7 +3534,6 @@ function showTooltip(el) {
     const spaceAbove = rect.top;
     const spaceBelow = viewportHeight - rect.bottom;
 
-    // 优先显示在上方，如果上方空间不够则显示在下方
     let top, transformY;
     if (spaceAbove >= tooltipHeight + 8) {
         top = rect.top;
@@ -3372,7 +3542,6 @@ function showTooltip(el) {
         top = rect.bottom;
         transformY = '0';
     } else {
-        // 上下都不够，选择空间较大的一方
         if (spaceAbove >= spaceBelow) {
             top = rect.top;
             transformY = '-100%';
@@ -3382,7 +3551,6 @@ function showTooltip(el) {
         }
     }
 
-    // 水平方向：居中但不超过视口边界
     let left = centerX;
     const halfWidth = tooltipWidth / 2;
     if (left - halfWidth < 4) left = halfWidth + 4;
@@ -3395,8 +3563,92 @@ function showTooltip(el) {
 }
 
 function hideTooltip() {
-    tooltip.classList.remove('visible');
+    _tooltipHideTimer = setTimeout(() => {
+        tooltip.classList.remove('visible');
+        _tooltipVocabData = null;
+    }, 200);
 }
+
+// 鼠标进入 tooltip 时取消隐藏
+tooltip.addEventListener('mouseenter', () => {
+    if (_tooltipHideTimer) {
+        clearTimeout(_tooltipHideTimer);
+        _tooltipHideTimer = null;
+    }
+});
+tooltip.addEventListener('mouseleave', () => {
+    hideTooltip();
+});
+
+/**
+ * 切换 tooltip 中的收藏状态
+ */
+async function toggleTooltipBookmark() {
+    if (!window.Wordbook || !_tooltipVocabData) return;
+
+    const { prototype, origText, reading, meaning, level, pos, el } = _tooltipVocabData;
+    const displayWord = prototype || origText || '';
+    if (!displayWord) return;
+
+    const isBookmarked = Wordbook.isBookmarked(displayWord);
+    const btn = tooltip.querySelector('.tooltip-bookmark-btn');
+    const svg = btn?.querySelector('svg');
+
+    if (isBookmarked) {
+        await Wordbook.removeBookmark(displayWord);
+        if (btn) { btn.classList.remove('bookmarked'); btn.title = '收藏到单词本'; }
+        if (svg) svg.setAttribute('fill', 'none');
+    } else {
+        const mediaTitle = document.getElementById('media-title')?.textContent || '';
+        const mediaType = _detectMediaTypeForTooltip();
+
+        const card = el.closest('.subtitle-card');
+        let contextSentence = '';
+        let timestamp = null;
+        let subtitleIndex = null;
+        if (card) {
+            const textEl = card.querySelector('.text');
+            if (textEl) contextSentence = textEl.textContent || '';
+            timestamp = parseInt(card.getAttribute('data-timestamp')) || null;
+            subtitleIndex = parseInt(card.getAttribute('data-line-index')) ?? null;
+        }
+
+        await Wordbook.addBookmark(
+            { word: displayWord, surface: origText || displayWord, reading: reading || '', meaning: meaning || '', level: level || '', type: 'word' },
+            { mediaTitle, mediaType, timestamp, contextSentence, subtitleIndex, screenshot: null }
+        );
+        if (btn) { btn.classList.add('bookmarked'); btn.title = '取消收藏'; }
+        if (svg) svg.setAttribute('fill', 'currentColor');
+    }
+
+    _syncStudylistBookmarkState(displayWord);
+};
+
+function _detectMediaTypeForTooltip() {
+    const stage = document.getElementById('stage');
+    if (!stage) return 'text';
+    if (stage.querySelector('video')) return 'video';
+    if (stage.querySelector('audio')) return 'audio';
+    return 'text';
+}
+
+function _syncStudylistBookmarkState(word) {
+    const btns = document.querySelectorAll(`.study-bookmark-btn[data-word="${word}"]`);
+    const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+    btns.forEach(btn => {
+        const svg = btn.querySelector('svg');
+        if (isNowBookmarked) {
+            btn.classList.add('bookmarked');
+            btn.title = '取消收藏';
+            if (svg) svg.setAttribute('fill', 'currentColor');
+        } else {
+            btn.classList.remove('bookmarked');
+            btn.title = '收藏';
+            if (svg) svg.setAttribute('fill', 'none');
+        }
+    });
+}
+window._syncStudylistBookmarkState = _syncStudylistBookmarkState;
 
 function highlightSameWords(sourceEl, isActive) {
     const prototype = sourceEl.getAttribute('data-prototype');
@@ -3431,12 +3683,20 @@ function renderStudyList() {
 
             const key = word.vocab_prototype || word.dictionaryForm || word.surface;
             if (!seen.has(key)) {
+                // 收藏筛选
+                const bookmarkMatch = !filterState.bookmarked || (window.Wordbook && Wordbook.isBookmarked(key));
+                if (!bookmarkMatch) continue;
+
                 seen.set(key, {
                     surface: word.surface,
                     vocab_prototype: word.dictionaryForm || word.vocab_prototype,
+                    vocab_reading: word.vocabReading || word.vocab_reading || '',
                     vocab_meaning: word.vocabMeaning || word.vocab_meaning,
                     vocab_level: word.vocabLevel || word.vocab_level,
+                    vocab_type: word.vocabType || word.vocab_type || 'word',
                     lineIdx: i,
+                    timestamp: line.timestamp,
+                    lineText: line.text,
                     pos: word.partOfSpeech || word.pos
                 });
             }
@@ -3458,10 +3718,76 @@ function renderStudyListBatch(container) {
         el.className = 'outline-item study-item';
         el.setAttribute('data-line-idx', item.lineIdx);
 
-        const levelTag = item.vocab_level ? `<span class="study-level">${item.vocab_level}</span>` : '';
-        el.innerHTML = `<span class="study-surface">${item.surface}</span>${levelTag}<span class="study-meaning">${item.vocab_meaning || ''}</span>`;
+        const displayWord = item.vocab_prototype || item.surface || '未知词汇';
+        const reading = item.vocab_reading || '';
+        const shouldShowReading = reading && reading !== displayWord;
+        const displayReading = shouldShowReading ? `<span style="font-weight:normal; color:#666; margin-left:6px; font-size:0.9em;">${reading}</span>` : '';
 
-        el.addEventListener('click', () => {
+        const level = item.vocab_level || '';
+        const type = item.vocab_type || 'word';
+        const typeLabels = { 'word': '单词', 'phrase': '词组', 'structure': '语法', 'grammar': '语法' };
+        const typeLabel = typeLabels[type] || type;
+        const meaning = (item.vocab_meaning || '暂无释义').replace(/\r?\n/g, '<br>');
+
+        // 收藏状态
+        const isBookmarked = window.Wordbook && Wordbook.isBookmarked(displayWord);
+        const bookmarkClass = isBookmarked ? 'bookmarked' : '';
+        const bookmarkFill = isBookmarked ? 'currentColor' : 'none';
+
+        // 上下文高亮
+        let contextHtml = '';
+        if (item.lineText) {
+            const targetWord = item.surface || '';
+            if (targetWord) {
+                try {
+                    const safeText = item.lineText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const regex = new RegExp(displayWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+                    contextHtml = safeText.replace(regex, `<b style="color:#2563eb; background:rgba(37,99,235,0.1); padding:0 2px; border-radius:2px;">$&</b>`);
+                } catch (e) {
+                    contextHtml = item.lineText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                }
+            } else {
+                contextHtml = item.lineText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            }
+        }
+
+        el.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+                <div style="font-weight:600; font-size:15px; color:#1f2937;">
+                    ${displayWord}${displayReading}
+                </div>
+                <div style="display:flex; gap:4px; align-items:center;">
+                    <span style="font-size:10px; padding:2px 6px; border-radius:10px; background-color:#e0e7ff; color:#4f46e5; font-weight:600;">${typeLabel}</span>
+                    ${level ? `<span style="font-size:10px; padding:2px 6px; border-radius:10px; background-color:#f3f4f6; color:#6b7280; font-weight:600;">${level}</span>` : ''}
+                    <button class="study-bookmark-btn ${bookmarkClass}" data-word="${displayWord}" title="${isBookmarked ? '取消收藏' : '收藏'}">
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="#f59e0b" stroke-width="2" fill="${bookmarkFill}" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div style="font-size:13px; color:#4b5563; margin-bottom:6px; line-height:1.4;">
+                ${meaning}
+            </div>
+            ${contextHtml ? `<div style="font-size:11px; color:#9ca3af; display:flex; gap:8px; align-items:flex-start; padding-top:6px; border-top:1px dashed #f3f4f6;">
+                <span style="font-family:monospace; opacity:0.7;">#${item.lineIdx + 1}</span>
+                <div style="flex:1; line-height:1.4; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
+                    ${contextHtml}
+                </div>
+            </div>` : ''}
+        `;
+
+        // 收藏按钮事件（用 addEventListener 代替 onclick，兼容 ES module）
+        const bookmarkBtn = el.querySelector('.study-bookmark-btn');
+        if (bookmarkBtn) {
+            bookmarkBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleStudyBookmark(bookmarkBtn, displayWord);
+            });
+        }
+
+        el.addEventListener('click', (e) => {
+
             const line = subtitlesData[item.lineIdx];
             if (line && mediaEngine.hasMedia()) {
                 mediaEngine.setCurrentTime(line.timestamp / 1000);
@@ -5417,19 +5743,21 @@ let _openListSelectedFiles = [];
  * 解析字幕文本（统一入口）
  */
 function parseSubtitleText(text, ext) {
+    // 兼容带点号和不带点号的扩展名
+    const e = ext.startsWith('.') ? ext : '.' + ext;
     try {
-        if (ext === '.json3' || ext === '.json') {
+        if (e === '.json3' || e === '.json') {
             const jsonData = JSON.parse(text);
             return { _rawJson: jsonData, _type: 'json3' };
-        } else if (ext === '.srt' || ext === '.vtt') {
-            return parseSrtOrVtt(text, ext);
-        } else if (ext === '.lrc') {
+        } else if (e === '.srt' || e === '.vtt') {
+            return parseSrtOrVtt(text, e);
+        } else if (e === '.lrc') {
             return parseLrc(text);
-        } else if (ext === '.ass') {
+        } else if (e === '.ass') {
             return parseAss(text);
         }
-    } catch (e) {
-        console.error('[LRC Toolkit] Subtitle parse error:', e);
+    } catch (err) {
+        console.error('[LRC Toolkit] Subtitle parse error:', err);
     }
     return null;
 }

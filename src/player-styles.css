@@ -3444,7 +3444,6 @@
             border-radius: 6px;
             font-size: 13px;
             pointer-events: none;
-            pointer-events: none;
             z-index: 2200;
             /* Higher than drawer/overlay */
             white-space: normal;
@@ -3464,6 +3463,204 @@
 
         .vocab-tooltip.visible {
             display: block;
+            pointer-events: auto;
+        }
+
+        /* Tooltip 收藏按钮 */
+        .tooltip-bookmark-btn {
+            opacity: 0.6;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+        .tooltip-bookmark-btn:hover {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+        .tooltip-bookmark-btn.bookmarked {
+            opacity: 1;
+        }
+
+        /* 知识点列表收藏按钮 */
+        .study-bookmark-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 2px;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s;
+            display: flex;
+            align-items: center;
+        }
+        .study-item:hover .study-bookmark-btn,
+        .study-bookmark-btn.bookmarked {
+            opacity: 1;
+        }
+        .study-bookmark-btn:hover {
+            transform: scale(1.2);
+        }
+        .study-bookmark-btn.bookmarked svg {
+            color: #f59e0b;
+        }
+
+        /* 收藏筛选 chip 激活样式 */
+        .filter-chip.bookmark-active {
+            background: #fffbeb;
+            color: #d97706;
+            border-color: #fde68a;
+            font-weight: 500;
+        }
+        body.dark-mode .filter-chip.bookmark-active {
+            background: rgba(217, 119, 6, 0.15);
+            color: #fbbf24;
+            border-color: rgba(251, 191, 36, 0.3);
+        }
+
+        /* 单词本模态框 */
+        .wordbook-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 5000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .wordbook-modal-overlay.visible {
+            display: flex;
+        }
+        .wordbook-modal {
+            background: var(--bg-card);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        .wordbook-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+        .wordbook-search-wrapper {
+            position: relative;
+        }
+        .wordbook-search-wrapper input {
+            font-size: 13px;
+            padding: 6px 10px 6px 28px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            width: 180px;
+        }
+        .wordbook-modal-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+        .wordbook-modal-footer {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .wordbook-item {
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            transition: background-color 0.15s;
+        }
+        .wordbook-item:hover {
+            background: var(--bg-hover);
+        }
+        .wordbook-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 4px;
+        }
+        .wordbook-item-word {
+            font-weight: 600;
+            font-size: 15px;
+            color: var(--text-primary);
+        }
+        .wordbook-item-reading {
+            font-weight: normal;
+            color: var(--text-secondary);
+            margin-left: 6px;
+            font-size: 0.9em;
+        }
+        .wordbook-item-meaning {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+        .wordbook-item-sources {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            padding-top: 6px;
+            border-top: 1px dashed var(--border-subtle);
+        }
+        .wordbook-item-source {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .wordbook-source-icon {
+            font-size: 12px;
+        }
+        .wordbook-remove-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-tertiary);
+            padding: 2px 4px;
+            font-size: 14px;
+            transition: color 0.2s;
+            flex-shrink: 0;
+        }
+        .wordbook-remove-btn:hover {
+            color: #ef4444;
+        }
+        .wordbook-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-tertiary);
+            font-size: 14px;
+        }
+        .wordbook-dashboard-stats {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+        .wordbook-dashboard-stats .stat-number {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .wordbook-recent-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border-subtle);
+            font-size: 12px;
+        }
+        .wordbook-recent-item:last-child {
+            border-bottom: none;
         }
 
         /* Study List Styles (New) */

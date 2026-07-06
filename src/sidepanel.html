@@ -494,6 +494,9 @@
                     <div class="filter-row" id="filter-level-container">
                         <span class="filter-label">等级</span>
                     </div>
+                    <div class="filter-row" id="filter-bookmark-container">
+                        <span class="filter-label">收藏</span>
+                    </div>
                 </div>
             </div>
 
@@ -613,6 +616,15 @@
                     </label>
                 </div>
 
+                <!-- 单词本 -->
+                <div class="drawer-header">单词本</div>
+                <div style="padding: 10px 20px;">
+                    <div id="wordbook-dashboard-stats" style="margin-bottom: 12px; font-size: 12px; color: var(--text-secondary);">
+                        <!-- JS 填充统计 -->
+                    </div>
+                    <button class="panel-btn" style="width: 100%;" id="wordbook-open-options-btn">打开单词本管理</button>
+                </div>
+
                 <div class="drawer-header">外观</div>
                 <div class="settings-group-container">
                     <div class="settings-action-item" id="theme-toggle-drawer-btn">
@@ -664,6 +676,45 @@
                     </div>
                 </div>
 
+            </div>
+        </div>
+    </div>
+
+    <!-- 单词本模态框 -->
+    <div class="wordbook-modal-overlay" id="wordbook-modal-overlay">
+        <div class="wordbook-modal">
+            <div class="wordbook-modal-header">
+                <h3 style="margin:0; font-size:16px; color:var(--text-primary);">单词本</h3>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <div class="wordbook-search-wrapper">
+                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);opacity:0.5;">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="wordbook-search-input" placeholder="搜索单词或释义..." style="padding-left:28px;">
+                    </div>
+                    <select id="wordbook-filter-type" style="font-size:12px; padding:4px 8px; border:1px solid var(--border-subtle); border-radius:6px; background:var(--bg-card); color:var(--text-primary);">
+                        <option value="">全部类型</option>
+                        <option value="word">单词</option>
+                        <option value="phrase">词组</option>
+                        <option value="grammar">语法</option>
+                    </select>
+                    <select id="wordbook-filter-level" style="font-size:12px; padding:4px 8px; border:1px solid var(--border-subtle); border-radius:6px; background:var(--bg-card); color:var(--text-primary);">
+                        <option value="">全部等级</option>
+                        <option value="N1">N1</option>
+                        <option value="N2">N2</option>
+                        <option value="N3">N3</option>
+                        <option value="N4">N4</option>
+                        <option value="N5">N5</option>
+                    </select>
+                    <button id="wordbook-modal-close-btn" title="关闭" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);font-size:18px;padding:4px;">✕</button>
+                </div>
+            </div>
+            <div class="wordbook-modal-list" id="wordbook-modal-list">
+                <!-- JS 填充 -->
+            </div>
+            <div class="wordbook-modal-footer" id="wordbook-modal-footer">
+                <!-- JS 填充统计 -->
             </div>
         </div>
     </div>

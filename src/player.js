@@ -797,6 +797,7 @@ window.fetch = async function(url, options = {}) {
 //    any fetch calls during initialization are intercepted.
 // ============================================================
 import '../../lrc-toolkit/frontend/js/state.js';
+import '../../lrc-toolkit/frontend/js/wordbook.js';
 import '../../lrc-toolkit/frontend/js/export.js';
 import '../../lrc-toolkit/frontend/js/study-list.js';
 import '../../lrc-toolkit/frontend/js/app.js';
@@ -1153,6 +1154,9 @@ async function loadFilesFromUrlParams() {
                 if (window.mediaEngine) {
                     window.mediaEngine.loadMedia(objectUrl, file.name, file, false);
                 }
+                // 更新 #media-title 为文件名（去扩展名）
+                const titleEl = document.getElementById('media-title');
+                if (titleEl) titleEl.textContent = file.name.replace(/\.[^/.]+$/, '');
             } else if (fileInfo.type === 'subtitle') {
                 const text = await file.text();
                 const ext = '.' + file.name.split('.').pop().toLowerCase();
@@ -1177,14 +1181,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const { mediaUrl, mediaType, fileName } = message.data;
         if (mediaUrl && window.mediaEngine) {
             window.mediaEngine.loadMedia(mediaUrl, fileName || 'Media', null, false);
+            // 更新 #media-title
+            if (fileName) {
+                const titleEl = document.getElementById('media-title');
+                if (titleEl) titleEl.textContent = fileName.replace(/\.[^/.]+$/, '');
+            }
         }
         sendResponse({ success: true });
     }
     if (message.action === 'LOAD_SUBTITLE') {
         if (message.data && window.loadSubtitlesFromAPI) {
             const data = message.data;
-            if (Array.isArray(data) && data.length > 0 && data[0].startTime !== undefined) {
-                // Already parsed subtitle array - convert to text format for loadSubtitlesFromAPI
+            // 兼容 startTime 和 timestamp 两种属性名
+            if (Array.isArray(data) && data.length > 0 && (data[0].startTime !== undefined || data[0].timestamp !== undefined)) {
                 const text = data.map(d => d.text).join('\n');
                 window.loadSubtitlesFromAPI(text, 'srt', 'auto', {});
             }
@@ -1896,6 +1905,9 @@ function setupLoadButton() {
             if (fileMedia) {
                 const mediaUrl = URL.createObjectURL(fileMedia);
                 if (window.mediaEngine) window.mediaEngine.loadMedia(mediaUrl, fileMedia.name, null, false);
+                // 更新 #media-title 为文件名（去扩展名），供收藏时使用
+                const titleEl = document.getElementById('media-title');
+                if (titleEl) titleEl.textContent = fileMedia.name.replace(/\.[^/.]+$/, '');
             } else if (_cloudMediaFile) {
                 if (!_openListClient) await initOpenListClient();
                 // Build the full path: use item.path if available, otherwise construct from parent + name
@@ -2246,6 +2258,8 @@ async function initYouTubeMode() {
 
         // Replace window.mediaEngine with YouTube engine
         window.mediaEngine = ytMediaEngine;
+        // 标记 YouTube 模式，供 _detectMediaTypeForTooltip 识别
+        document.body.classList.add('youtube-mode');
 
         // Apply migrated subtitle data
         window.subtitlesData = migratedState.subtitlesData;

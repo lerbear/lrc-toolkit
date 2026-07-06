@@ -1,4 +1,5 @@
 import { OpenListClient } from './modules/openlist-client.js';
+import '../../lrc-toolkit/frontend/js/wordbook.js';
 
 const STORAGE_KEY = 'lrc_toolkit_settings';
 
@@ -92,6 +93,7 @@ async function init() {
     initDictionary();
     initLocalView(settings);
     initData();
+    initWordbook();
     initAbout();
 }
 
@@ -842,6 +844,170 @@ function initData() {
 }
 
 function initAbout() {
+}
+
+// ============================================================
+// 单词本
+// ============================================================
+function initWordbook() {
+    // 等待 Wordbook 初始化完成
+    if (window.Wordbook && window.Wordbook._ready) {
+        window.Wordbook._ready.then(() => {
+            renderWordbookOptions();
+        });
+    }
+
+    // 搜索和筛选
+    const searchInput = document.getElementById('wordbook-options-search');
+    const filterType = document.getElementById('wordbook-options-filter-type');
+    const filterLevel = document.getElementById('wordbook-options-filter-level');
+
+    if (searchInput) searchInput.addEventListener('input', renderWordbookOptions);
+    if (filterType) filterType.addEventListener('change', renderWordbookOptions);
+    if (filterLevel) filterLevel.addEventListener('change', renderWordbookOptions);
+
+    // 导出按钮
+    const exportCsvBtn = document.getElementById('wordbook-export-csv-options-btn');
+    const exportAnkiBtn = document.getElementById('wordbook-export-anki-options-btn');
+    const clearAllBtn = document.getElementById('wordbook-clear-all-btn');
+
+    if (exportCsvBtn) exportCsvBtn.addEventListener('click', () => window.exportWordbook?.('csv'));
+    if (exportAnkiBtn) exportAnkiBtn.addEventListener('click', () => window.exportWordbook?.('anki'));
+    if (clearAllBtn) clearAllBtn.addEventListener('click', async () => {
+        if (!confirm('确定要清空所有收藏吗？此操作不可撤销。')) return;
+        if (!window.Wordbook) return;
+        const all = Wordbook.getAllBookmarks();
+        for (const b of all) {
+            await Wordbook.removeBookmark(b.word);
+        }
+        renderWordbookOptions();
+    });
+
+    // 监听变更
+    document.addEventListener('wordbook:changed', renderWordbookOptions);
+
+    // 跨页面监听：player.html 收藏后刷新本页面缓存
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+        chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+            if (message.type === 'WORDBOOK_CHANGED') {
+                if (window.Wordbook && window.Wordbook.refresh) {
+                    window.Wordbook.refresh().then(() => {
+                        renderWordbookOptions();
+                    });
+                }
+            }
+        });
+    }
+}
+
+function renderWordbookOptions() {
+    if (!window.Wordbook) return;
+
+    const stats = Wordbook.getStats();
+    const mediaTypeIcons = { video: '🎬', audio: '🎵', text: '📄' };
+
+    // 统计概览
+    const statsEl = document.getElementById('wordbook-options-stats');
+    if (statsEl) {
+        const statCards = [
+            { label: '总词汇', value: stats.total, icon: '📖' },
+            { label: '视频来源', value: stats.byMediaType.video || 0, icon: '🎬' },
+            { label: '音频来源', value: stats.byMediaType.audio || 0, icon: '🎵' },
+            { label: '文本来源', value: stats.byMediaType.text || 0, icon: '📄' },
+        ];
+        statsEl.innerHTML = statCards.map(c => `
+            <div style="background:var(--bg-secondary); border-radius:8px; padding:12px; text-align:center;">
+                <div style="font-size:20px; margin-bottom:4px;">${c.icon}</div>
+                <div style="font-size:20px; font-weight:700; color:var(--text-primary);">${c.value}</div>
+                <div style="font-size:11px; color:var(--text-secondary);">${c.label}</div>
+            </div>
+        `).join('');
+    }
+
+    // 词汇列表
+    const listEl = document.getElementById('wordbook-options-list');
+    const footerEl = document.getElementById('wordbook-options-footer');
+    if (!listEl) return;
+
+    let bookmarks = Wordbook.getAllBookmarks();
+
+    // 筛选
+    const searchInput = document.getElementById('wordbook-options-search');
+    const filterType = document.getElementById('wordbook-options-filter-type');
+    const filterLevel = document.getElementById('wordbook-options-filter-level');
+
+    const search = searchInput?.value?.trim()?.toLowerCase() || '';
+    const type = filterType?.value || '';
+    const level = filterLevel?.value || '';
+
+    if (search) {
+        bookmarks = bookmarks.filter(b =>
+            b.word.toLowerCase().includes(search) ||
+            b.reading.toLowerCase().includes(search) ||
+            b.meaning.toLowerCase().includes(search)
+        );
+    }
+    if (type) bookmarks = bookmarks.filter(b => b.type === type);
+    if (level) bookmarks = bookmarks.filter(b => b.level === level);
+
+    bookmarks.sort((a, b) => b.createdAt - a.createdAt);
+
+    if (bookmarks.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-tertiary);">还没有收藏任何词汇</div>';
+    } else {
+        const typeLabels = { 'word': '单词', 'phrase': '词组', 'grammar': '语法', 'structure': '语法' };
+        listEl.innerHTML = bookmarks.map(b => {
+            const sourcesHtml = b.sources.map(s => {
+                const icon = mediaTypeIcons[s.mediaType] || '📄';
+                const time = s.timestamp != null ? ` (${_formatTimestamp(s.timestamp)})` : '';
+                const context = s.contextSentence ? ` "${s.contextSentence.substring(0, 40)}${s.contextSentence.length > 40 ? '...' : ''}"` : '';
+                return `<div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-tertiary); padding:2px 0;">
+                    <span>${icon}</span>
+                    <span>${s.mediaTitle}${time}</span>
+                    ${context ? `<span style="font-style:italic;">${context}</span>` : ''}
+                </div>`;
+            }).join('');
+
+            const typeLabel = typeLabels[b.type] || b.type;
+            return `<div style="padding:12px 0; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:flex-start;">
+                <div style="flex:1;">
+                    <div style="display:flex; align-items:baseline; gap:6px; margin-bottom:4px;">
+                        <span style="font-weight:600; font-size:15px; color:var(--text-primary);">${b.word}</span>
+                        ${b.reading ? `<span style="color:var(--text-secondary); font-size:0.9em;">${b.reading}</span>` : ''}
+                        <span style="font-size:10px; padding:2px 6px; border-radius:10px; background:#e0e7ff; color:#4f46e5; font-weight:600;">${typeLabel}</span>
+                        ${b.level ? `<span style="font-size:10px; padding:2px 6px; border-radius:10px; background:#f3f4f6; color:#6b7280; font-weight:600;">${b.level}</span>` : ''}
+                    </div>
+                    <div style="font-size:13px; color:var(--text-secondary); margin-bottom:6px; line-height:1.4;">${(b.meaning || '').replace(/\n/g, '<br>')}</div>
+                    ${b.sources.length > 0 ? `<div style="padding-top:6px; border-top:1px dashed var(--border-subtle);">${sourcesHtml}</div>` : ''}
+                </div>
+                <button data-remove-word="${b.word}" title="移除收藏" style="background:none; border:none; cursor:pointer; color:var(--text-tertiary); padding:4px 8px; font-size:16px; transition:color 0.2s;">✕</button>
+            </div>`;
+        }).join('');
+
+        // 绑定删除按钮
+        listEl.querySelectorAll('[data-remove-word]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const word = btn.getAttribute('data-remove-word');
+                if (!word || !confirm(`确定要移除「${word}」吗？`)) return;
+                await Wordbook.removeBookmark(word);
+                renderWordbookOptions();
+            });
+            btn.addEventListener('mouseenter', () => { btn.style.color = '#ef4444'; });
+            btn.addEventListener('mouseleave', () => { btn.style.color = 'var(--text-tertiary)'; });
+        });
+    }
+
+    if (footerEl) {
+        footerEl.innerHTML = `<span>共 ${bookmarks.length} 词</span><span>总计 ${stats.total} 词已收藏</span>`;
+    }
+}
+
+function _formatTimestamp(ms) {
+    if (ms == null) return '';
+    const s = Math.floor(ms / 1000);
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${m}:${sec.toString().padStart(2, '0')}`;
 }
 
 document.addEventListener('DOMContentLoaded', init);

@@ -1,3 +1,5 @@
+import * as LearningDB from './modules/learning-db.js';
+
 const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen.html';
 let creating = null;
 
@@ -130,12 +132,57 @@ async function setupOffscreenDocument() {
 }
 
 // ============================================================
+// 学习数据 TTL 自动清理
+// ============================================================
+async function setupLearningTTL() {
+    await chrome.alarms.create('learning-ttl', { periodInMinutes: 1440 });
+    try {
+        await LearningDB.init();
+        const result = await chrome.storage.local.get('lrc_toolkit_settings');
+        const learning = result.lrc_toolkit_settings?.learning;
+        const ttlEnabled = learning?.ttlEnabled !== false;
+        const ttlDays = learning?.ttlDays || 30;
+        if (ttlEnabled) {
+            const deleted = await LearningDB.cleanExpiredCues(ttlDays);
+            if (deleted > 0) console.log('[LRC Toolkit] TTL cleaned', deleted, 'parsed_cues');
+        }
+    } catch (e) {
+        console.warn('[LRC Toolkit] Learning TTL setup failed:', e);
+    }
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name !== 'learning-ttl') return;
+    (async () => {
+        try {
+            await LearningDB.init();
+            const result = await chrome.storage.local.get('lrc_toolkit_settings');
+            const learning = result.lrc_toolkit_settings?.learning;
+            const ttlEnabled = learning?.ttlEnabled !== false;
+            const ttlDays = learning?.ttlDays || 30;
+            if (ttlEnabled) {
+                const deleted = await LearningDB.cleanExpiredCues(ttlDays);
+                console.log('[LRC Toolkit] TTL alarm cleaned', deleted, 'parsed_cues');
+            }
+        } catch (e) {
+            console.warn('[LRC Toolkit] Learning TTL alarm failed:', e);
+        }
+    })();
+});
+
+// ============================================================
 // 初始化
 // ============================================================
 chrome.runtime.onInstalled.addListener(() => {
     console.log('[LRC Toolkit] Extension installed');
     // 安装时初始化 UA 规则
     refreshUARulesFromStorage();
+    // 安装时启动学习数据 TTL
+    setupLearningTTL();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+    setupLearningTTL();
 });
 
 // 显式禁用侧边栏自动打开，确保 popup 正常显示

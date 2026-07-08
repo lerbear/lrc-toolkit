@@ -10,6 +10,7 @@
     "scripting",
     "tabs",
     "storage",
+    "alarms",
     "declarativeNetRequest",
     "declarativeNetRequestFeedback"
   ],
@@ -32,7 +33,24 @@
     "https://u.y.qq.com/*",
     "https://c.y.qq.com/*",
     "https://y.qq.com/*",
-    "https://*.y.qq.com/*"
+    "https://*.y.qq.com/*",
+    "http://songsearch.kugou.com/*",
+    "https://songsearch.kugou.com/*",
+    "https://www.kugou.com/*",
+    "https://wwwapi.kugou.com/*",
+    "http://www.kugou.com/*",
+    "http://m.kugou.com/*",
+    "https://m.kugou.com/*",
+    "http://krcs.kugou.com/*",
+    "https://krcs.kugou.com/*",
+    "http://lyrics.kugou.com/*",
+    "https://lyrics.kugou.com/*",
+    "http://imge.kugou.com/*",
+    "https://imge.kugou.com/*",
+    "https://trackercdn.kugou.com/*",
+    "https://trackercdnbj.kugou.com/*",
+    "http://*.kugou.com/*",
+    "https://*.kugou.com/*"
   ],
   "background": {
     "service_worker": "src/background.js",

@@ -85,6 +85,15 @@
                     <span>单词本</span>
                 </button>
 
+                <button class="nav-item" data-section="recent">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <span>最近观看</span>
+                </button>
+
                 <button class="nav-item" data-section="about">
                     <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -678,6 +687,17 @@
                 </div>
             </div>
 
+            <div class="section" id="section-recent">
+                <h2 class="section-title">最近观看</h2>
+                <p class="section-desc">最近播放过的媒体，点击恢复</p>
+
+                <div class="setting-card">
+                    <div id="opt-recent-watch-list">
+                        <div style="font-size:13px;color:var(--text-secondary);padding:10px 0;">暂无学习记录</div>
+                    </div>
+                </div>
+            </div>
+
             <div class="section" id="section-data">
                 <h2 class="section-title">数据与缓存</h2>
                 <p class="section-desc">管理插件数据和存储空间</p>
@@ -735,6 +755,14 @@
                         </div>
                         <button class="btn-danger" id="opt-btn-clear-all-cache">全部清理</button>
                     </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">学习解析缓存</div>
+                            <div class="setting-hint">清理解析后的字幕数据，不影响配对和学习记录</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-learning-cues">清理</button>
+                    </div>
                 </div>
 
                 <div class="setting-card">
@@ -763,6 +791,49 @@
                             <div class="setting-hint">恢复所有设置到默认值（不会清理缓存）</div>
                         </div>
                         <button class="btn-danger" id="opt-btn-reset-settings">重置</button>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">学习记录管理</h3>
+                    <p class="card-desc">管理配对、记录和自动清理策略</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">未访问自动清理解析缓存</div>
+                            <div class="setting-hint">后台每天检查一次，自动清理过期数据</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="opt-learning-ttl-enabled" checked>
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">自动清理天数</div>
+                            <div class="setting-hint">未访问超过此天数的解析缓存会被清理</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="number" id="opt-learning-ttl-days" min="1" max="365" value="30" style="width:80px;">
+                            <span>天</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">删除全部学习记录</div>
+                            <div class="setting-hint">仅清播放记录，保留配对</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-learning-records">删除</button>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">删除全部配对</div>
+                            <div class="setting-hint">同时清空配对和播放记录（不可恢复）</div>
+                        </div>
+                        <button class="btn-danger" id="opt-btn-clear-learning-pairings">删除</button>
                     </div>
                 </div>
             </div>

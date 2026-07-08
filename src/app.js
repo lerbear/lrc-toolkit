@@ -3,6 +3,7 @@ import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS }
 import { DictManager } from './modules/dict-manager.js';
 import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
 import { OpenListClient } from './modules/openlist-client.js';
+import * as LearningDB from './modules/learning-db.js';
 import '../../lrc-toolkit/frontend/js/wordbook.js';
 
 // ============================================================
@@ -241,8 +242,10 @@ const localMediaEngine = {
     _muted: false,
     _playbackRate: 1,
     _mediaLoaded: false,
+    _currentSourceId: null,
+    _lastRecordFlushAt: 0,
 
-    loadMedia(url, mediaType) {
+    loadMedia(url, mediaType, sourceInfo) {
         this.cleanup();
         const tag = (mediaType === 'video') ? 'video' : 'audio';
         const el = document.createElement(tag);
@@ -253,13 +256,40 @@ const localMediaEngine = {
         this._element = el;
         this._mediaLoaded = false;
 
+        this._currentSourceId = null;
+        this._lastRecordFlushAt = 0;
+        if (sourceInfo) {
+            LearningDB.findOrCreatePairing(sourceInfo)
+                .then(pairing => { this._currentSourceId = pairing.source_id; })
+                .catch(e => console.warn('[LearningDB] findOrCreatePairing failed:', e));
+        }
+
         el.addEventListener('loadedmetadata', () => {
             this._duration = el.duration || 0;
             this._mediaLoaded = true;
             updateMediaInfo();
+            if (this._currentSourceId) {
+                LearningDB.putRecord({
+                    source_id: this._currentSourceId,
+                    duration: this._duration,
+                    increment_play: true,
+                }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
+                setTimeout(renderRecentWatchList, 1500);
+            }
         });
         el.addEventListener('timeupdate', () => {
             this._currentTime = el.currentTime || 0;
+            if (this._currentSourceId) {
+                const now = Date.now();
+                if (now - this._lastRecordFlushAt >= 5000) {
+                    this._lastRecordFlushAt = now;
+                    LearningDB.putRecord({
+                        source_id: this._currentSourceId,
+                        position: this._currentTime,
+                        duration: this._duration,
+                    }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
+                }
+            }
         });
         el.addEventListener('play', () => {
             this._paused = false;
@@ -356,6 +386,15 @@ const localMediaEngine = {
     },
 
     cleanup() {
+        if (this._currentSourceId && this._currentTime > 0) {
+            LearningDB.putRecord({
+                source_id: this._currentSourceId,
+                position: this._currentTime,
+                duration: this._duration,
+            }).catch(e => console.warn('[LearningDB] final flush failed:', e));
+        }
+        this._currentSourceId = null;
+        this._lastRecordFlushAt = 0;
         if (this._element) {
             this._element.pause();
             this._element.src = '';
@@ -377,6 +416,16 @@ const localMediaEngine = {
         this._mediaLoaded = false;
     },
 };
+
+window.addEventListener('pagehide', () => {
+    if (localMediaEngine._currentSourceId && localMediaEngine._currentTime > 0) {
+        LearningDB.putRecord({
+            source_id: localMediaEngine._currentSourceId,
+            position: localMediaEngine._currentTime,
+            duration: localMediaEngine._duration,
+        }).catch(() => {});
+    }
+});
 
 // ============================================================
 // Active Engine Switching
@@ -5049,6 +5098,101 @@ const state = {
 };
 
 // ============================================================
+// 最近观看 UI
+// ============================================================
+function _escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function renderRecentWatchList() {
+    const container = document.getElementById('recent-watch-list');
+    if (!container) return;
+    try {
+        await LearningDB.init();
+        const records = await LearningDB.listRecords({ limit: 10 });
+        if (records.length === 0) {
+            container.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);padding:10px 0;">暂无学习记录</div>';
+            return;
+        }
+        const html = await Promise.all(records.map(async (rec) => {
+            const pairing = await LearningDB.getPairing(rec.source_id);
+            const title = pairing?.source_meta?.title || rec.source_id;
+            const position = rec.position || 0;
+            const updated = new Date((pairing?.updated_at || rec.last_played_at) * 1000);
+            const updatedStr = updated.toLocaleString();
+            return `
+                <div class="recent-watch-item" data-source-id="${_escapeHtml(rec.source_id)}"
+                     style="padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer;">
+                    <div style="font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_escapeHtml(title)}</div>
+                    <div style="font-size:12px;color:var(--text-secondary);display:flex;justify-content:space-between;margin-top:4px;">
+                        <span>上次看到 ${formatTime(position)}</span>
+                        <span>${updatedStr}</span>
+                    </div>
+                </div>
+            `;
+        }));
+        container.innerHTML = html.join('');
+        container.querySelectorAll('.recent-watch-item').forEach(el => {
+            el.addEventListener('click', () => openRecentItem(el.dataset.sourceId));
+        });
+    } catch (e) {
+        console.warn('[LearningDB] renderRecentWatchList failed:', e);
+    }
+}
+
+async function openRecentItem(source_id) {
+    try {
+        const rec = await LearningDB.getRecord(source_id);
+        const pairing = await LearningDB.getPairing(source_id);
+        if (!pairing || !pairing.video_ref) {
+            console.warn('[LearningDB] No pairing/video_ref for', source_id);
+            return;
+        }
+        const seekTo = rec?.position || 0;
+        const videoRef = pairing.video_ref;
+
+        if (pairing.source_type === LearningDB.SOURCE_TYPES.YOUTUBE) {
+            const videoId = pairing.source_id.replace(/^yt:/, '');
+            chrome.tabs.create({ url: `https://youtu.be/${videoId}` });
+            return;
+        }
+
+        let mediaUrl = null;
+        const fileName = pairing.source_meta?.title || 'Media';
+
+        if (videoRef.type === 'object_url') {
+            alert('请重新导入本地文件以恢复配对（句柄自动恢复功能将在 Phase 3 实现）');
+            return;
+        } else if (videoRef.type === 'url') {
+            mediaUrl = videoRef.url;
+        } else if (videoRef.type === 'openlist_path') {
+            alert('请通过"加载"按钮重新打开 OpenList 文件');
+            return;
+        }
+
+        if (mediaUrl) {
+            chrome.runtime.sendMessage({
+                action: 'LOAD_MEDIA',
+                data: {
+                    mediaUrl,
+                    mediaType: 'auto',
+                    fileName,
+                    sourceInfo: {
+                        source_type: pairing.source_type,
+                        source_id: pairing.source_id,
+                        source_meta: pairing.source_meta,
+                        video_ref: pairing.video_ref,
+                    },
+                    seekTo,
+                }
+            });
+        }
+    } catch (e) {
+        console.error('[LearningDB] openRecentItem failed:', e);
+    }
+}
+
+// ============================================================
 // DOMContentLoaded - Main Initialization
 // ============================================================
 
@@ -5061,6 +5205,84 @@ window.toggleSearchBox = toggleSearchBox;
 window.toggleFocusMode = toggleFocusMode;
 window.toggleFilterSection = toggleFilterSection;
 window.toggleChapterFilterMode = toggleChapterFilterMode;
+
+// ============================================================
+// Phase 3: 配对恢复（OpenList / URL 类型）
+// 暴露到 window 供 player.js 的 LOAD_RESTORE 调用
+// ============================================================
+window.restoreOpenlistPairing = async function(pairing, seekTo = 0) {
+    try {
+        const result = await chrome.storage.local.get('lrc_toolkit_settings');
+        const openlistUrl = result.lrc_toolkit_settings?.localView?.openlistUrl;
+        if (!openlistUrl) {
+            alert('请先在"设置 → 本地观看"中配置 OpenList 服务地址');
+            return false;
+        }
+
+        if (!window._openListClient) {
+            const { OpenListClient } = await import('./modules/openlist-client.js');
+            window._openListClient = new OpenListClient(openlistUrl);
+            const username = result.lrc_toolkit_settings?.localView?.openlistUsername || '';
+            const password = result.lrc_toolkit_settings?.localView?.openlistPassword || '';
+            if (username) {
+                try { await window._openListClient.login(username, password); }
+                catch (e) { console.warn('[Restore] OpenList login failed:', e); }
+            }
+        }
+
+        const mediaPath = pairing.video_ref?.path;
+        if (!mediaPath) {
+            alert('该配对缺少 OpenList 路径信息');
+            return false;
+        }
+
+        const detail = await window._openListClient.getFileDetail(mediaPath);
+        let rawUrl = detail?.data?.raw_url || detail?.data?.url;
+        if (!rawUrl) {
+            alert('OpenList 获取文件链接失败（文件可能已移动）');
+            return false;
+        }
+
+        // 百度 CDN / OpenList 重定向解析
+        const baiduPatterns = ['baidupcs.com', 'pcs.baidu.com', 'pan.baidu.com'];
+        const isOpenListRedirect = rawUrl.includes('127.0.0.1') || rawUrl.includes('localhost');
+        if (isOpenListRedirect || baiduPatterns.some(p => rawUrl.includes(p))) {
+            try {
+                const resolvedUrl = await new Promise((resolve, reject) => {
+                    chrome.runtime.sendMessage({
+                        type: 'RESOLVE_REDIRECT',
+                        url: rawUrl,
+                    }, (response) => {
+                        if (response?.error) reject(new Error(response.error));
+                        else resolve(response?.url || rawUrl);
+                    });
+                });
+                if (resolvedUrl && resolvedUrl !== rawUrl) {
+                    rawUrl = resolvedUrl;
+                }
+            } catch (e) {
+                console.warn('[Restore] Failed to resolve redirect:', e);
+            }
+        }
+
+        if (typeof window.loadMediaWithLearning !== 'function') {
+            alert('player.html 未加载完成，请稍后重试');
+            return false;
+        }
+
+        window.loadMediaWithLearning(rawUrl, pairing.source_meta?.title || 'Media', null, {
+            source_type: pairing.source_type,
+            source_id: pairing.source_id,
+            source_meta: pairing.source_meta,
+            video_ref: pairing.video_ref,
+        }, false, seekTo);
+        return true;
+    } catch (e) {
+        console.error('[Restore] restoreOpenlistPairing failed:', e);
+        alert('OpenList 恢复失败: ' + e.message);
+        return false;
+    }
+};
 
 document.addEventListener('DOMContentLoaded', () => {
     console.log('[LRC Toolkit] Side Panel DOMContentLoaded');
@@ -5267,6 +5489,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     loadAndApplyOptionsSettings();
+
+    renderRecentWatchList();
 
     const fullscreenBtn = document.getElementById('fullscreen-btn');
     if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);

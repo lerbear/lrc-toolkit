@@ -1,4 +1,5 @@
 import { OpenListClient } from './modules/openlist-client.js';
+import * as LearningDB from './modules/learning-db.js';
 import '../../lrc-toolkit/frontend/js/wordbook.js';
 
 const STORAGE_KEY = 'lrc_toolkit_settings';
@@ -47,6 +48,10 @@ const DEFAULT_SETTINGS = {
         baiduReferer: 'https://pan.baidu.com/',
         baiduCustomDomains: false,
         baiduCDNDomains: DEFAULT_BAIDU_CDN_DOMAINS,
+    },
+    learning: {
+        ttlEnabled: true,
+        ttlDays: 30,
     }
 };
 
@@ -95,6 +100,151 @@ async function init() {
     initData();
     initWordbook();
     initAbout();
+    initLearningSection();
+}
+
+async function initLearningSection() {
+    try {
+        await LearningDB.init();
+
+        const ttlEnabled = document.getElementById('opt-learning-ttl-enabled');
+        const ttlDays = document.getElementById('opt-learning-ttl-days');
+        const btnClearCues = document.getElementById('opt-btn-clear-learning-cues');
+        const btnClearRecords = document.getElementById('opt-btn-clear-learning-records');
+        const btnClearPairings = document.getElementById('opt-btn-clear-learning-pairings');
+
+        if (!ttlEnabled) return;
+
+        const result = await chrome.storage.local.get(STORAGE_KEY);
+        const learning = result[STORAGE_KEY]?.learning || { ttlEnabled: true, ttlDays: 30 };
+        ttlEnabled.checked = learning.ttlEnabled !== false;
+        ttlDays.value = learning.ttlDays || 30;
+
+        async function saveLearning() {
+            const all = await chrome.storage.local.get(STORAGE_KEY);
+            const s = all[STORAGE_KEY] || {};
+            s.learning = { ttlEnabled: ttlEnabled.checked, ttlDays: parseInt(ttlDays.value) || 30 };
+            await chrome.storage.local.set({ [STORAGE_KEY]: s });
+        }
+        ttlEnabled.addEventListener('change', saveLearning);
+        ttlDays.addEventListener('change', saveLearning);
+
+        if (btnClearCues) {
+            btnClearCues.addEventListener('click', async () => {
+                if (!confirm('确定清理解析缓存吗？不影响配对和学习记录。')) return;
+                try {
+                    await LearningDB.clearAllParsedCues();
+                    alert('解析缓存已清理');
+                } catch (e) { alert('清理失败: ' + e.message); }
+            });
+        }
+
+        if (btnClearRecords) {
+            btnClearRecords.addEventListener('click', async () => {
+                if (!confirm('确定删除全部学习记录吗？保留配对，仅清播放记录。')) return;
+                try {
+                    await LearningDB.clearAllRecords();
+                    alert('学习记录已删除');
+                    await renderRecentWatchList();
+                } catch (e) { alert('删除失败: ' + e.message); }
+            });
+        }
+
+        if (btnClearPairings) {
+            btnClearPairings.addEventListener('click', async () => {
+                if (!confirm('确定删除全部配对吗？\n\n这会同时删除所有配对和播放记录，不可恢复。')) return;
+                try {
+                    await LearningDB.clearAllPairings();
+                    alert('全部配对已删除');
+                    await renderRecentWatchList();
+                } catch (e) { alert('删除失败: ' + e.message); }
+            });
+        }
+
+        await renderRecentWatchList();
+    } catch (e) {
+        console.error('[Options] initLearningSection failed:', e);
+    }
+}
+
+function _escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function _formatTime(seconds) {
+    if (!seconds || seconds < 0) return '0:00';
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+async function renderRecentWatchList() {
+    const container = document.getElementById('opt-recent-watch-list');
+    if (!container) return;
+    try {
+        const records = await LearningDB.listRecords({ limit: 10 });
+        if (records.length === 0) {
+            container.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);padding:10px 0;">暂无学习记录</div>';
+            return;
+        }
+        const html = await Promise.all(records.map(async (rec) => {
+            const pairing = await LearningDB.getPairing(rec.source_id);
+            const title = pairing?.source_meta?.title || rec.source_id;
+            const position = rec.position || 0;
+            const updated = new Date((pairing?.updated_at || rec.last_played_at) * 1000);
+            const updatedStr = updated.toLocaleString();
+            const typeLabel = pairing?.source_type ? `[${pairing.source_type}] ` : '';
+            return `
+                <div class="setting-row" data-source-id="${_escapeHtml(rec.source_id)}"
+                     style="cursor:pointer;align-items:flex-start;">
+                    <div class="setting-info">
+                        <div class="setting-label">${_escapeHtml(typeLabel + title)}</div>
+                        <div class="setting-hint">上次看到 ${_formatTime(position)} · ${updatedStr}</div>
+                    </div>
+                    <button class="btn-secondary" style="font-size:12px;padding:4px 10px;">打开</button>
+                </div>
+            `;
+        }));
+        container.innerHTML = html.join('');
+        container.querySelectorAll('[data-source-id]').forEach(el => {
+            el.addEventListener('click', () => openRecentItem(el.dataset.sourceId));
+        });
+    } catch (e) {
+        console.warn('[Options] renderRecentWatchList failed:', e);
+        container.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);padding:10px 0;">加载失败</div>';
+    }
+}
+
+async function openRecentItem(source_id) {
+    try {
+        const pairing = await LearningDB.getPairing(source_id);
+        if (!pairing) {
+            alert('该记录的配对信息不存在');
+            return;
+        }
+
+        // YouTube 直接开新标签（YouTube 原生有"继续观看"功能）
+        if (pairing.source_type === LearningDB.SOURCE_TYPES.YOUTUBE) {
+            const videoId = pairing.source_id.replace(/^yt:/, '');
+            chrome.tabs.create({ url: `https://youtu.be/${videoId}` });
+            return;
+        }
+
+        // 其他类型统一通过 player.html 的 LOAD_RESTORE 流程恢复
+        const playerUrl = chrome.runtime.getURL('src/player.html');
+        await chrome.tabs.create({ url: playerUrl });
+        setTimeout(() => {
+            chrome.runtime.sendMessage({
+                action: 'LOAD_RESTORE',
+                data: { source_id }
+            }).catch(() => {
+                alert('player.html 未就绪，请稍后重试');
+            });
+        }, 800);
+    } catch (e) {
+        console.error('[Options] openRecentItem failed:', e);
+        alert('打开失败: ' + e.message);
+    }
 }
 
 function initNavigation() {

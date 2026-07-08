@@ -226,6 +226,7 @@
                         <div class="music-source-tabs">
                             <button class="music-source-tab active" data-source="netease">网易云音乐</button>
                             <button class="music-source-tab" data-source="qq">QQ音乐</button>
+                            <button class="music-source-tab" data-source="kugou">酷狗音乐</button>
                         </div>
                         <div class="music-search-box">
                             <input type="text" id="music-search-input" placeholder="搜索歌曲、歌手..." class="welcome-overlay-input">
@@ -233,6 +234,24 @@
                         </div>
                         <div class="music-search-results" id="music-search-results">
                             <div class="music-search-placeholder">输入关键词搜索歌曲</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="welcome-overlay" id="overlay-cross-lyric" style="display:none;">
+                <div class="welcome-overlay-card welcome-overlay-card-wide">
+                    <div class="welcome-overlay-header">
+                        <h3>拼拼乐 · 从其他平台获取逐字歌词</h3>
+                        <button class="welcome-overlay-close" data-overlay-close>&times;</button>
+                    </div>
+                    <div class="music-search-container">
+                        <div class="cross-lyric-tip">当前歌曲缺少逐字歌词。从其他平台匹配同名歌曲，获取逐字歌词替换（时间轴可能略有偏差）。</div>
+                        <div class="music-search-box">
+                            <input type="text" id="cross-lyric-keyword" placeholder="歌曲名 歌手" class="welcome-overlay-input">
+                            <button id="cross-lyric-search-btn" class="welcome-overlay-confirm">搜索</button>
+                        </div>
+                        <div class="music-search-results" id="cross-lyric-results">
+                            <div class="music-search-placeholder">点击搜索匹配歌曲</div>
                         </div>
                     </div>
                 </div>

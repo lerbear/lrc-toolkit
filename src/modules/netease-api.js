@@ -5,9 +5,11 @@
  */
 
 const NETEASE_API = {
-  SEARCH: 'https://music.163.com/weapi/cloudsearch/get/web',
+  SEARCH: 'https://music.163.com/api/search/get/web',
+  SEARCH_WEAPI: 'https://music.163.com/weapi/cloudsearch/get/web',
   LYRIC: 'https://music.163.com/weapi/song/lyric',
   DETAIL: 'https://music.163.com/weapi/v3/song/detail',
+  SONG_DETAIL_API: 'https://music.163.com/api/song/detail',
   URL: 'https://music.163.com/weapi/song/enhance/player/url'
 };
 
@@ -127,7 +129,7 @@ async function prepareData(rawData) {
 /**
  * 发送 POST 请求
  */
-async function postRequest(url, data) {
+async function postRequest(url, data, signal) {
   const encryptedData = await prepareData(JSON.stringify(data));
   
   const formData = new URLSearchParams();
@@ -141,7 +143,8 @@ async function postRequest(url, data) {
       'Referer': 'https://music.163.com/',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     },
-    body: formData.toString()
+    body: formData.toString(),
+    signal
   });
   
   if (!response.ok) {
@@ -158,34 +161,88 @@ async function postRequest(url, data) {
  * @param {number} limit - 返回数量
  * @returns {Promise<Array>} 搜索结果
  */
-export async function searchSongs(keyword, type = 1, limit = 20) {
-  const data = {
-    csrf_token: '',
+export async function searchSongs(keyword, type = 1, limit = 20, signal) {
+  // 使用 /api/ 非加密接口（weapi 接口已被风控，返回 50000005）
+  const params = new URLSearchParams({
     s: keyword,
     type: type.toString(),
-    limit: limit.toString(),
-    offset: '0'
-  };
-  
-  const result = await postRequest(NETEASE_API.SEARCH, data);
-  
+    offset: '0',
+    limit: limit.toString()
+  });
+
+  const response = await fetch(`${NETEASE_API.SEARCH}?${params.toString()}`, {
+    method: 'GET',
+    headers: {
+      'Referer': 'https://music.163.com/',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    },
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+
+  const result = await response.json();
+
   if (result.code !== 200) {
     throw new Error(`Search failed: ${result.code}`);
   }
-  
-  if (!result.result || !result.result.songs) {
+
+  // /api/ 接口返回的结构与 weapi 略有不同
+  const songs = result.result?.songs || result.result;
+  if (!songs || !Array.isArray(songs)) {
     return [];
   }
-  
-  return result.result.songs.map(song => ({
+
+  const mapped = songs.map(song => ({
     id: song.id.toString(),
     name: song.name,
-    artists: song.ar?.map(a => a.name).join(', ') || '',
-    album: song.al?.name || '',
-    albumPic: song.al?.picUrl || '',
-    duration: song.dt || 0,
+    artists: song.artists?.map(a => a.name).join(', ') || '',
+    album: song.album?.name || '',
+    albumPic: song.album?.picUrl || '',
+    duration: song.duration || song.dt || 0,
     source: 'netease'
   }));
+
+  // /api/ 搜索不返回 picUrl，补充封面图
+  const songsWithoutPic = mapped.filter(s => !s.albumPic);
+  if (songsWithoutPic.length > 0) {
+    const pics = await fetchAlbumPics(songsWithoutPic.map(s => s.id));
+    songsWithoutPic.forEach(s => {
+      if (pics[s.id]) s.albumPic = pics[s.id];
+    });
+  }
+
+  return mapped;
+}
+
+/**
+ * 通过 /api/song/detail 批量补充封面图
+ * /api/ 搜索接口不返回 picUrl，需要额外请求补充
+ */
+async function fetchAlbumPics(songIds) {
+  try {
+    const response = await fetch(`${NETEASE_API.SONG_DETAIL_API}?ids=${encodeURIComponent(JSON.stringify(songIds.map(Number)))}`, {
+      method: 'GET',
+      headers: {
+        'Referer': 'https://music.163.com/',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+    if (!response.ok) return {};
+    const data = await response.json();
+    const pics = {};
+    if (data.code === 200 && data.songs) {
+      data.songs.forEach(s => {
+        const picUrl = s.album?.picUrl || s.album?.blurPicUrl || '';
+        if (picUrl) pics[s.id.toString()] = picUrl;
+      });
+    }
+    return pics;
+  } catch (e) {
+    return {};
+  }
 }
 
 /**

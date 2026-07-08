@@ -17,6 +17,126 @@ import { DictManager } from './modules/dict-manager.js';
 import { OpenListClient } from './modules/openlist-client.js';
 import * as NetEaseAPI from './modules/netease-api.js';
 import * as QQMusicAPI from './modules/qqmusic-api.js';
+import * as KugouAPI from './modules/kugou-api.js';
+import * as LearningDB from './modules/learning-db.js';
+
+// ============================================================
+// 0b. Media loading wrapper with LearningDB integration
+//     Calls the original mediaEngine.loadMedia(url, title, file, autoplay)
+//     then attaches LearningDB listeners to the native element.
+//     Optional seekTo (default null) auto-seeks after metadata loaded;
+//     if null, will query last record.position for auto-restore.
+// ============================================================
+function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, seekTo = null) {
+    // Call original loadMedia first (synchronous, creates nativeEl)
+    window.mediaEngine.loadMedia(url, title, file, autoplay);
+
+    if (!sourceInfo) return;
+
+    // Sync-set sourceId for immediate access (subtitle save in setupLoadButton needs it before async pairing resolves)
+    if (sourceInfo.source_id) {
+        window.mediaEngine._currentSourceId = sourceInfo.source_id;
+    }
+
+    // Async: resolve source_id and attach listeners
+    (async () => {
+        let sourceId = null;
+        try {
+            await LearningDB.init();
+            const pairing = await LearningDB.findOrCreatePairing(sourceInfo);
+            sourceId = pairing.source_id;
+            window.mediaEngine._currentSourceId = sourceId;
+        } catch (e) {
+            console.warn('[LearningDB] findOrCreatePairing failed:', e);
+            return;
+        }
+
+        // Auto-restore last position if seekTo not provided
+        let actualSeekTo = seekTo;
+        if (actualSeekTo == null) {
+            try {
+                const rec = await LearningDB.getRecord(sourceId);
+                actualSeekTo = rec?.position || 0;
+            } catch (e) {
+                console.warn('[LearningDB] getRecord for restore failed:', e);
+                actualSeekTo = 0;
+            }
+        }
+
+        const el = window.mediaEngine.nativeEl;
+        if (!el || !sourceId) return;
+
+        let lastFlush = 0;
+        el.addEventListener('loadedmetadata', () => {
+            LearningDB.putRecord({
+                source_id: sourceId,
+                duration: el.duration || 0,
+                increment_play: true,
+            }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
+
+            // Auto-seek to last position (or explicit seekTo)
+            if (actualSeekTo > 0 && typeof window.mediaEngine.seekTo === 'function') {
+                try { window.mediaEngine.seekTo(actualSeekTo); }
+                catch (e) { console.warn('[LearningDB] seekTo restore failed:', e); }
+            }
+
+            if (typeof renderRecentWatchList === 'function') {
+                setTimeout(renderRecentWatchList, 1500);
+            }
+        }, { once: true });
+        el.addEventListener('timeupdate', () => {
+            const now = Date.now();
+            if (now - lastFlush >= 5000) {
+                lastFlush = now;
+                LearningDB.putRecord({
+                    source_id: sourceId,
+                    position: el.currentTime || 0,
+                    duration: el.duration || 0,
+                }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
+            }
+        });
+    })();
+}
+
+// Expose to window for app.js restoreOpenlistPairing and options.js LOAD_RESTORE flow
+window.loadMediaWithLearning = loadMediaWithLearning;
+
+// Restore subtitles from parsed_cues cache (called by LOAD_RESTORE after media loads)
+async function restoreCachedSubtitles(pairing) {
+    try {
+        const subRef = pairing?.subtitle_ref;
+        if (!subRef?.cue_cache_id) return false;
+        const cached = await LearningDB.getParsedCues(subRef.cue_cache_id);
+        if (!cached?.cues?.lines?.length) return false;
+        if (typeof window._setSubtitlesData === 'function') {
+            window._setSubtitlesData(cached.cues.lines);
+        }
+        if (cached.cues.language) window.currentLanguage = cached.cues.language;
+        if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
+        if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+        const ws = document.getElementById('welcome-screen');
+        if (ws) ws.style.display = 'none';
+        console.log('[Restore] Subtitles restored from cache:', cached.cues.lines.length, 'lines');
+        return true;
+    } catch (e) {
+        console.warn('[Restore] Subtitle restore failed:', e);
+        return false;
+    }
+}
+window.restoreCachedSubtitles = restoreCachedSubtitles;
+
+// Flush final position when page is hidden/closed
+window.addEventListener('pagehide', () => {
+    const sid = window.mediaEngine?._currentSourceId;
+    const el = window.mediaEngine?.nativeEl;
+    if (sid && el && el.currentTime > 0) {
+        LearningDB.putRecord({
+            source_id: sid,
+            position: el.currentTime || 0,
+            duration: el.duration || 0,
+        }).catch(() => {});
+    }
+});
 
 const dictManager = new DictManager();
 
@@ -1152,7 +1272,17 @@ async function loadFilesFromUrlParams() {
                 const objectUrl = URL.createObjectURL(file);
                 const mediaType = isVideoFile(file.name) ? 'video' : 'audio';
                 if (window.mediaEngine) {
-                    window.mediaEngine.loadMedia(objectUrl, file.name, file, false);
+                    let sourceInfo = null;
+                    try {
+                        const fileHash = await LearningDB.computeFileHash(file);
+                        sourceInfo = {
+                            source_type: LearningDB.SOURCE_TYPES.LOCAL,
+                            source_id: fileHash,
+                            source_meta: { title: file.name },
+                            video_ref: { type: 'object_url' },
+                        };
+                    } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
+                    loadMediaWithLearning(objectUrl, file.name, file, sourceInfo, false);
                 }
                 // 更新 #media-title 为文件名（去扩展名）
                 const titleEl = document.getElementById('media-title');
@@ -1178,9 +1308,9 @@ async function loadFilesFromUrlParams() {
 // ============================================================
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'LOAD_MEDIA') {
-        const { mediaUrl, mediaType, fileName } = message.data;
+        const { mediaUrl, mediaType, fileName, sourceInfo, seekTo } = message.data;
         if (mediaUrl && window.mediaEngine) {
-            window.mediaEngine.loadMedia(mediaUrl, fileName || 'Media', null, false);
+            loadMediaWithLearning(mediaUrl, fileName || 'Media', null, sourceInfo, false, seekTo);
             // 更新 #media-title
             if (fileName) {
                 const titleEl = document.getElementById('media-title');
@@ -1188,6 +1318,119 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }
         }
         sendResponse({ success: true });
+    }
+
+    if (message.action === 'LOAD_RESTORE') {
+        const { source_id } = message.data;
+        (async () => {
+            try {
+                await LearningDB.init();
+                const rec = await LearningDB.getRecord(source_id);
+                const pairing = await LearningDB.getPairing(source_id);
+                if (!pairing) {
+                    sendResponse({ error: '配对不存在' });
+                    return;
+                }
+                const seekTo = rec?.position || 0;
+                const videoRef = pairing.video_ref || {};
+
+                if (pairing.source_type === LearningDB.SOURCE_TYPES.YOUTUBE) {
+                    const videoId = pairing.source_id.replace(/^yt:/, '');
+                    chrome.tabs.create({ url: `https://youtu.be/${videoId}` });
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                if (videoRef.type === 'openlist_path') {
+                    if (typeof window.restoreOpenlistPairing !== 'function') {
+                        sendResponse({ error: 'OpenList 恢复函数未加载' });
+                        return;
+                    }
+                    const ok = await window.restoreOpenlistPairing(pairing, seekTo);
+                    if (ok) {
+                        if (pairing.source_meta?.title) {
+                            const titleEl = document.getElementById('media-title');
+                            if (titleEl) titleEl.textContent = pairing.source_meta.title.replace(/\.[^/.]+$/, '');
+                        }
+                        await restoreCachedSubtitles(pairing);
+                    }
+                    sendResponse({ success: ok });
+                    return;
+                }
+
+                if (videoRef.type === 'url') {
+                    window.loadMediaWithLearning(
+                        videoRef.url,
+                        pairing.source_meta?.title || 'Media',
+                        null,
+                        {
+                            source_type: pairing.source_type,
+                            source_id: pairing.source_id,
+                            source_meta: pairing.source_meta,
+                            video_ref: pairing.video_ref,
+                        },
+                        false, seekTo
+                    );
+                    await restoreCachedSubtitles(pairing);
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                if (videoRef.type === 'object_url') {
+                    // Try to restore via FileSystemFileHandle
+                    const fileHash = pairing.source_id; // local: source_id = file_hash
+                    try {
+                        const handleRecord = await LearningDB.getHandleByHash(fileHash);
+                        if (handleRecord?.handle) {
+                            const handle = handleRecord.handle;
+                            // Check permission
+                            const perm = await handle.queryPermission({ mode: 'read' });
+                            if (perm !== 'granted') {
+                                const reqPerm = await handle.requestPermission({ mode: 'read' });
+                                if (reqPerm !== 'granted') {
+                                    alert('已拒绝文件访问授权。请点击"加载"按钮重新选择本地文件。');
+                                    sendResponse({ success: false });
+                                    return;
+                                }
+                            }
+                            const file = await handle.getFile();
+                            const objectUrl = URL.createObjectURL(file);
+
+                            // Update #media-title
+                            if (pairing.source_meta?.title) {
+                                const titleEl = document.getElementById('media-title');
+                                if (titleEl) titleEl.textContent = pairing.source_meta.title.replace(/\.[^/.]+$/, '');
+                                const statusEl = document.getElementById('media-local-status');
+                                if (statusEl) { statusEl.textContent = file.name; statusEl.classList.add('has-file'); }
+                            }
+
+                            window.loadMediaWithLearning(objectUrl, pairing.source_meta?.title || file.name, file, {
+                                source_type: pairing.source_type,
+                                source_id: pairing.source_id,
+                                source_meta: pairing.source_meta,
+                                video_ref: pairing.video_ref,
+                            }, false, seekTo);
+                            await restoreCachedSubtitles(pairing);
+                            sendResponse({ success: true });
+                            return;
+                        }
+                    } catch (err) {
+                        console.warn('[Player] Handle restore failed, fallback to manual:', err);
+                    }
+                    // Fallback: prompt user to re-select file
+                    // loadMediaWithLearning will auto-restore position by matching source_id
+                    alert('请点击"加载"按钮重新选择本地文件，系统会自动恢复到上次播放位置');
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                sendResponse({ error: '不支持的视频引用类型: ' + videoRef.type });
+            } catch (e) {
+                console.error('[Player] LOAD_RESTORE failed:', e);
+                sendResponse({ error: e.message });
+            }
+        })();
+        return true; // async sendResponse
     }
     if (message.action === 'LOAD_SUBTITLE') {
         if (message.data && window.loadSubtitlesFromAPI) {
@@ -1300,6 +1543,7 @@ function setupWelcomeScreen() {
 
     // Music platform search functionality
     initMusicPlatformSearch();
+    initCrossLyricOverlay();
 
     // Overlay close buttons
     welcomeScreen.querySelectorAll('[data-overlay-close]').forEach(btn => {
@@ -1378,6 +1622,9 @@ function setupWelcomeScreen() {
 // ============================================================
 let _currentMusicSource = 'netease';
 let _isSearchingMusic = false;
+let _searchAbortController = null; // 用于取消正在进行的搜索
+let _pendingCrossLyricSong = null; // 拼拼乐: 网易云缺逐字时暂存歌曲信息
+let _crossLyricCandidates = { qq: [], kugou: [] }; // 跨平台搜索结果缓存
 
 function initMusicPlatformSearch() {
     const searchInput = document.getElementById('music-search-input');
@@ -1385,9 +1632,14 @@ function initMusicPlatformSearch() {
     const resultsContainer = document.getElementById('music-search-results');
     const sourceTabs = document.querySelectorAll('.music-source-tab');
 
-    // Source tab switching
+    // Source tab switching — 取消正在进行的搜索
     sourceTabs.forEach(tab => {
         tab.addEventListener('click', () => {
+            if (_searchAbortController) {
+                _searchAbortController.abort();
+                _searchAbortController = null;
+                _isSearchingMusic = false;
+            }
             sourceTabs.forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
             _currentMusicSource = tab.dataset.source;
@@ -1416,15 +1668,23 @@ async function performMusicSearch() {
     if (_isSearchingMusic) return;
     _isSearchingMusic = true;
 
+    // 创建新的 AbortController
+    _searchAbortController = new AbortController();
+    const signal = _searchAbortController.signal;
+
     resultsContainer.innerHTML = '<div class="music-search-loading">搜索中...</div>';
 
     try {
         let songs = [];
         if (_currentMusicSource === 'netease') {
-            songs = await NetEaseAPI.searchSongs(keyword, 1, 20);
+            songs = await NetEaseAPI.searchSongs(keyword, 1, 20, signal);
         } else if (_currentMusicSource === 'qq') {
-            songs = await QQMusicAPI.searchSongs(keyword, 0, 1);
+            songs = await QQMusicAPI.searchSongs(keyword, 0, 1, signal);
+        } else if (_currentMusicSource === 'kugou') {
+            songs = await KugouAPI.searchSongs(keyword, 1, 20, signal);
         }
+
+        if (signal.aborted) return;
 
         if (songs.length === 0) {
             resultsContainer.innerHTML = '<div class="music-search-empty">未找到相关歌曲</div>';
@@ -1433,9 +1693,13 @@ async function performMusicSearch() {
 
         renderMusicSearchResults(songs);
     } catch (error) {
+        if (error.name === 'AbortError' || signal.aborted) return;
         console.error('Music search error:', error);
         resultsContainer.innerHTML = `<div class="music-search-error">搜索失败: ${error.message}</div>`;
     } finally {
+        if (_searchAbortController === signal) {
+            _searchAbortController = null;
+        }
         _isSearchingMusic = false;
     }
 }
@@ -1445,10 +1709,10 @@ function renderMusicSearchResults(songs) {
 
     const html = songs.map(song => {
         const thumbUrl = song.albumPic || '';
-        const placeholderSvg = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgZmlsbD0iI2RkZCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjIwIj7imY08L3RleHQ+PC9zdmc+';
+        const fallback = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
         return `
         <div class="music-search-item" data-song-id="${song.id}" data-song-mid="${song.mid || ''}">
-            <img class="music-search-item-thumb" src="${thumbUrl || placeholderSvg}" alt="" onerror="this.src='${placeholderSvg}'">
+            <img class="music-search-item-thumb" src="${thumbUrl || fallback}" alt="" onerror="this.src='${fallback}'">
             <div class="music-search-item-info">
                 <div class="music-search-item-title">${escapeHtml(song.name)}</div>
                 <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
@@ -1481,12 +1745,14 @@ async function loadMusicSong(song) {
 
         if (song.source === 'netease') {
             // Get lyric and audio URL from NetEase
-            const [lyricResult, audioUrls] = await Promise.all([
-                NetEaseAPI.getLyric(song.id),
-                NetEaseAPI.getSongUrl([song.id])
-            ]);
+            const lyricResult = await NetEaseAPI.getLyric(song.id);
             lyricData = lyricResult;
-            audioUrl = audioUrls[song.id] || '';
+            try {
+                const audioUrls = await NetEaseAPI.getSongUrl([song.id]);
+                audioUrl = audioUrls[song.id] || '';
+            } catch (e) {
+                console.warn('[Player] NetEase getSongUrl failed:', e.message);
+            }
 
             // Try YRC first, then fall back to LRC
             const yrcLines = NetEaseAPI.parseYRC(lyricData.yrc);
@@ -1504,15 +1770,20 @@ async function loadMusicSong(song) {
             } else {
                 // Use raw LRC text directly
                 lrcText = lyricData.lyric;
-                console.log('[Player] Using LRC lyrics (no YRC)');
+                console.log('[Player] Using LRC lyrics (no YRC), will prompt for cross-lyric');
+                _pendingCrossLyricSong = song;
             }
         } else if (song.source === 'qq') {
             // Get lyric from QQ Music
             lyricData = await QQMusicAPI.getLyric(song.id, song.mid);
 
-            // Try to get audio URL using mid
-            if (song.mid) {
-                audioUrl = await QQMusicAPI.getSongUrl(song.mid);
+            // Try to get audio URL using mid (独立 try-catch)
+            try {
+                if (song.mid) {
+                    audioUrl = await QQMusicAPI.getSongUrl(song.mid);
+                }
+            } catch (e) {
+                console.warn('[Player] QQ Music getSongUrl failed:', e.message);
             }
 
             // Try QRC first, then fall back to LRC
@@ -1531,6 +1802,38 @@ async function loadMusicSong(song) {
                 lrcText = lyricData.lyric;
                 console.log('[Player] Using LRC lyrics (no QRC)');
             }
+        } else if (song.source === 'kugou') {
+            // Get lyric from Kugou Music
+            lyricData = await KugouAPI.getLyric(song.hash || song.id, song.duration);
+
+            // Get audio URL (独立 try-catch，播放链接失败不阻止歌词加载)
+            try {
+                audioUrl = await KugouAPI.getSongUrl(song.hash || song.id, song.extra?.album_id);
+            } catch (e) {
+                console.warn('[Player] Kugou getSongUrl failed:', e.message);
+            }
+
+            // KRC is already decoded to plain text by getLyric
+            if (lyricData.isKRC && lyricData.krc) {
+                const krcLines = KugouAPI.parseKRC(lyricData.krc);
+                if (krcLines.length > 0) {
+                    verbatimLines = krcLines;
+                    lrcText = krcLines.map(line => {
+                        const totalMs = line.startTime;
+                        const min = Math.floor(totalMs / 60000);
+                        const sec = Math.floor((totalMs % 60000) / 1000);
+                        const ms = Math.round(totalMs % 1000);
+                        return `[${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(ms).padStart(3, '0')}]${line.text}`;
+                    }).join('\n');
+                    console.log('[Player] Using KRC lyrics, lines:', krcLines.length);
+                } else {
+                    lrcText = lyricData.lyric;
+                    console.log('[Player] KRC parsed empty, falling back to LRC');
+                }
+            } else {
+                lrcText = lyricData.lyric;
+                console.log('[Player] Using LRC lyrics (no KRC)');
+            }
         }
 
         console.log('[Player] Music platform LRC (first 300 chars):', lrcText.substring(0, 300));
@@ -1544,7 +1847,16 @@ async function loadMusicSong(song) {
             window._mediaUrlValue = audioUrl;
             // Load media
             if (window.mediaEngine) {
-                window.mediaEngine.loadMedia(audioUrl, song.name, null, false);
+                const sourceType = song.source === 'qq' ? LearningDB.SOURCE_TYPES.QQMUSIC
+                    : song.source === 'kugou' ? LearningDB.SOURCE_TYPES.KUGOU
+                    : LearningDB.SOURCE_TYPES.NETEASE;
+                const sourceInfo = {
+                    source_type: sourceType,
+                    source_id: LearningDB.makeSourceId(sourceType, song.id),
+                    source_meta: { title: song.name, artist: song.artists },
+                    video_ref: { type: 'url', url: audioUrl },
+                };
+                loadMediaWithLearning(audioUrl, song.name, null, sourceInfo, false);
             }
         }
 
@@ -1560,69 +1872,7 @@ async function loadMusicSong(song) {
         if (welcomeScreen) welcomeScreen.style.display = 'none';
 
         if (verbatimLines) {
-            // Verbatim lyrics (YRC/QRC): preserve word-level timestamps
-            // Process each line: tokenize words and add readings
-            const allText = verbatimLines.map(l => l.text).join(' ');
-            const detectedLang = detectLanguageFromText(allText);
-            console.log('[Player] Verbatim lyrics detected language:', detectedLang);
-
-            const segmentedLines = [];
-            for (const line of verbatimLines) {
-                const tStartMs = line.startTime;
-                const tEndMs = line.endTime || (tStartMs + line.duration);
-                const durationMs = Math.max(tEndMs - tStartMs, 100);
-                const text = line.text || '';
-
-                let words;
-                if (detectedLang === 'ja') {
-                    // Japanese: try kuromoji for POS/reading, then merge with verbatim timestamps
-                    words = await tokenizeVerbatimLine(text, line.words, tStartMs, detectedLang);
-                } else if (detectedLang === 'en') {
-                    // English: split by spaces, map to verbatim timestamps
-                    words = mapVerbatimWords(text, line.words, tStartMs);
-                } else {
-                    // Chinese/Korean: use verbatim words directly
-                    words = line.words.map(w => ({
-                        surface: w.text || w.surface,
-                        readingForm: '',
-                        partOfSpeech: [],
-                        tStartMs: w.startTime,
-                        dDurationMs: w.duration,
-                        dictionaryForm: w.text || w.surface,
-                        isVocab: false,
-                        vocabMeaning: '',
-                        vocabLevel: '',
-                        vocabReading: '',
-                    }));
-                }
-
-                segmentedLines.push({
-                    tStartMs: tStartMs,
-                    durationMs: durationMs,
-                    text: text,
-                    words: words,
-                });
-            }
-
-            // Annotate vocab for Japanese
-            if (detectedLang === 'ja') {
-                await annotateVocab(segmentedLines);
-            }
-
-            const lines = convertLinesToSubtitlesData(segmentedLines);
-
-            // Apply translation from music API if available
-            if (lyricData.translation) {
-                applyTranslationContent(lines, lyricData.translation);
-            }
-
-            // Set subtitles data and trigger rendering
-            if (typeof window._setSubtitlesData === 'function') {
-                window._setSubtitlesData(lines);
-            }
-            window.subtitlesData = lines;
-            if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
-            if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+            await applyVerbatimLines(verbatimLines, lyricData.translation);
         } else {
             // Regular LRC: go through the standard pipeline
             const extras = {};
@@ -1634,6 +1884,13 @@ async function loadMusicSong(song) {
                 extras.ruby_content = lyricData.transliteration;
             }
             await window.loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
+
+            // 拼拼乐: 网易云缺逐字时，LRC 渲染完成后提示从其他平台获取逐字歌词
+            if (_pendingCrossLyricSong) {
+                const pendingSong = _pendingCrossLyricSong;
+                _pendingCrossLyricSong = null;
+                openCrossLyricOverlay(pendingSong);
+            }
         }
 
     } catch (error) {
@@ -1644,6 +1901,252 @@ async function loadMusicSong(song) {
             loadBtn.textContent = '加载';
             loadBtn.disabled = false;
         }
+    }
+}
+
+/**
+ * Apply verbatim (word-level timestamp) lyrics to the player.
+ * Extracted from loadMusicSong so the cross-lyric flow (拼拼乐) can reuse it.
+ * @param {Array} verbatimLines - parsed verbatim lines (YRC/QRC/KRC)
+ * @param {string} translation - optional translation text
+ */
+async function applyVerbatimLines(verbatimLines, translation) {
+    const allText = verbatimLines.map(l => l.text).join(' ');
+    const detectedLang = detectLanguageFromText(allText);
+    console.log('[Player] Verbatim lyrics detected language:', detectedLang);
+
+    const segmentedLines = [];
+    for (const line of verbatimLines) {
+        const tStartMs = line.startTime;
+        const tEndMs = line.endTime || (tStartMs + line.duration);
+        const durationMs = Math.max(tEndMs - tStartMs, 100);
+        const text = line.text || '';
+
+        let words;
+        if (detectedLang === 'ja') {
+            words = await tokenizeVerbatimLine(text, line.words, tStartMs, detectedLang);
+        } else if (detectedLang === 'en') {
+            words = mapVerbatimWords(text, line.words, tStartMs);
+        } else {
+            words = line.words.map(w => ({
+                surface: w.text || w.surface,
+                readingForm: '',
+                partOfSpeech: [],
+                tStartMs: w.startTime,
+                dDurationMs: w.duration,
+                dictionaryForm: w.text || w.surface,
+                isVocab: false,
+                vocabMeaning: '',
+                vocabLevel: '',
+                vocabReading: '',
+            }));
+        }
+
+        segmentedLines.push({
+            tStartMs: tStartMs,
+            durationMs: durationMs,
+            text: text,
+            words: words,
+        });
+    }
+
+    if (detectedLang === 'ja') {
+        await annotateVocab(segmentedLines);
+    }
+
+    const lines = convertLinesToSubtitlesData(segmentedLines);
+
+    if (translation) {
+        applyTranslationContent(lines, translation);
+    }
+
+    if (typeof window._setSubtitlesData === 'function') {
+        window._setSubtitlesData(lines);
+    }
+    window.subtitlesData = lines;
+    if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
+    if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+}
+
+// ============================================================
+// 11d. 拼拼乐: 跨平台逐字歌词获取
+// 场景: 网易云能播付费音频但常缺逐字(YRC) → 从 QQ/酷狗获取 QRC/KRC 替换
+// 第一步: 不做时间轴对齐，直接用对方平台的逐字时间戳
+// ============================================================
+
+/**
+ * 打开跨平台逐字歌词弹窗并自动搜索
+ * @param {Object} netEaseSong - 网易云歌曲对象 (含 name/artists)
+ */
+async function openCrossLyricOverlay(netEaseSong) {
+    const overlay = document.getElementById('overlay-cross-lyric');
+    if (!overlay) return;
+
+    const keyword = `${netEaseSong.name} ${netEaseSong.artists || ''}`.trim();
+    const keywordInput = document.getElementById('cross-lyric-keyword');
+    if (keywordInput) keywordInput.value = keyword;
+
+    overlay.style.display = '';
+    await performCrossLyricSearch(keyword);
+}
+
+/**
+ * 并行搜索 QQ 音乐和酷狗，缓存结果
+ */
+async function performCrossLyricSearch(keyword) {
+    const resultsEl = document.getElementById('cross-lyric-results');
+    if (!resultsEl) return;
+
+    resultsEl.innerHTML = '<div class="music-search-placeholder">正在搜索 QQ 音乐和酷狗...</div>';
+
+    try {
+        const [qqResults, kugouResults] = await Promise.all([
+            QQMusicAPI.searchSongs(keyword, 0, 3).catch(e => {
+                console.warn('[CrossLyric] QQ search failed:', e);
+                return [];
+            }),
+            KugouAPI.searchSongs(keyword, 1, 3).catch(e => {
+                console.warn('[CrossLyric] Kugou search failed:', e);
+                return [];
+            })
+        ]);
+
+        _crossLyricCandidates = {
+            qq: (qqResults || []).slice(0, 3),
+            kugou: (kugouResults || []).slice(0, 3)
+        };
+
+        renderCrossLyricResults(_crossLyricCandidates);
+    } catch (e) {
+        console.error('[CrossLyric] search failed:', e);
+        resultsEl.innerHTML = '<div class="music-search-placeholder">搜索失败，请重试</div>';
+    }
+}
+
+/**
+ * 渲染跨平台逐字歌词候选结果
+ */
+function renderCrossLyricResults(candidates) {
+    const resultsEl = document.getElementById('cross-lyric-results');
+    if (!resultsEl) return;
+
+    const fallback = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+
+    const renderSection = (label, color, songs, sourceKey) => {
+        if (!songs || songs.length === 0) {
+            return `<div class="cross-lyric-section">
+                <div class="cross-lyric-section-header" style="color:${color}">${label}（无匹配）</div>
+            </div>`;
+        }
+        const items = songs.map(song => `
+            <div class="music-search-item" data-cross-source="${sourceKey}" data-cross-id="${escapeHtml(String(song.id))}">
+                <img class="music-search-item-thumb" src="${song.albumPic || fallback}" alt="" onerror="this.src='${fallback}'">
+                <div class="music-search-item-info">
+                    <div class="music-search-item-title">${escapeHtml(song.name)}</div>
+                    <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
+                    <div class="music-search-item-album">${escapeHtml(song.album)}</div>
+                </div>
+                <button class="music-search-item-btn" data-action="use-cross-lyric">用此逐字</button>
+            </div>
+        `).join('');
+        return `<div class="cross-lyric-section">
+            <div class="cross-lyric-section-header" style="color:${color}">${label}</div>
+            ${items}
+        </div>`;
+    };
+
+    const html =
+        renderSection('QQ音乐', '#4dd0e1', candidates.qq, 'qq') +
+        renderSection('酷狗音乐', '#ffb347', candidates.kugou, 'kugou');
+    resultsEl.innerHTML = html;
+
+    // 绑定"用此逐字"按钮
+    resultsEl.querySelectorAll('[data-action="use-cross-lyric"]').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            const item = e.target.closest('.music-search-item');
+            if (!item) return;
+            const sourceKey = item.dataset.crossSource;
+            const songId = item.dataset.crossId;
+            const song = _crossLyricCandidates[sourceKey].find(s => String(s.id) === songId);
+            if (!song) return;
+
+            btn.textContent = '获取中...';
+            btn.disabled = true;
+            try {
+                const ok = await applyCrossVerbatim(song);
+                if (ok) {
+                    document.getElementById('overlay-cross-lyric').style.display = 'none';
+                } else {
+                    alert('未能获取该歌曲的逐字歌词');
+                }
+            } catch (err) {
+                console.error('[CrossLyric] apply failed:', err);
+                alert(`获取失败: ${err.message}`);
+            } finally {
+                btn.textContent = '用此逐字';
+                btn.disabled = false;
+            }
+        });
+    });
+}
+
+/**
+ * 获取指定平台歌曲的逐字歌词并应用到播放器
+ * @param {Object} song - 跨平台歌曲对象 (source: 'qq'|'kugou')
+ * @returns {Promise<boolean>} 是否成功
+ */
+async function applyCrossVerbatim(song) {
+    let crossVerbatim = null;
+    let crossTranslation = '';
+
+    if (song.source === 'qq') {
+        const lyricData = await QQMusicAPI.getLyric(song.id, song.mid);
+        const qrcLines = QQMusicAPI.parseQRC(lyricData.qrc);
+        if (qrcLines.length > 0) {
+            crossVerbatim = qrcLines;
+            crossTranslation = lyricData.translation || '';
+        }
+    } else if (song.source === 'kugou') {
+        const lyricData = await KugouAPI.getLyric(song.hash || song.id, song.duration);
+        if (lyricData.isKRC && lyricData.krc) {
+            const krcLines = KugouAPI.parseKRC(lyricData.krc);
+            if (krcLines.length > 0) {
+                crossVerbatim = krcLines;
+            }
+        }
+    }
+
+    if (!crossVerbatim || crossVerbatim.length === 0) {
+        console.warn('[CrossLyric] no verbatim lyrics from', song.source, song.name);
+        return false;
+    }
+
+    console.log(`[CrossLyric] applying verbatim from ${song.source}: ${song.name} (${crossVerbatim.length} lines)`);
+    await applyVerbatimLines(crossVerbatim, crossTranslation);
+    return true;
+}
+
+function initCrossLyricOverlay() {
+    const overlay = document.getElementById('overlay-cross-lyric');
+    if (!overlay) return;
+
+    const closeBtn = overlay.querySelector('[data-overlay-close]');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => { overlay.style.display = 'none'; });
+    }
+
+    const searchBtn = document.getElementById('cross-lyric-search-btn');
+    const keywordInput = document.getElementById('cross-lyric-keyword');
+    if (searchBtn && keywordInput) {
+        const trigger = () => {
+            const kw = keywordInput.value.trim();
+            if (kw) performCrossLyricSearch(kw);
+        };
+        searchBtn.addEventListener('click', trigger);
+        keywordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') trigger();
+        });
     }
 }
 
@@ -1884,6 +2387,7 @@ function assignFileToInput(input, file) {
     const dt = new DataTransfer();
     dt.items.add(file);
     input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 // ============================================================
@@ -1904,7 +2408,19 @@ function setupLoadButton() {
             const fileMedia = document.getElementById('file-media')?.files?.[0];
             if (fileMedia) {
                 const mediaUrl = URL.createObjectURL(fileMedia);
-                if (window.mediaEngine) window.mediaEngine.loadMedia(mediaUrl, fileMedia.name, null, false);
+                if (window.mediaEngine) {
+                    let sourceInfo = null;
+                    try {
+                        const fileHash = await LearningDB.computeFileHash(fileMedia);
+                        sourceInfo = {
+                            source_type: LearningDB.SOURCE_TYPES.LOCAL,
+                            source_id: fileHash,
+                            source_meta: { title: fileMedia.name },
+                            video_ref: { type: 'object_url' },
+                        };
+                    } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
+                    loadMediaWithLearning(mediaUrl, fileMedia.name, fileMedia, sourceInfo, false);
+                }
                 // 更新 #media-title 为文件名（去扩展名），供收藏时使用
                 const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = fileMedia.name.replace(/\.[^/.]+$/, '');
@@ -1944,10 +2460,26 @@ function setupLoadButton() {
                         }
                     }
 
-                    if (rawUrl && window.mediaEngine) window.mediaEngine.loadMedia(rawUrl, _cloudMediaFile.name, null, false);
+                    if (rawUrl && window.mediaEngine) {
+                        const sourceInfo = {
+                            source_type: LearningDB.SOURCE_TYPES.OPENLIST,
+                            source_id: LearningDB.makeSourceId(LearningDB.SOURCE_TYPES.OPENLIST, mediaPath),
+                            source_meta: { title: _cloudMediaFile.name, path: mediaPath },
+                            video_ref: { type: 'openlist_path', path: mediaPath },
+                        };
+                        loadMediaWithLearning(rawUrl, _cloudMediaFile.name, null, sourceInfo, false);
+                    }
                 }
             } else if (_mediaUrlValue) {
-                if (window.mediaEngine) window.mediaEngine.loadMedia(_mediaUrlValue, 'Media', null, false);
+                if (window.mediaEngine) {
+                    const sourceInfo = {
+                        source_type: LearningDB.SOURCE_TYPES.OPENLIST,
+                        source_id: LearningDB.makeSourceId(LearningDB.SOURCE_TYPES.OPENLIST, _mediaUrlValue),
+                        source_meta: { title: 'Media' },
+                        video_ref: { type: 'url', url: _mediaUrlValue },
+                    };
+                    loadMediaWithLearning(_mediaUrlValue, 'Media', null, sourceInfo, false);
+                }
             }
 
             // ---- Subtitle source (priority: local > cloud > paste) ----
@@ -2009,6 +2541,26 @@ function setupLoadButton() {
                 }
 
                 await window.loadSubtitlesFromAPI(lrcContent, lrcFormat, language, extras);
+
+                // Persist parsed cues for future restore
+                const _sid = window.mediaEngine?._currentSourceId;
+                if (_sid && window.subtitlesData?.length > 0) {
+                    try {
+                        await LearningDB.init();
+                        const cueCacheId = 'cues:' + _sid;
+                        await LearningDB.putParsedCues(cueCacheId, lrcFormat, {
+                            lines: window.subtitlesData,
+                            language: window.currentLanguage,
+                        });
+                        const pairing = await LearningDB.getPairing(_sid);
+                        if (pairing) {
+                            await LearningDB.putPairing({
+                                ...pairing,
+                                subtitle_ref: { cue_cache_id: cueCacheId, format: lrcFormat },
+                            });
+                        }
+                    } catch (e) { console.warn('[LearningDB] save cues failed:', e); }
+                }
             }
 
             // Hide welcome screen if anything was loaded
@@ -2024,6 +2576,66 @@ function setupLoadButton() {
         } finally {
             loadBtn.textContent = '加载';
             loadBtn.disabled = false;
+        }
+    });
+
+    setupLocalFilePickerWithHandle();
+}
+
+// ============================================================
+// 11d-bis. Local file picker with FileSystemFileHandle
+//     Intercepts #file-media click to use showOpenFilePicker()
+//     (Chrome 93+). Stores handle to IndexedDB for later restore.
+//     Falls back to default <input type="file"> if API unavailable.
+// ============================================================
+async function setupLocalFilePickerWithHandle() {
+    const fileMediaInput = document.getElementById('file-media');
+    if (!fileMediaInput) return;
+
+    if (typeof window.showOpenFilePicker !== 'function') {
+        return; // API not supported, use default <input type="file">
+    }
+
+    fileMediaInput.addEventListener('click', async (e) => {
+        e.preventDefault();
+        try {
+            const [handle] = await window.showOpenFilePicker({
+                types: [
+                    {
+                        description: 'Media',
+                        accept: { 'video/*': ['.mp4', '.webm', '.mkv', '.avi', '.mov'], 'audio/*': ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac'] },
+                    },
+                ],
+                multiple: false,
+            });
+            const file = await handle.getFile();
+            assignFileToInput(fileMediaInput, file);
+
+            // Persist handle for future restore (keyed by file_hash)
+            try {
+                const fileHash = await LearningDB.computeFileHash(file);
+                await LearningDB.putHandle({
+                    handle_id: fileHash,
+                    file_hash: fileHash,
+                    handle,
+                    file_name: file.name,
+                    file_size: file.size,
+                });
+                console.log('[LRC Toolkit] Stored file handle for', file.name);
+            } catch (err) {
+                console.warn('[LRC Toolkit] Failed to store handle:', err);
+            }
+
+            // Update UI status
+            const statusEl = document.getElementById('media-local-status');
+            if (statusEl) { statusEl.textContent = file.name; statusEl.classList.add('has-file'); }
+        } catch (err) {
+            if (err.name === 'AbortError') return; // user cancelled
+            console.error('[LRC Toolkit] showOpenFilePicker failed:', err);
+            // Fallback: trigger default input behavior
+            const newInput = fileMediaInput.cloneNode(true);
+            fileMediaInput.parentNode.replaceChild(newInput, fileMediaInput);
+            newInput.click();
         }
     });
 }
@@ -2287,6 +2899,28 @@ async function initYouTubeMode() {
 
         // Start time polling for YouTube
         setupYouTubeTimePolling(ytMediaEngine);
+
+        // YouTube 写 pairing（不写 position，YouTube 原生"继续观看"已处理）
+        try {
+            const videoId = migratedState.videoId;
+            if (videoId) {
+                const sourceId = LearningDB.makeSourceId(LearningDB.SOURCE_TYPES.YOUTUBE, videoId);
+                const pairing = await LearningDB.findOrCreatePairing({
+                    source_type: LearningDB.SOURCE_TYPES.YOUTUBE,
+                    source_id: sourceId,
+                    source_meta: { title: migratedState.videoTitle || document.title },
+                    video_ref: { type: 'youtube', video_id: videoId, tab_id: ytTabId },
+                });
+                ytMediaEngine._currentSourceId = pairing.source_id;
+                await LearningDB.putRecord({
+                    source_id: pairing.source_id,
+                    duration: ytMediaEngine._duration,
+                    increment_play: true,
+                });
+            }
+        } catch (e) {
+            console.warn('[LearningDB] YouTube pairing failed:', e);
+        }
 
         // Seek to saved position
         if (migratedState.currentTime && ytMediaEngine.hasMedia()) {

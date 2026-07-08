@@ -1684,6 +1684,8 @@ async function performMusicSearch() {
             songs = await KugouAPI.searchSongs(keyword, 1, 20, signal);
         }
 
+        console.log(`[Player] ${_currentMusicSource} search for "${keyword}": ${songs.length} results`, songs.slice(0, 2));
+
         if (signal.aborted) return;
 
         if (songs.length === 0) {
@@ -1825,18 +1827,13 @@ async function loadMusicSong(song) {
                         const ms = Math.round(totalMs % 1000);
                         return `[${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(ms).padStart(3, '0')}]${line.text}`;
                     }).join('\n');
-                    console.log('[Player] Using KRC lyrics, lines:', krcLines.length);
                 } else {
                     lrcText = lyricData.lyric;
-                    console.log('[Player] KRC parsed empty, falling back to LRC');
                 }
             } else {
                 lrcText = lyricData.lyric;
-                console.log('[Player] Using LRC lyrics (no KRC)');
             }
         }
-
-        console.log('[Player] Music platform LRC (first 300 chars):', lrcText.substring(0, 300));
 
         if (!lrcText || lrcText.trim().length === 0) {
             throw new Error('No lyrics available for this song');
@@ -1913,7 +1910,6 @@ async function loadMusicSong(song) {
 async function applyVerbatimLines(verbatimLines, translation) {
     const allText = verbatimLines.map(l => l.text).join(' ');
     const detectedLang = detectLanguageFromText(allText);
-    console.log('[Player] Verbatim lyrics detected language:', detectedLang);
 
     const segmentedLines = [];
     for (const line of verbatimLines) {

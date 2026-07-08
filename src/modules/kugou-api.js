@@ -183,8 +183,7 @@ export async function getLyric(hash, duration = 0) {
 
   const searchResult = await searchResp.json();
 
-  if (searchResult.status !== 1 || !searchResult.candidates?.length) {
-    // 无歌词时返回空，调用方走纯 LRC 路径或提示无歌词
+  if (!searchResult.candidates?.length) {
     return { lyric: '', krc: '', isKRC: false, translation: '', transliteration: '' };
   }
 
@@ -193,11 +192,12 @@ export async function getLyric(hash, duration = 0) {
   // 优先尝试 KRC 格式 (逐字)
   const krcResult = await downloadLyric(candidate, 'krc');
   if (krcResult) {
+    const translation = parseKugouTranslation(krcResult.language || '');
     return {
-      lyric: '',                  // KRC 解析后生成 LRC 文本
-      krc: krcResult.content,    // 原始 KRC (已解密)
+      lyric: '',
+      krc: krcResult.content,
       isKRC: true,
-      translation: '',
+      translation,
       transliteration: ''
     };
   }
@@ -208,16 +208,45 @@ export async function getLyric(hash, duration = 0) {
     lyric: lrcResult?.content || '',
     krc: '',
     isKRC: false,
-    translation: '',
+    translation: parseKugouTranslation(lrcResult?.language || ''),
     transliteration: ''
   };
+}
+
+/**
+ * 解析酷狗翻译字段 (language)
+ * language 字段为 base64 编码的 JSON，包含原文和翻译
+ * 结构: { content: [{ lyricContent: [["text"]], type: 0|1 }] }
+ * type 0 = 原文, type 1 = 翻译
+ * @param {string} languageField - base64 编码的 language 字段
+ * @returns {string} 翻译文本 (每行一个)
+ */
+function parseKugouTranslation(languageField) {
+  if (!languageField) return '';
+  try {
+    const decoded = atob(languageField);
+    const data = JSON.parse(decoded);
+
+    if (!data.content || !Array.isArray(data.content)) return '';
+
+    // 找到 type=1 (翻译) 的内容
+    const transItem = data.content.find(item => item.type === 1);
+    if (!transItem?.lyricContent) return '';
+
+    // lyricContent 是二维数组，每行的第一个元素是翻译文本
+    const lines = transItem.lyricContent.map(line => Array.isArray(line) ? (line[0] || '') : (line || ''));
+    return lines.join('\n');
+  } catch (e) {
+    console.warn('[KugouAPI] parseKugouTranslation failed:', e);
+    return '';
+  }
 }
 
 /**
  * 下载歌词内容
  * @param {Object} candidate - 候选歌词 (含 id 与 accesskey)
  * @param {string} fmt - 格式: 'krc' 或 'lrc'
- * @returns {Promise<{content: string, contentType: number}|null>}
+ * @returns {Promise<{content: string, contentType: number, language: string}|null>}
  */
 async function downloadLyric(candidate, fmt) {
   const params = new URLSearchParams({
@@ -232,7 +261,7 @@ async function downloadLyric(candidate, fmt) {
   const resp = await fetch(`${KUGOU_API.LYRIC_DOWNLOAD}?${params.toString()}`);
 
   const result = await resp.json();
-  if (result.status !== 1 || !result.content) return null;
+  if (!result.content) return null;
 
   // KRC 与 LRC 内容均为 base64 编码
   let decoded;
@@ -250,7 +279,7 @@ async function downloadLyric(candidate, fmt) {
     for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
     try {
       const decrypted = await decryptKRC(bytes);
-      return { content: decrypted, contentType: 1 };
+      return { content: decrypted, contentType: 1, language: result.language || '' };
     } catch (e) {
       console.warn('[KugouAPI] KRC decrypt failed, treating as LRC:', e);
       return null;
@@ -258,7 +287,7 @@ async function downloadLyric(candidate, fmt) {
   }
 
   // LRC 或 contenttype=2 的 KRC (实际为纯文本 LRC)
-  return { content: decoded, contentType: result.contenttype };
+  return { content: decoded, contentType: result.contenttype, language: result.language || '' };
 }
 
 /**

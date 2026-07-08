@@ -18,14 +18,20 @@ const QQ_KEY = new Uint8Array([
   0x21, 0x40, 0x23, 0x29, 0x28, 0x4e, 0x48, 0x4c
 ]);
 
-// DES S-Boxes (Standard FIPS 46-3)
-const SBOX = [
+/**
+ * 3DES ECB解密 (QQ 音乐 QRC 专用)
+ * 移植自 music-lib 项目 qrc_des.go 的自定义 DES 实现
+ * 注意: 这不是标准 FIPS DES，是 QQ 音乐专用的位操作变体
+ */
+
+// QRC S-Box (与标准 FIPS 46-3 S-Box 相同)
+const QRC_SBOX = [
   [14, 4, 13, 1, 2, 15, 11, 8, 3, 10, 6, 12, 5, 9, 0, 7,
    0, 15, 7, 4, 14, 2, 13, 1, 10, 6, 12, 11, 9, 5, 3, 8,
    4, 1, 14, 8, 13, 6, 2, 11, 15, 12, 9, 7, 3, 10, 5, 0,
    15, 12, 8, 2, 4, 9, 1, 7, 5, 11, 3, 14, 10, 0, 6, 13],
   [15, 1, 8, 14, 6, 11, 3, 4, 9, 7, 2, 13, 12, 0, 5, 10,
-   3, 13, 4, 7, 15, 2, 8, 14, 12, 0, 1, 10, 6, 9, 11, 5,
+   3, 13, 4, 7, 15, 2, 8, 15, 12, 0, 1, 10, 6, 9, 11, 5,
    0, 14, 7, 11, 10, 4, 13, 1, 5, 8, 12, 6, 9, 3, 2, 15,
    13, 8, 10, 1, 3, 15, 4, 2, 11, 6, 7, 12, 0, 5, 14, 9],
   [10, 0, 9, 14, 6, 3, 15, 5, 1, 13, 12, 7, 11, 4, 2, 8,
@@ -54,292 +60,195 @@ const SBOX = [
    2, 1, 14, 7, 4, 10, 8, 13, 15, 12, 9, 0, 3, 5, 6, 11]
 ];
 
-const IP_TABLE = [57, 49, 41, 33, 25, 17, 9, 1, 59, 51, 43, 35, 27, 19, 11, 3,
-  61, 53, 45, 37, 29, 21, 13, 5, 63, 55, 47, 39, 31, 23, 15, 7,
-  56, 48, 40, 32, 24, 16, 8, 0, 58, 50, 42, 34, 26, 18, 10, 2,
-  60, 52, 44, 36, 28, 20, 12, 4, 62, 54, 46, 38, 30, 22, 14, 6];
+const QRC_KEY_RND_SHIFT = [1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1];
+const QRC_KEY_PERM_C = [56, 48, 40, 32, 24, 16, 8, 0, 57, 49, 41, 33, 25, 17, 9, 1, 58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35];
+const QRC_KEY_PERM_D = [62, 54, 46, 38, 30, 22, 14, 6, 61, 53, 45, 37, 29, 21, 13, 5, 60, 52, 44, 36, 28, 20, 12, 4, 27, 19, 11, 3];
+const QRC_KEY_COMPRESSION = [13, 16, 10, 23, 0, 4, 2, 27, 14, 5, 20, 9, 22, 18, 11, 3, 25, 7, 15, 6, 26, 19, 12, 1, 40, 51, 30, 36, 46, 54, 29, 39, 50, 44, 32, 47, 43, 48, 38, 55, 33, 52, 45, 41, 49, 35, 28, 31];
 
-const IP_INV_TABLE = [39, 7, 47, 15, 55, 23, 63, 31, 38, 6, 46, 14, 54, 22, 62, 30,
-  37, 5, 45, 13, 53, 21, 61, 29, 36, 4, 44, 12, 52, 20, 60, 28,
-  35, 3, 43, 11, 51, 19, 59, 27, 34, 2, 42, 10, 50, 18, 58, 26,
-  33, 1, 41, 9, 49, 17, 57, 25, 32, 0, 40, 8, 48, 16, 56, 24];
-
-const P_TABLE = [15, 6, 19, 20, 28, 11, 27, 16, 0, 14, 22, 25, 4, 17, 30, 9,
-  1, 7, 23, 13, 31, 26, 2, 8, 18, 12, 29, 5, 21, 10, 3, 24];
-
-const PC1_TABLE = [56, 48, 40, 32, 24, 16, 8, 0, 57, 49, 41, 33, 25, 17, 9, 1,
-  58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35, 62, 54, 46, 38,
-  30, 22, 14, 6, 61, 53, 45, 37, 29, 21, 13, 5, 60, 52, 44, 36,
-  28, 20, 12, 4, 27, 19, 11, 3];
-
-const PC2_TABLE = [13, 16, 10, 23, 0, 4, 2, 27, 14, 5, 20, 9, 22, 18, 11, 3,
-  25, 7, 15, 6, 26, 19, 12, 1, 40, 51, 30, 36, 46, 54, 29, 39,
-  50, 44, 32, 47, 43, 48, 38, 55, 33, 52, 45, 41, 49, 35, 28, 31];
-
-const SHIFTS = [1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1];
-
-const E_TABLE = [31, 0, 1, 2, 3, 4, 3, 4, 5, 6, 7, 8, 7, 8, 9, 10,
-  11, 12, 11, 12, 13, 14, 15, 16, 15, 16, 17, 18, 19, 20, 19, 20,
-  21, 22, 23, 24, 23, 24, 25, 26, 27, 28, 27, 28, 29, 30, 31, 0];
-
-/**
- * 将Uint8Array转换为二进制字符串
- */
-function bytesToBinary(bytes) {
-  return Array.from(bytes).map(b => b.toString(2).padStart(8, '0')).join('');
+// 从字节数组中提取第 b 位，左移到第 c 位
+// 注意: Go 的整数除法在 JS 中需要 Math.floor
+function qrcBitNum(a, b, c) {
+  return ((a[Math.floor(b / 32) * 4 + 3 - Math.floor((b % 32) / 8)] >> (7 - b % 8)) & 1) << c >>> 0;
 }
 
-/**
- * 将二进制字符串转换为Uint8Array
- */
-function binaryToBytes(binary) {
-  const bytes = [];
-  for (let i = 0; i < binary.length; i += 8) {
-    bytes.push(parseInt(binary.slice(i, i + 8), 2));
+// 从 uint32 a 中提取第 b 位 (MSB索引)，左移到第 c 位
+function qrcBitNumIntr(a, b, c) {
+  return ((a >>> (31 - b)) & 1) << c >>> 0;
+}
+
+// uint32 a 左移 b 位，取 MSB，再右移 c 位
+function qrcBitNumIntl(a, b, c) {
+  return (((a << b) & 0x80000000) >>> c) >>> 0;
+}
+
+// S-Box 行列索引计算
+function qrcSBoxBit(a) {
+  return (a & 32) | ((a & 31) >> 1) | ((a & 1) << 4);
+}
+
+// 初始置换 (IP)，返回 [s0, s1]
+function qrcInitialPermutation(input) {
+  const s0 = qrcBitNum(input, 57, 31) | qrcBitNum(input, 49, 30) | qrcBitNum(input, 41, 29) | qrcBitNum(input, 33, 28) |
+    qrcBitNum(input, 25, 27) | qrcBitNum(input, 17, 26) | qrcBitNum(input, 9, 25) | qrcBitNum(input, 1, 24) |
+    qrcBitNum(input, 59, 23) | qrcBitNum(input, 51, 22) | qrcBitNum(input, 43, 21) | qrcBitNum(input, 35, 20) |
+    qrcBitNum(input, 27, 19) | qrcBitNum(input, 19, 18) | qrcBitNum(input, 11, 17) | qrcBitNum(input, 3, 16) |
+    qrcBitNum(input, 61, 15) | qrcBitNum(input, 53, 14) | qrcBitNum(input, 45, 13) | qrcBitNum(input, 37, 12) |
+    qrcBitNum(input, 29, 11) | qrcBitNum(input, 21, 10) | qrcBitNum(input, 13, 9) | qrcBitNum(input, 5, 8) |
+    qrcBitNum(input, 63, 7) | qrcBitNum(input, 55, 6) | qrcBitNum(input, 47, 5) | qrcBitNum(input, 39, 4) |
+    qrcBitNum(input, 31, 3) | qrcBitNum(input, 23, 2) | qrcBitNum(input, 15, 1) | qrcBitNum(input, 7, 0);
+
+  const s1 = qrcBitNum(input, 56, 31) | qrcBitNum(input, 48, 30) | qrcBitNum(input, 40, 29) | qrcBitNum(input, 32, 28) |
+    qrcBitNum(input, 24, 27) | qrcBitNum(input, 16, 26) | qrcBitNum(input, 8, 25) | qrcBitNum(input, 0, 24) |
+    qrcBitNum(input, 58, 23) | qrcBitNum(input, 50, 22) | qrcBitNum(input, 42, 21) | qrcBitNum(input, 34, 20) |
+    qrcBitNum(input, 26, 19) | qrcBitNum(input, 18, 18) | qrcBitNum(input, 10, 17) | qrcBitNum(input, 2, 16) |
+    qrcBitNum(input, 60, 15) | qrcBitNum(input, 52, 14) | qrcBitNum(input, 44, 13) | qrcBitNum(input, 36, 12) |
+    qrcBitNum(input, 28, 11) | qrcBitNum(input, 20, 10) | qrcBitNum(input, 12, 9) | qrcBitNum(input, 4, 8) |
+    qrcBitNum(input, 62, 7) | qrcBitNum(input, 54, 6) | qrcBitNum(input, 46, 5) | qrcBitNum(input, 38, 4) |
+    qrcBitNum(input, 30, 3) | qrcBitNum(input, 22, 2) | qrcBitNum(input, 14, 1) | qrcBitNum(input, 6, 0);
+
+  return [s0 >>> 0, s1 >>> 0];
+}
+
+// 逆置换 (IP^-1)，返回 8 字节
+function qrcInversePermutation(s0, s1) {
+  const data = new Uint8Array(8);
+  data[3] = (qrcBitNumIntr(s1, 7, 7) | qrcBitNumIntr(s0, 7, 6) | qrcBitNumIntr(s1, 15, 5) | qrcBitNumIntr(s0, 15, 4) | qrcBitNumIntr(s1, 23, 3) | qrcBitNumIntr(s0, 23, 2) | qrcBitNumIntr(s1, 31, 1) | qrcBitNumIntr(s0, 31, 0)) & 0xff;
+  data[2] = (qrcBitNumIntr(s1, 6, 7) | qrcBitNumIntr(s0, 6, 6) | qrcBitNumIntr(s1, 14, 5) | qrcBitNumIntr(s0, 14, 4) | qrcBitNumIntr(s1, 22, 3) | qrcBitNumIntr(s0, 22, 2) | qrcBitNumIntr(s1, 30, 1) | qrcBitNumIntr(s0, 30, 0)) & 0xff;
+  data[1] = (qrcBitNumIntr(s1, 5, 7) | qrcBitNumIntr(s0, 5, 6) | qrcBitNumIntr(s1, 13, 5) | qrcBitNumIntr(s0, 13, 4) | qrcBitNumIntr(s1, 21, 3) | qrcBitNumIntr(s0, 21, 2) | qrcBitNumIntr(s1, 29, 1) | qrcBitNumIntr(s0, 29, 0)) & 0xff;
+  data[0] = (qrcBitNumIntr(s1, 4, 7) | qrcBitNumIntr(s0, 4, 6) | qrcBitNumIntr(s1, 12, 5) | qrcBitNumIntr(s0, 12, 4) | qrcBitNumIntr(s1, 20, 3) | qrcBitNumIntr(s0, 20, 2) | qrcBitNumIntr(s1, 28, 1) | qrcBitNumIntr(s0, 28, 0)) & 0xff;
+  data[7] = (qrcBitNumIntr(s1, 3, 7) | qrcBitNumIntr(s0, 3, 6) | qrcBitNumIntr(s1, 11, 5) | qrcBitNumIntr(s0, 11, 4) | qrcBitNumIntr(s1, 19, 3) | qrcBitNumIntr(s0, 19, 2) | qrcBitNumIntr(s1, 27, 1) | qrcBitNumIntr(s0, 27, 0)) & 0xff;
+  data[6] = (qrcBitNumIntr(s1, 2, 7) | qrcBitNumIntr(s0, 2, 6) | qrcBitNumIntr(s1, 10, 5) | qrcBitNumIntr(s0, 10, 4) | qrcBitNumIntr(s1, 18, 3) | qrcBitNumIntr(s0, 18, 2) | qrcBitNumIntr(s1, 26, 1) | qrcBitNumIntr(s0, 26, 0)) & 0xff;
+  data[5] = (qrcBitNumIntr(s1, 1, 7) | qrcBitNumIntr(s0, 1, 6) | qrcBitNumIntr(s1, 9, 5) | qrcBitNumIntr(s0, 9, 4) | qrcBitNumIntr(s1, 17, 3) | qrcBitNumIntr(s0, 17, 2) | qrcBitNumIntr(s1, 25, 1) | qrcBitNumIntr(s0, 25, 0)) & 0xff;
+  data[4] = (qrcBitNumIntr(s1, 0, 7) | qrcBitNumIntr(s0, 0, 6) | qrcBitNumIntr(s1, 8, 5) | qrcBitNumIntr(s0, 8, 4) | qrcBitNumIntr(s1, 16, 3) | qrcBitNumIntr(s0, 16, 2) | qrcBitNumIntr(s1, 24, 1) | qrcBitNumIntr(s0, 24, 0)) & 0xff;
+  return data;
+}
+
+// F 函数
+function qrcF(state, key) {
+  const t1 = qrcBitNumIntl(state, 31, 0) | ((state & 0xf0000000) >>> 1) | qrcBitNumIntl(state, 4, 5) |
+    qrcBitNumIntl(state, 3, 6) | ((state & 0x0f000000) >>> 3) | qrcBitNumIntl(state, 8, 11) |
+    qrcBitNumIntl(state, 7, 12) | ((state & 0x00f00000) >>> 5) | qrcBitNumIntl(state, 12, 17) |
+    qrcBitNumIntl(state, 11, 18) | ((state & 0x000f0000) >>> 7) | qrcBitNumIntl(state, 16, 23);
+
+  const t2 = qrcBitNumIntl(state, 15, 0) | ((state & 0x0000f000) << 15) | qrcBitNumIntl(state, 20, 5) |
+    qrcBitNumIntl(state, 19, 6) | ((state & 0x00000f00) << 13) | qrcBitNumIntl(state, 24, 11) |
+    qrcBitNumIntl(state, 23, 12) | ((state & 0x000000f0) << 11) | qrcBitNumIntl(state, 28, 17) |
+    qrcBitNumIntl(state, 27, 18) | ((state & 0x0000000f) << 9) | qrcBitNumIntl(state, 0, 23);
+
+  const lrg = [
+    (t1 >>> 24) & 0xff,
+    (t1 >>> 16) & 0xff,
+    (t1 >>> 8) & 0xff,
+    (t2 >>> 24) & 0xff,
+    (t2 >>> 16) & 0xff,
+    (t2 >>> 8) & 0xff
+  ];
+  for (let i = 0; i < lrg.length; i++) {
+    lrg[i] ^= key[i];
   }
-  return new Uint8Array(bytes);
+
+  let s = (QRC_SBOX[0][qrcSBoxBit(lrg[0] >> 2)] << 28) |
+    (QRC_SBOX[1][qrcSBoxBit(((lrg[0] & 0x03) << 4) | (lrg[1] >> 4))] << 24) |
+    (QRC_SBOX[2][qrcSBoxBit(((lrg[1] & 0x0f) << 2) | (lrg[2] >> 6))] << 20) |
+    (QRC_SBOX[3][qrcSBoxBit(lrg[2] & 0x3f)] << 16) |
+    (QRC_SBOX[4][qrcSBoxBit(lrg[3] >> 2)] << 12) |
+    (QRC_SBOX[5][qrcSBoxBit(((lrg[3] & 0x03) << 4) | (lrg[4] >> 4))] << 8) |
+    (QRC_SBOX[6][qrcSBoxBit(((lrg[4] & 0x0f) << 2) | (lrg[5] >> 6))] << 4) |
+    QRC_SBOX[7][qrcSBoxBit(lrg[5] & 0x3f)];
+  s = s >>> 0;
+
+  return (qrcBitNumIntl(s, 15, 0) | qrcBitNumIntl(s, 6, 1) | qrcBitNumIntl(s, 19, 2) |
+    qrcBitNumIntl(s, 20, 3) | qrcBitNumIntl(s, 28, 4) | qrcBitNumIntl(s, 11, 5) |
+    qrcBitNumIntl(s, 27, 6) | qrcBitNumIntl(s, 16, 7) | qrcBitNumIntl(s, 0, 8) |
+    qrcBitNumIntl(s, 14, 9) | qrcBitNumIntl(s, 22, 10) | qrcBitNumIntl(s, 25, 11) |
+    qrcBitNumIntl(s, 4, 12) | qrcBitNumIntl(s, 17, 13) | qrcBitNumIntl(s, 30, 14) |
+    qrcBitNumIntl(s, 9, 15) | qrcBitNumIntl(s, 1, 16) | qrcBitNumIntl(s, 7, 17) |
+    qrcBitNumIntl(s, 23, 18) | qrcBitNumIntl(s, 13, 19) | qrcBitNumIntl(s, 31, 20) |
+    qrcBitNumIntl(s, 26, 21) | qrcBitNumIntl(s, 2, 22) | qrcBitNumIntl(s, 8, 23) |
+    qrcBitNumIntl(s, 18, 24) | qrcBitNumIntl(s, 12, 25) | qrcBitNumIntl(s, 29, 26) |
+    qrcBitNumIntl(s, 5, 27) | qrcBitNumIntl(s, 21, 28) | qrcBitNumIntl(s, 10, 29) |
+    qrcBitNumIntl(s, 3, 30) | qrcBitNumIntl(s, 24, 31)) >>> 0;
 }
 
-/**
- * 置换函数
- */
-function permute(input, table) {
-  let output = '';
-  for (let i = 0; i < table.length; i++) {
-    output += input[table[i]];
+// 密钥调度，返回 16 个 6 字节子密钥
+function qrcKeySchedule(key, mode) {
+  const schedule = [];
+  for (let i = 0; i < 16; i++) schedule.push(new Uint8Array(6));
+
+  let c = 0, d = 0;
+  for (let i = 0; i < 28; i++) {
+    c |= qrcBitNum(key, QRC_KEY_PERM_C[i], 31 - i);
+    d |= qrcBitNum(key, QRC_KEY_PERM_D[i], 31 - i);
   }
-  return output;
-}
+  c = c >>> 0;
+  d = d >>> 0;
 
-/**
- * 左移函数
- */
-function leftShift(key, shifts) {
-  return key.slice(shifts) + key.slice(0, shifts);
-}
-
-/**
- * 生成子密钥
- */
-function generateSubKeys(key) {
-  const subKeys = [];
-  let keyBinary = bytesToBinary(key);
-  
-  // PC-1 置换
-  let permutedKey = permute(keyBinary, PC1_TABLE);
-  
-  // 分成左右两部分
-  let left = permutedKey.slice(0, 28);
-  let right = permutedKey.slice(28);
-  
-  // 生成16个子密钥
   for (let i = 0; i < 16; i++) {
-    left = leftShift(left, SHIFTS[i]);
-    right = leftShift(right, SHIFTS[i]);
-    
-    // PC-2 置换
-    const combined = left + right;
-    subKeys.push(permute(combined, PC2_TABLE));
-  }
-  
-  return subKeys;
-}
+    const shift = QRC_KEY_RND_SHIFT[i];
+    c = ((c << shift) | (c >>> (28 - shift))) & 0xfffffff0;
+    d = ((d << shift) | (d >>> (28 - shift))) & 0xfffffff0;
 
-/**
- * f函数
- */
-function fFunction(right, subKey) {
-  // E扩展
-  let expanded = '';
-  for (let i = 0; i < E_TABLE.length; i++) {
-    expanded += right[E_TABLE[i]];
-  }
-  
-  // 与子密钥异或
-  let xored = '';
-  for (let i = 0; i < expanded.length; i++) {
-    xored += expanded[i] === subKey[i] ? '0' : '1';
-  }
-  
-  // S盒替换
-  let sBoxOutput = '';
-  for (let i = 0; i < 8; i++) {
-    const chunk = xored.slice(i * 6, (i + 1) * 6);
-    const row = parseInt(chunk[0] + chunk[5], 2);
-    const col = parseInt(chunk.slice(1, 5), 2);
-    const val = SBOX[i][row * 16 + col];
-    sBoxOutput += val.toString(2).padStart(4, '0');
-  }
-  
-  // P置换
-  return permute(sBoxOutput, P_TABLE);
-}
-
-/**
- * DES解密单轮
- */
-function desDecryptBlock(block, subKeys) {
-  // 初始置换
-  let permuted = permute(block, IP_TABLE);
-  
-  // 分成左右两部分
-  let left = permuted.slice(0, 32);
-  let right = permuted.slice(32);
-  
-  // 16轮Feistel网络 (解密时子密钥逆序)
-  for (let i = 15; i >= 0; i--) {
-    const fResult = fFunction(right, subKeys[i]);
-    
-    // L_{i+1} = R_i, R_{i+1} = L_i XOR f(R_i, K_i)
-    let newRight = '';
-    for (let j = 0; j < 32; j++) {
-      newRight += left[j] === fResult[j] ? '0' : '1';
+    let toGen = i;
+    if (mode === 0) { // decrypt
+      toGen = 15 - i;
     }
-    
-    left = right;
-    right = newRight;
-  }
-  
-  // 交换左右并逆初始置换
-  const combined = right + left;
-  return permute(combined, IP_INV_TABLE);
-}
 
-/**
- * DES加密单轮
- */
-function desEncryptBlock(block, subKeys) {
-  // 初始置换
-  let permuted = permute(block, IP_TABLE);
-  
-  // 分成左右两部分
-  let left = permuted.slice(0, 32);
-  let right = permuted.slice(32);
-  
-  // 16轮Feistel网络 (加密时子密钥正序)
-  for (let i = 0; i < 16; i++) {
-    const fResult = fFunction(right, subKeys[i]);
-    
-    // L_{i+1} = R_i, R_{i+1} = L_i XOR f(R_i, K_i)
-    let newRight = '';
-    for (let j = 0; j < 32; j++) {
-      newRight += left[j] === fResult[j] ? '0' : '1';
+    for (let j = 0; j < 24; j++) {
+      schedule[toGen][Math.floor(j / 8)] |= qrcBitNumIntr(c, QRC_KEY_COMPRESSION[j], 7 - (j % 8));
     }
-    
-    left = right;
-    right = newRight;
+    for (let j = 24; j < 48; j++) {
+      schedule[toGen][Math.floor(j / 8)] |= qrcBitNumIntr(d, QRC_KEY_COMPRESSION[j] - 27, 7 - (j % 8));
+    }
   }
-  
-  // 交换左右并逆初始置换
-  const combined = right + left;
-  return permute(combined, IP_INV_TABLE);
+  return schedule;
 }
 
-/**
- * 3DES ECB解密 (EDE模式: Decrypt K3 -> Encrypt K2 -> Decrypt K1)
- * 标准3DES解密是加密的逆运算: 加密为 E(K1)->D(K2)->E(K3), 解密为 D(K3)->E(K2)->D(K1)
- */
+// DES 单块加密/解密 (16 轮 Feistel)
+function qrcDESCrypt(input, key) {
+  let [s0, s1] = qrcInitialPermutation(input);
+  for (let i = 0; i < 15; i++) {
+    const prev = s1;
+    s1 = (qrcF(s1, key[i]) ^ s0) >>> 0;
+    s0 = prev;
+  }
+  s0 = (qrcF(s1, key[15]) ^ s0) >>> 0;
+  return qrcInversePermutation(s0, s1);
+}
+
+// 3DES EDE 解密单块 (8字节): D(K3) -> E(K2) -> D(K1)
+function qrcTripleDESDecrypt(block) {
+  const keys = [
+    qrcKeySchedule(QQ_KEY.slice(16), 0),  // K3 = key[16:24], decrypt
+    qrcKeySchedule(QQ_KEY.slice(8), 1),    // K2 = key[8:16], encrypt
+    qrcKeySchedule(QQ_KEY, 0)              // K1 = key[0:8] (slice(0) = full key, but only first 8 bytes used by keySchedule), decrypt
+  ];
+
+  let data = block;
+  for (let i = 0; i < 3; i++) {
+    data = qrcDESCrypt(data, keys[i]);
+  }
+  return data;
+}
+
+// 3DES ECB 解密整个数据 (每 8 字节独立解密)
 function tripleDesDecrypt(data, key) {
-  // 将密钥分成三部分
-  const key1 = key.slice(0, 8);
-  const key2 = key.slice(8, 16);
-  const key3 = key.slice(16, 24);
-  
-  // 生成子密钥
-  const subKeys1 = generateSubKeys(key1);
-  const subKeys2 = generateSubKeys(key2);
-  const subKeys3 = generateSubKeys(key3);
-  
-  // 解密数据 (8字节块)
+  // key 参数保留以保持接口兼容，但实际使用全局 QQ_KEY
   const result = [];
   for (let i = 0; i < data.length; i += 8) {
     const block = data.slice(i, i + 8);
-    const blockBinary = bytesToBinary(block);
-    
-    // 3DES EDE 解密: Decrypt(K3) -> Encrypt(K2) -> Decrypt(K1)
-    let step1 = desDecryptBlock(blockBinary, subKeys3);
-    let step2 = desEncryptBlock(step1, subKeys2);
-    let step3 = desDecryptBlock(step2, subKeys1);
-    
-    const decryptedBytes = binaryToBytes(step3);
-    result.push(...decryptedBytes);
+    const decrypted = qrcTripleDESDecrypt(block);
+    result.push(...decrypted);
   }
-  
   return new Uint8Array(result);
-}
-
-/**
- * 使用Web Crypto API进行3DES解密
- */
-async function tripleDesDecryptWebCrypto(data, keyString) {
-  // Web Crypto API doesn't support ECB mode or no-padding directly.
-  // Strategy: Decrypt all data with CBC + zero IV, then fix the CBC chaining.
-  // CBC decryption: P_i = D(C_i) XOR C_{i-1}  (C_{-1} = IV = 0)
-  // ECB decryption: P_i = D(C_i)
-  // So: ECB_P_i = CBC_P_i XOR C_{i-1}  (for i > 0)
-  //     ECB_P_0 = CBC_P_0  (since IV = 0)
-  //
-  // Problem: crypto.subtle.decrypt with CBC expects PKCS7 padding on last block.
-  // Workaround: Append a dummy block to make PKCS7 valid, then ignore the extra output.
-  
-  try {
-    const keyBytes = typeof keyString === 'string' 
-      ? new TextEncoder().encode(keyString) 
-      : keyString;
-    
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      keyBytes,
-      { name: 'DES-EDE3-CBC' },
-      false,
-      ['decrypt']
-    );
-    
-    const iv = new Uint8Array(8); // zero IV
-    
-    // Append a dummy encrypted block so that the total length is a multiple of 8
-    // and the last block of the original data won't be treated as padding
-    const paddedData = new Uint8Array(data.length + 8);
-    paddedData.set(data, 0);
-    // The dummy block can be anything - we'll discard its decryption output
-    paddedData.set(data.slice(0, 8), data.length); // copy first block as dummy
-    
-    const decrypted = new Uint8Array(await crypto.subtle.decrypt(
-      { name: 'DES-EDE3-CBC', iv },
-      cryptoKey,
-      paddedData
-    ));
-    
-    // Remove the extra block from decryption output (PKCS7 padding removal may have removed some bytes)
-    // The decrypted output should be at least data.length bytes
-    // We only need the first data.length bytes
-    const result = new Uint8Array(data.length);
-    
-    for (let i = 0; i < data.length; i += 8) {
-      const blockIndex = i / 8;
-      for (let j = 0; j < 8 && (i + j) < data.length; j++) {
-        if (blockIndex === 0) {
-          result[i + j] = decrypted[i + j];
-        } else {
-          // XOR with previous ciphertext block to undo CBC chaining
-          result[i + j] = decrypted[i + j] ^ data[i - 8 + j];
-        }
-      }
-    }
-    
-    return result;
-  } catch (e) {
-    console.warn('[QQMusic] Web Crypto 3DES failed, falling back to manual:', e.message);
-    return tripleDesDecrypt(data, keyString);
-  }
 }
 
 /**
  * zlib解压 (使用DecompressionStream API)
  */
 async function zlibDecompress(data) {
-  // Try 'deflate-raw' first (raw deflate, no zlib header)
-  for (const format of ['deflate-raw', 'deflate', 'gzip']) {
+  // Go 用 zlib.NewReader = 标准 zlib (带 2 字节 header 0x78)
+  // 'deflate' = 标准 zlib, 'deflate-raw' = raw deflate, 'gzip' = gzip
+  for (const format of ['deflate', 'deflate-raw', 'gzip']) {
     try {
       const ds = new DecompressionStream(format);
       const writer = ds.writable.getWriter();
@@ -428,59 +337,82 @@ function generateGuid() {
 }
 
 /**
- * 发送JSON POST请求
+ * 生成 NMTID (与 163MusicLyrics 的 Guid.NewGuid() 格式一致：带连字符的 UUID)
  */
-async function postJsonRequest(url, data) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Referer': 'https://y.qq.com/',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    },
-    body: JSON.stringify(data)
-  });
-  
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-  
-  return response.json();
+function generateNmtid() {
+  const hex = () => ((1 + Math.random()) * 0x10000 | 0).toString(16).substring(1);
+  return `${hex()}${hex()}-${hex()}-${hex()}-${hex()}-${hex()}${hex()}${hex()}`;
+}
+
+// 缓存 NMTID
+let _cachedNmtid = null;
+
+async function getNmtid() {
+  if (_cachedNmtid) return _cachedNmtid;
+  _cachedNmtid = generateNmtid();
+  console.log('[QQMusic] Generated new NMTID:', _cachedNmtid.slice(0, 8) + '...');
+  return _cachedNmtid;
 }
 
 /**
- * 发送GET请求
+ * 发送JSON POST请求 (通过 background service worker 代理，绕过 CORS + 设置 Cookie)
+ * @param {string} url - 请求 URL
+ * @param {object} data - POST body
+ * @param {object} opts - { referer: string }
  */
-async function getRequest(url, params = {}) {
+async function postJsonRequest(url, data, opts = {}) {
+  const nmtid = await getNmtid();
+  let resp;
+  try {
+    resp = await chrome.runtime.sendMessage({
+      type: 'QQ_MUSIC_FETCH',
+      url,
+      method: 'POST',
+      body: data,
+      nmtid,
+      referer: opts.referer
+    });
+  } catch (e) {
+    console.error('[QQMusic] sendMessage error:', e);
+    throw new Error(`SW communication error: ${e.message}`);
+  }
+
+  if (!resp || !resp.ok) {
+    throw new Error(`HTTP error! ${resp?.status || resp?.error || 'unknown'}`);
+  }
+
+  return JSON.parse(resp.text);
+}
+
+/**
+ * 发送GET请求 (通过 background service worker 代理)
+ * @param {string} url - 请求 URL
+ * @param {object} params - query params
+ * @param {object} opts - { referer: string }
+ */
+async function getRequest(url, params = {}, opts = {}) {
   const queryString = new URLSearchParams(params).toString();
   const fullUrl = queryString ? `${url}?${queryString}` : url;
-  
-  const response = await fetch(fullUrl, {
-    headers: {
-      'Referer': 'https://y.qq.com/',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    }
-  });
-  
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-  
-  const text = await response.text();
-  
-  // 处理JSONP响应
-  if (text.includes('callback(') || text.includes('jsonCallback(')) {
-    const match = text.match(/\w+\((.*)\);?$/s);
-    if (match) {
-      return JSON.parse(match[1]);
-    }
-  }
-  
+  const nmtid = await getNmtid();
+  let resp;
   try {
-    return JSON.parse(text);
+    resp = await chrome.runtime.sendMessage({
+      type: 'QQ_MUSIC_FETCH',
+      url: fullUrl,
+      method: 'GET',
+      nmtid,
+      referer: opts.referer
+    });
   } catch (e) {
-    return text;
+    console.error('[QQMusic] sendMessage error:', e);
+    throw new Error(`SW communication error: ${e.message}`);
   }
+
+  if (!resp || !resp.ok) {
+    throw new Error(`HTTP error! ${resp?.status || resp?.error || 'unknown'}`);
+  }
+
+  return resp.text;
 }
 
 /**
@@ -491,35 +423,112 @@ async function getRequest(url, params = {}) {
  * @returns {Promise<Array>} 搜索结果
  */
 export async function searchSongs(keyword, type = 0, page = 1) {
+  // 方式1: 使用 musicu.fcg (DoSearchForQQMusicDesktop) - 新接口
+  // 参数类型严格匹配 163MusicLyrics: num_per_page/page_num 为字符串, search_type 为数字
   const data = {
     req_1: {
       method: 'DoSearchForQQMusicDesktop',
       module: 'music.search.SearchCgiService',
       param: {
-        num_per_page: 20,
-        page_num: page,
+        num_per_page: '20',
+        page_num: '1',
         query: keyword,
         search_type: type
       }
+    },
+    comm: {
+      uin: 0,
+      format: 'json',
+      ct: 24,
+      cv: 0
     }
   };
-  
-  const result = await postJsonRequest(QQ_API.SEARCH, data);
-  
-  if (result.code !== 0 || !result.req_1?.data?.body?.song?.list) {
+
+  try {
+    const result = await postJsonRequest(QQ_API.SEARCH, data, { referer: 'https://y.qq.com/' });
+
+    if (result.code === 0 && result.req_1?.data?.body?.song?.list?.length > 0) {
+      return result.req_1.data.body.song.list.map(song => ({
+        id: song.id?.toString() || song.songid?.toString() || '',
+        mid: song.mid || song.songmid || '',
+        name: song.title || song.songname || '',
+        artists: song.singer?.map(s => s.name).join(', ') || '',
+        album: song.album?.name || song.albumname || '',
+        albumPic: song.album?.pmid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${song.album.pmid}.jpg` : '',
+        duration: song.interval ? song.interval * 1000 : 0,
+        source: 'qq'
+      }));
+    }
+
+    // code 2001 = 反爬，或 list 为空但 estimate_sum > 0 (服务器有结果但不返回)
+    if (result.req_1?.code === 2001 || (result.req_1?.data?.body?.song?.list?.length === 0 && result.req_1?.data?.meta?.estimate_sum > 0)) {
+      console.warn('[QQMusic] musicu.fcg search returned no results (anti-scraping or empty list), falling back to search_for_qq_cp');
+      return await searchSongsLegacy(keyword, page);
+    }
+
     return [];
+  } catch (e) {
+    console.warn('[QQMusic] musicu.fcg search failed, falling back to search_for_qq_cp:', e.message);
+    return await searchSongsLegacy(keyword, page);
   }
-  
-  return result.req_1.data.body.song.list.map(song => ({
-    id: song.id?.toString() || song.songid?.toString() || '',
-    mid: song.mid || song.songmid || '',
-    name: song.title || song.songname || '',
-    artists: song.singer?.map(s => s.name).join(', ') || '',
-    album: song.album?.name || song.albumname || '',
-    albumPic: song.album?.pmid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${song.album.pmid}.jpg` : '',
-    duration: song.interval ? song.interval * 1000 : 0,
-    source: 'qq'
-  }));
+}
+
+/**
+ * 旧版搜索接口 (search_for_qq_cp / client_search_cp) - music-lib 项目使用的方式
+ * 更简单，反爬检测较弱
+ */
+async function searchSongsLegacy(keyword, page = 1) {
+  const params = {
+    w: keyword,
+    format: 'json',
+    p: page.toString(),
+    n: '20'
+  };
+
+  // 尝试两个旧端点 (search_for_qq_cp 和 client_search_cp)
+  // Referer 由 DNR 规则统一设置为 https://y.qq.com/
+  const endpoints = [
+    'https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp',
+    'https://c.y.qq.com/soso/fcgi-bin/client_search_cp'
+  ];
+
+  for (const endpoint of endpoints) {
+    try {
+      const epName = endpoint.split('/').pop();
+      const text = await getRequest(endpoint, params);
+
+      let result;
+      try {
+        result = JSON.parse(text);
+      } catch (e) {
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          result = JSON.parse(jsonMatch[0]);
+        } else {
+          console.warn(`[QQMusic] ${epName} response is not valid JSON`);
+          continue;
+        }
+      }
+
+      if (result.code === 0 && result.data?.song?.list?.length > 0) {
+        return result.data.song.list.map(song => ({
+          id: song.songid?.toString() || '',
+          mid: song.songmid || '',
+          name: song.songname || '',
+          artists: song.singer?.map(s => s.name).join(', ') || '',
+          album: song.albumname || '',
+          albumPic: song.albummid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${song.albummid}.jpg` : '',
+          duration: song.interval ? song.interval * 1000 : 0,
+          source: 'qq'
+        }));
+      }
+      console.warn(`[QQMusic] ${epName} returned code=${result.code}, message=${result.message || 'N/A'}, list length=${result.data?.song?.list?.length || 0}`);
+    } catch (e) {
+      console.warn(`[QQMusic] ${endpoint.split('/').pop()} failed:`, e.message);
+    }
+  }
+
+  return [];
 }
 
 /**
@@ -541,7 +550,6 @@ export async function getLyric(songId, songMid) {
   if (songId) {
     try {
       const qrcResult = await getQrcLyric(songId);
-      console.log(`[QQMusic] getQrcLyric result:`, qrcResult);
       if (qrcResult) {
         if (qrcResult.lyric) {
           if (/\[\d+,\d+\]/.test(qrcResult.lyric)) {
@@ -576,20 +584,11 @@ export async function getLyric(songId, songMid) {
         needNewCode: '0'
       });
 
-      const response = await fetch(`${QQ_API.LYRIC_NEW}?${params}`, {
-        headers: {
-          'Referer': 'https://y.qq.com/',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }
-      });
-
-      const text = await response.text();
-      console.log(`[QQMusic] fcg_query_lyric_new response: length=${text.length}, preview=${text.slice(0, 300)}`);
+      const text = await getRequest(QQ_API.LYRIC_NEW, Object.fromEntries(params));
       // Parse JSONP response
       const jsonMatch = text.match(/MusicJsonCallback_lrc\((.*)\)/s);
       if (jsonMatch) {
         const data = JSON.parse(jsonMatch[1]);
-        console.log(`[QQMusic] fcg_query_lyric_new parsed: has lyric=${!!data.lyric}, has trans=${!!data.trans}, retcode=${data.retcode}`);
         if (data.lyric) {
           // Decode Base64 with proper UTF-8 handling
           const binaryStr = atob(data.lyric);
@@ -615,7 +614,6 @@ export async function getLyric(songId, songMid) {
 
   // 3. If still no lyrics, try musicu.fcg API
   if (!result.lyric && !result.qrc && songMid) {
-    console.log('[QQMusic] Trying musicu.fcg API for original lyrics...');
     try {
       const postData = {
         "music.musichallSong.PlayLyricInfo.GetPlayLyricInfo": {
@@ -634,22 +632,10 @@ export async function getLyric(songId, songMid) {
         }
       };
 
-      const response = await fetch('https://u.y.qq.com/cgi-bin/musicu.fcg', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Referer': 'https://y.qq.com/',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        },
-        body: JSON.stringify(postData)
-      });
-
-      const data = await response.json();
-      console.log(`[QQMusic] musicu.fcg full response:`, JSON.stringify(data).slice(0, 500));
+      const data = await postJsonRequest('https://u.y.qq.com/cgi-bin/musicu.fcg', postData);
 
       // The response key includes the method name: "music.musichallSong.PlayLyricInfo.GetPlayLyricInfo"
       const lyricData = data?.['music.musichallSong.PlayLyricInfo.GetPlayLyricInfo']?.data;
-      console.log(`[QQMusic] musicu.fcg lyric response: code=${data.code}, has lyric=${!!lyricData?.lyric}`);
       if (lyricData?.lyric) {
         // Base64 decode with UTF-8
         const binaryStr = atob(lyricData.lyric);
@@ -673,7 +659,6 @@ export async function getLyric(songId, songMid) {
     }
   }
 
-  console.log(`[QQMusic] getLyric final result: lyric=${result.lyric?.length}, qrc=${result.qrc?.length}, translation=${result.translation?.length}, transliteration=${result.transliteration?.length}`);
   return result;
 }
 
@@ -689,15 +674,7 @@ async function getQrcLyric(songId) {
     musicid: songId
   });
 
-  const response = await fetch(`${QQ_API.LYRIC_DOWNLOAD}?${params}`, {
-    headers: {
-      'Referer': 'https://y.qq.com/',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    }
-  });
-
-  const text = await response.text();
-  console.log(`[QQMusic] getQrcLyric response: status=${response.status}, length=${text.length}, preview=${text.slice(0, 300)}`);
+  const text = await getRequest(QQ_API.LYRIC_DOWNLOAD, Object.fromEntries(params));
 
   // Remove XML comments
   let cleanText = text.replace(/<!--|-->/g, '');
@@ -733,15 +710,6 @@ async function getQrcLyric(songId) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(cleanText, 'text/xml');
 
-  // Debug: log all tag names found in the XML
-  const allTags = new Set();
-  function collectTags(node) {
-    if (node.nodeType === 1) allTags.add(node.tagName);
-    for (let i = 0; i < node.childNodes.length; i++) collectTags(node.childNodes[i]);
-  }
-  collectTags(doc.documentElement);
-  console.log(`[QQMusic] XML tags found:`, Array.from(allTags).join(', '));
-
   // Check for parse errors
   const parseError = doc.querySelector('parsererror');
   if (parseError) {
@@ -760,33 +728,26 @@ async function getQrcLyric(songId) {
 
   for (const [tagName, key] of Object.entries(fieldMap)) {
     const nodes = doc.getElementsByTagName(tagName);
-    console.log(`[QQMusic] Looking for tag <${tagName}>: found ${nodes.length}`);
     if (nodes.length === 0) continue;
 
     const rawContent = nodes[0].textContent?.trim();
-    console.log(`[QQMusic] Tag <${tagName}> content length=${rawContent?.length}, isHex=${/^[0-9a-fA-F]+$/.test(rawContent?.slice(0, 50) || '')}`);
     if (!rawContent) continue;
 
     // Try to decrypt
     let decrypted = '';
     try {
       decrypted = await decryptQrcContent(rawContent);
-      console.log(`[QQMusic] Decrypted ${tagName}: length=${decrypted?.length}, preview=${decrypted?.slice(0, 100)}`);
     } catch (e) {
       console.warn(`[QQMusic] Failed to decrypt ${tagName}:`, e);
-      continue; // Skip this field instead of using raw encrypted content
+      continue;
     }
 
     if (!decrypted) continue;
 
-    // Validate: decrypted content must look like valid lyrics (LRC/QRC format)
-    // Skip if it's garbled binary data
-    const isValidLyrics = /^\[.*\]/m.test(decrypted) || decrypted.includes('<?xml') || 
+    // Validate: decrypted content must look like valid lyrics
+    const isValidLyrics = /^\[.*\]/m.test(decrypted) || decrypted.includes('<?xml') ||
                           decrypted.includes('<Lyric_1') || /[\u4e00-\u9fff\u3040-\u30ff]{3,}/.test(decrypted);
-    if (!isValidLyrics) {
-      console.log(`[QQMusic] Tag <${tagName}> decrypted content doesn't look like valid lyrics, skipping`);
-      continue;
-    }
+    if (!isValidLyrics) continue;
 
     // If decrypted content is XML, extract LyricContent attribute
     if (decrypted.includes('<?xml') || decrypted.includes('<Lyric_1')) {
@@ -828,23 +789,14 @@ async function decryptQrcContent(hexContent) {
 
   try {
     const encryptedBytes = hexToBytes(hexContent);
-    console.log(`[QQMusic] Decrypting: hex length=${hexContent.length}, bytes=${encryptedBytes.length}`);
 
-    // 3DES ECB解密 - 优先使用Web Crypto API（更可靠）
-    let decryptedBytes;
-    try {
-      decryptedBytes = await tripleDesDecryptWebCrypto(encryptedBytes, QQ_KEY);
-    } catch (e) {
-      console.warn('[QQMusic] Web Crypto 3DES failed, trying manual:', e.message);
-      decryptedBytes = tripleDesDecrypt(encryptedBytes, QQ_KEY);
-    }
-    console.log(`[QQMusic] After 3DES: first 20 bytes=[${Array.from(decryptedBytes.slice(0, 20)).map(b => b.toString(16).padStart(2, '0')).join(' ')}]`);
+    // 3DES ECB解密 (QQ 音乐专用自定义 DES 实现，移植自 music-lib Go 代码)
+    const decryptedBytes = tripleDesDecrypt(encryptedBytes, QQ_KEY);
 
     // zlib解压
     try {
       const decompressed = await zlibDecompress(decryptedBytes);
       const text = new TextDecoder('utf-8').decode(decompressed);
-      console.log(`[QQMusic] After zlib decompress: length=${text.length}, preview=${text.slice(0, 200)}`);
 
       // If result is XML, extract LyricContent
       if (text.includes('<?xml') || text.includes('<Lyric_1')) {
@@ -852,18 +804,15 @@ async function decryptQrcContent(hexContent) {
       }
       return text;
     } catch (e) {
-      console.warn('[QQMusic] zlib decompress failed, trying direct UTF-8:', e.message);
       // Decompression might fail if data isn't compressed
       // Try direct UTF-8 decode
       const text = new TextDecoder('utf-8', { fatal: false }).decode(decryptedBytes);
       if (text.includes('<?xml') || text.includes('<Lyric_1')) {
         return extractLyricContentFromXml(text);
       }
-      // Check if it looks like valid LRC/QRC lyrics
       if (/^\[.*\]/m.test(text)) {
         return text;
       }
-      // Garbled binary data - don't return it
       return '';
     }
   } catch (e) {
@@ -972,17 +921,15 @@ export async function getSongUrl(songMid) {
   };
   
   const result = await postJsonRequest(QQ_API.SONG_URL, data);
-  console.log('[QQMusic] getSongUrl response code:', result.code);
-  
+
   if (result.code !== 0 || !result.req_0?.data?.midurlinfo?.[0]) {
-    console.warn('[QQMusic] getSongUrl: no midurlinfo, result keys:', Object.keys(result));
+    console.warn('[QQMusic] getSongUrl: no midurlinfo');
     return '';
   }
-  
+
   const midurlinfo = result.req_0.data.midurlinfo[0];
   const purl = midurlinfo.purl;
   const vkey = midurlinfo.vkey;
-  console.log('[QQMusic] getSongUrl: purl length=', purl?.length, 'vkey length=', vkey?.length);
   
   if (!purl && !vkey) {
     console.warn('[QQMusic] getSongUrl: no purl or vkey, song may require VIP');

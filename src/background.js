@@ -1,5 +1,7 @@
 import * as LearningDB from './modules/learning-db.js';
 
+console.log('[BG] background.js loaded, QQ_MUSIC_FETCH handler registered');
+
 const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen.html';
 let creating = null;
 
@@ -19,9 +21,9 @@ const UA_RULE_START_ID = 9001;
  * @param {object} localViewSettings - localView 设置对象
  */
 async function updateUARules(localViewSettings) {
-    // 先清除旧规则
+    // 先清除旧的 UA 规则 (只清除 UA 规则范围 9001-9299，保留 QQ 音乐 Referer 规则 9300+)
     const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
-    const removeRuleIds = existingRules.map(r => r.id);
+    const removeRuleIds = existingRules.filter(r => r.id >= 9001 && r.id < 9300).map(r => r.id);
 
     await chrome.declarativeNetRequest.updateDynamicRules({
         removeRuleIds
@@ -104,6 +106,59 @@ async function refreshUARulesFromStorage() {
 }
 
 // ============================================================
+// QQ 音乐 Referer 头 DNR 规则
+// Fetch API 会静默剥离 Referer 头 (禁止头)，必须用 DNR 设置
+// ============================================================
+const QQ_MUSIC_REFERER_RULE_START_ID = 9301;
+
+async function setupQQMusicRefererRules() {
+    // 清除旧的 QQ 音乐 Referer 规则
+    const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const removeRuleIds = existingRules.filter(r => r.id >= QQ_MUSIC_REFERER_RULE_START_ID && r.id < QQ_MUSIC_REFERER_RULE_START_ID + 10).map(r => r.id);
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+
+    // 为 QQ 音乐 API 请求设置 Referer 头
+    // c.y.qq.com 的搜索端点 (search_for_qq_cp, client_search_cp) 严格校验 Referer
+    // u.y.qq.com 的 musicu.fcg 也需要正确的 Referer
+    // 使用域名锚定语法 ||domain 匹配所有子路径
+    const qqRules = [
+        {
+            id: QQ_MUSIC_REFERER_RULE_START_ID,
+            priority: 1,
+            action: {
+                type: 'modifyHeaders',
+                requestHeaders: [
+                    { header: 'Referer', operation: 'set', value: 'https://y.qq.com/' }
+                ]
+            },
+            condition: {
+                urlFilter: '||c.y.qq.com',
+                resourceTypes: ['xmlhttprequest']
+            }
+        },
+        {
+            id: QQ_MUSIC_REFERER_RULE_START_ID + 1,
+            priority: 1,
+            action: {
+                type: 'modifyHeaders',
+                requestHeaders: [
+                    { header: 'Referer', operation: 'set', value: 'https://y.qq.com/' }
+                ]
+            },
+            condition: {
+                urlFilter: '||u.y.qq.com',
+                resourceTypes: ['xmlhttprequest']
+            }
+        }
+    ];
+
+    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: qqRules });
+    const allRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const qqRefCount = allRules.filter(r => r.id >= QQ_MUSIC_REFERER_RULE_START_ID && r.id < QQ_MUSIC_REFERER_RULE_START_ID + 10).length;
+    console.log('[BG] QQ Music Referer DNR rules installed:', qqRefCount, 'rules active, total dynamic rules:', allRules.length);
+}
+
+// ============================================================
 // Offscreen Document 管理
 // ============================================================
 async function hasOffscreenDocument() {
@@ -177,13 +232,19 @@ chrome.runtime.onInstalled.addListener(() => {
     console.log('[LRC Toolkit] Extension installed');
     // 安装时初始化 UA 规则
     refreshUARulesFromStorage();
+    // 安装时设置 QQ 音乐 Referer 规则 (模块加载时已调用，这里不重复)
     // 安装时启动学习数据 TTL
     setupLearningTTL();
 });
 
 chrome.runtime.onStartup.addListener(() => {
     setupLearningTTL();
+    setupQQMusicRefererRules();
 });
+
+// Service worker 每次启动也设置 QQ 音乐 Referer 规则 (MV3 service worker 可能被回收重启)
+// setupQQMusicRefererRules 内部会先清除旧规则再添加，所以重复调用是安全的
+setupQQMusicRefererRules();
 
 // 显式禁用侧边栏自动打开，确保 popup 正常显示
 // （之前设置过 openPanelOnActionClick: true，Chrome 会持久化，必须显式关闭）
@@ -387,6 +448,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 console.error('[LRC Toolkit BG] TRANSLATE error:', err);
                 sendResponse({ error: err.message, translations: texts.map(() => '') });
             });
+        return true;
+    }
+
+    // QQ 音乐请求代理 (service worker 不受 CORS 限制，可设置 Cookie header)
+    // 注意: Referer 头是 Fetch API 禁止头，不能通过 headers 设置
+    // 已通过 DNR 规则 (setupQQMusicRefererRules) 为 QQ 音乐域名设置 Referer
+    if (message.type === 'QQ_MUSIC_FETCH') {
+        const { url, method, body, nmtid, referer } = message;
+        // 生成随机中国 IP，绕过 QQ 音乐的地区/反爬检测 (参考 music-lib 项目的 WithRandomIPHeader)
+        const chinaIpPrefixes = [
+            [116, 255], [116, 228], [218, 192], [124, 0], [14, 132],
+            [183, 14], [58, 14], [113, 116], [120, 230]
+        ];
+        const pfx = chinaIpPrefixes[Math.floor(Math.random() * chinaIpPrefixes.length)];
+        const randomIp = `${pfx[0]}.${pfx[1]}.${Math.floor(Math.random() * 254) + 1}.${Math.floor(Math.random() * 254) + 1}`;
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'X-Forwarded-For': randomIp,
+            'X-Real-IP': randomIp
+        };
+        if (nmtid) {
+            headers['Cookie'] = `NMTID=${nmtid}`;
+        }
+        console.log('[BG] QQ_MUSIC_FETCH:', url.slice(0, 80), 'IP:', randomIp);
+        fetch(url, {
+            method: method || 'POST',
+            headers,
+            body: body ? JSON.stringify(body) : undefined
+        }).then(async resp => {
+            const text = await resp.text();
+            sendResponse({ ok: resp.ok, status: resp.status, text });
+        }).catch(err => {
+            console.error('[BG] QQ_MUSIC_FETCH error:', err.message);
+            sendResponse({ ok: false, error: err.message });
+        });
         return true;
     }
 

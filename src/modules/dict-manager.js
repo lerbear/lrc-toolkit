@@ -147,7 +147,7 @@ export class DictManager {
   async lookup(word, lang, prototype = null) {
     const priorities = {
       ja: ['jmdict_with_jlpt', 'jmdict'],
-      en: ['phrases', 'gaming_slang', 'ecdict'],
+      en: ['phrases', 'gaming_slang'],
       yue: ['vocab', 'jyutping']
     };
 

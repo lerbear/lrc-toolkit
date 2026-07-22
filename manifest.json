@@ -16,6 +16,9 @@
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
+    "https://www.bilibili.com/*",
+    "https://api.bilibili.com/*",
+    "https://*.hdslb.com/*",
     "https://translate.googleapis.com/*",
     "https://api.cognitive.microsofttranslator.com/*",
     "https://api-edge.cognitive.microsofttranslator.com/*",
@@ -50,7 +53,10 @@
     "https://trackercdn.kugou.com/*",
     "https://trackercdnbj.kugou.com/*",
     "http://*.kugou.com/*",
-    "https://*.kugou.com/*"
+    "https://*.kugou.com/*",
+    "https://open.bigmodel.cn/*",
+    "https://dev.microsofttranslator.com/*",
+    "https://*.tts.speech.microsoft.com/*"
   ],
   "background": {
     "service_worker": "src/background.js",
@@ -69,13 +75,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
+      "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"],
       "js": ["src/content.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://www.youtube.com/*"],
+      "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"],
       "js": ["src/content-bridge.js"],
       "run_at": "document_idle"
     }
@@ -92,7 +98,7 @@
   "web_accessible_resources": [
     {
       "resources": ["dict/*", "dicts/*", "src/pageScript.js"],
-      "matches": ["https://www.youtube.com/*"]
+      "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"]
     },
     {
       "resources": ["src/player.html"],

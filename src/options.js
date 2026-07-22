@@ -97,6 +97,7 @@ async function init() {
     initMask(settings);
     initDictionary();
     initLocalView(settings);
+    initAITranslate();
     initData();
     initWordbook();
     initAbout();
@@ -396,6 +397,42 @@ function initCCSubtitles(settings) {
         ccBgOpacityVal.textContent = `${val}%`;
         settings.ccBgOpacity = val;
         await saveSettings(settings);
+    });
+}
+
+function initAITranslate() {
+    const apiKeyInput = document.getElementById('opt-glm-api-key');
+    const modelInput = document.getElementById('opt-glm-model');
+    const providerSelect = document.getElementById('opt-translate-provider');
+
+    if (!apiKeyInput || !modelInput || !providerSelect) return;
+
+    chrome.storage.local.get('lrc_translation_settings', (result) => {
+        const ts = result.lrc_translation_settings || {};
+        apiKeyInput.value = ts.glmApiKey || '';
+        modelInput.value = ts.glmModel || 'glm-4-flash';
+        providerSelect.value = ts.translateProvider || 'google';
+    });
+
+    apiKeyInput.addEventListener('change', async () => {
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const ts = result.lrc_translation_settings || {};
+        ts.glmApiKey = apiKeyInput.value.trim();
+        await chrome.storage.local.set({ lrc_translation_settings: ts });
+    });
+
+    modelInput.addEventListener('change', async () => {
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const ts = result.lrc_translation_settings || {};
+        ts.glmModel = modelInput.value.trim() || 'glm-4-flash';
+        await chrome.storage.local.set({ lrc_translation_settings: ts });
+    });
+
+    providerSelect.addEventListener('change', async () => {
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const ts = result.lrc_translation_settings || {};
+        ts.translateProvider = providerSelect.value;
+        await chrome.storage.local.set({ lrc_translation_settings: ts });
     });
 }
 

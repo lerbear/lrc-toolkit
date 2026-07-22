@@ -1,11 +1,25 @@
 (function () {
   'use strict';
 
+  console.log('[LRC Toolkit MAIN] content.js loaded in', location.hostname, 'URL:', location.href);
+
   const timedtextUrlMap = new Map();
   const pendingTimedtext = new Map();
   const TIMEDTEXT_PATTERN = /api\/timedtext/;
 
+  function getSite() {
+    if (location.hostname.includes('bilibili.com')) return 'bilibili';
+    return 'youtube';
+  }
+
   function getVideoId() {
+    if (getSite() === 'bilibili') {
+      const bv = location.pathname.match(/\/video\/(BV[a-zA-Z0-9]+)/);
+      if (bv) return bv[1];
+      const av = location.pathname.match(/\/video\/av(\d+)/i);
+      if (av) return 'av' + av[1];
+      return '';
+    }
     const urlParams = new URLSearchParams(window.location.search);
     let videoId = urlParams.get('v');
     if (!videoId) {
@@ -83,6 +97,8 @@
 
   function extractCaptionTracks() {
     try {
+      if (getSite() === 'bilibili') return extractBilibiliCaptionTracks();
+
       const videoId = getVideoId();
       console.log('[LRC Toolkit MAIN] extractCaptionTracks called, videoId:', videoId, 'URL:', window.location.href);
       if (!videoId) return { error: 'Cannot find video ID. URL: ' + window.location.href };
@@ -227,6 +243,169 @@
     }
   }
 
+  function getBilibiliInitialState() {
+    try {
+      if (typeof window.__INITIAL_STATE__ !== 'undefined') return window.__INITIAL_STATE__;
+    } catch (e) { /* skip */ }
+    return null;
+  }
+
+  function getBilibiliVideoInfo() {
+    const state = getBilibiliInitialState() || {};
+    const videoData = state.videoData || state.videoInfo || {};
+    const pages = videoData.pages || state.pages || [];
+    const bvid = videoData.bvid || state.bvid || getVideoId();
+    const aid = videoData.aid || state.aid || null;
+    const title = videoData.title || state.title || document.title.replace(/_哔哩哔哩_bilibili.*$/, '').trim();
+
+    // cid获取：多种来源按优先级尝试
+    let cid = 0;
+    // 1. URL参数
+    const urlCid = new URLSearchParams(location.search).get('cid');
+    if (urlCid) cid = Number(urlCid);
+    // 2. __INITIAL_STATE__
+    if (!cid) cid = Number(videoData.cid || (pages[0] && pages[0].cid) || 0);
+    // 3. __playinfo__
+    if (!cid) {
+      try {
+        if (typeof window.__playinfo__ !== 'undefined' && window.__playinfo__) {
+          cid = Number(window.__playinfo__.cid || 0);
+        }
+      } catch (e) { /* skip */ }
+    }
+    // 4. 播放器DOM属性
+    if (!cid) {
+      try {
+        const playerEl = document.querySelector('.bpx-player-container') || document.querySelector('#bilibili-player');
+        if (playerEl) {
+          cid = Number(playerEl.getAttribute('data-cid') || 0);
+        }
+      } catch (e) { /* skip */ }
+    }
+
+    return { bvid, aid, cid, title, pages };
+  }
+
+  function normalizeBilibiliSubtitleUrl(url) {
+    if (!url) return '';
+    // vcaption的逻辑：//开头加https:，http://开头的转为https://
+    if (url.startsWith('//')) return 'https:' + url;
+    if (url.startsWith('http://')) return url.replace('http://', 'https://');
+    if (url.startsWith('/')) return 'https://api.bilibili.com' + url;
+    return url;
+  }
+
+  async function extractBilibiliCaptionTracks() {
+    const info = getBilibiliVideoInfo();
+    const debugInfo = {
+      site: 'bilibili',
+      href: location.href,
+      bvid: info.bvid,
+      aid: info.aid,
+      cid: info.cid,
+    };
+
+    if (!info.bvid && !info.aid) {
+      return { error: 'Cannot find Bilibili video ID', debugInfo };
+    }
+
+    const tracks = [];
+    const seen = new Set();
+    function addTrack(item) {
+      const rawUrl = item && (item.subtitle_url || item.subtitle_url_v2 || item.url);
+      const url = normalizeBilibiliSubtitleUrl(rawUrl);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      tracks.push({
+        languageCode: item.lan || item.languageCode || 'auto',
+        name: item.lan_doc || item.name || item.lan || 'Bilibili subtitle',
+        url,
+        kind: item.type || '',
+        id: item.id || item.id_str || '',
+      });
+    }
+
+    try {
+      const state = getBilibiliInitialState() || {};
+      const subtitle = state.videoData?.subtitle || state.videoInfo?.subtitle || state.subtitle;
+      if (subtitle && Array.isArray(subtitle.list)) {
+        subtitle.list.forEach(addTrack);
+      }
+      debugInfo.initialStateTracks = tracks.length;
+    } catch (e) {
+      debugInfo.initialStateError = e.message;
+    }
+
+    if (tracks.length > 0) {
+      return {
+        site: 'bilibili',
+        videoId: info.bvid || String(info.aid || ''),
+        bvid: info.bvid,
+        aid: info.aid,
+        cid: info.cid,
+        title: info.title,
+        tracks,
+        debugInfo,
+      };
+    }
+
+    // __INITIAL_STATE__无字幕，尝试直接从B站API获取
+    // 先确保有cid：如果cid为0，通过view API获取
+    if (info.cid === 0 && (info.bvid || info.aid)) {
+      try {
+        const viewParams = new URLSearchParams();
+        if (info.bvid) viewParams.set('bvid', info.bvid);
+        else if (info.aid) viewParams.set('aid', String(info.aid));
+        const viewResp = await fetch('https://api.bilibili.com/x/web-interface/view?' + viewParams.toString(), { credentials: 'include' });
+        const viewJson = await viewResp.json();
+        if (viewJson?.data?.cid) {
+          info.cid = viewJson.data.cid;
+          debugInfo.cidFromViewApi = true;
+        }
+        // 也从view API获取字幕列表（新版本B站可能直接在view中提供）
+        const viewSubtitles = viewJson?.data?.subtitle?.list || [];
+        if (viewSubtitles.length > 0) {
+          viewSubtitles.forEach(addTrack);
+          debugInfo.viewApiTracks = tracks.length;
+        }
+      } catch (e) {
+        debugInfo.viewApiError = e.message;
+      }
+    }
+
+    // 如果还是没有字幕，尝试 /x/player/wbi/v2 API（vcaption使用此端点）
+    if (tracks.length === 0 && info.cid > 0 && (info.bvid || info.aid)) {
+      try {
+        const params = new URLSearchParams();
+        if (info.aid) params.set('aid', String(info.aid));
+        if (info.bvid) params.set('bvid', info.bvid);
+        params.set('cid', String(info.cid));
+        const resp = await fetch('https://api.bilibili.com/x/player/wbi/v2?' + params.toString(), { credentials: 'include' });
+        const json = await resp.json();
+        debugInfo.playerV2Status = resp.status;
+        debugInfo.playerV2Code = json?.code;
+        const list = json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || [];
+        debugInfo.playerV2SubtitleCount = list.length;
+        list.forEach(addTrack);
+        debugInfo.playerV2Tracks = tracks.length;
+      } catch (e) {
+        debugInfo.playerV2Error = e.message;
+      }
+    }
+
+    return {
+      site: 'bilibili',
+      videoId: info.bvid || String(info.aid || ''),
+      bvid: info.bvid,
+      aid: info.aid,
+      cid: info.cid,
+      title: info.title,
+      tracks,
+      needsApiFetch: tracks.length === 0,
+      debugInfo,
+    };
+  }
+
   function extractChapters() {
     try {
       let playerResponse = null;
@@ -273,6 +452,9 @@
   }
 
   function fetchJson3Subtitle(baseUrl) {
+    if (getSite() === 'bilibili') {
+      return fetchBilibiliSubtitle(baseUrl);
+    }
     let url = baseUrl;
     if (url.includes('fmt=')) {
       url = url.replace(/fmt=[^&]*/, 'fmt=json3');
@@ -298,8 +480,32 @@
       });
   }
 
+  function fetchBilibiliSubtitle(baseUrl) {
+    const url = normalizeBilibiliSubtitleUrl(baseUrl);
+    // vcaption使用same-origin；aisubtitle.hdslb.com返回Access-Control-Allow-Origin: *
+    // 与credentials:'include'冲突导致CORS失败，用same-origin或省略credentials
+    return fetch(url, { credentials: 'same-origin' })
+      .then(resp => {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(data => ({ data, format: 'bilibili-json' }))
+      .catch(err => ({ error: err.message }));
+  }
+
   function getPlayerState() {
     try {
+      if (getSite() === 'bilibili') {
+        const video = document.querySelector('video');
+        if (!video) return null;
+        return {
+          currentTime: video.currentTime || 0,
+          duration: video.duration || 0,
+          state: video.paused ? 2 : 1,
+          volume: video.volume || 1,
+          muted: !!video.muted,
+        };
+      }
       const player = document.querySelector('#movie_player');
       if (!player) return null;
       return {
@@ -314,6 +520,19 @@
 
   function playerCommand(action, params) {
     try {
+      if (getSite() === 'bilibili') {
+        const video = document.querySelector('video');
+        if (!video) return;
+        switch (action) {
+          case 'play': video.play(); break;
+          case 'pause': video.pause(); break;
+          case 'seekTo': video.currentTime = params.time || 0; break;
+          case 'setPlaybackRate': video.playbackRate = params.rate || 1; break;
+          case 'setVolume': video.volume = Math.max(0, Math.min(1, params.volume || 0)); break;
+          case 'setMuted': video.muted = !!params.muted; break;
+        }
+        return;
+      }
       const isShorts = window.location.pathname.includes('/shorts/');
       const player = isShorts
         ? (document.querySelector('#shorts-player') || document.querySelector('#movie_player'))
@@ -336,6 +555,7 @@
 
   function ensureSubtitlesOn() {
     try {
+      if (getSite() === 'bilibili') return;
       const btn = document.querySelector('.ytp-subtitles-button');
       if (btn && btn.getAttribute('aria-pressed') !== 'true') {
         btn.click();
@@ -353,10 +573,11 @@
     switch (data._type) {
       case 'LRC_GET_CAPTION_TRACKS': {
         console.log('[LRC Toolkit MAIN] Received LRC_GET_CAPTION_TRACKS request');
-        const result = extractCaptionTracks();
-        if (callbackId) {
-          window.postMessage({ _type: 'LRC_BRIDGE_RESPONSE', _callbackId: callbackId, _result: result }, '*');
-        }
+        Promise.resolve(extractCaptionTracks()).then(result => {
+          if (callbackId) {
+            window.postMessage({ _type: 'LRC_BRIDGE_RESPONSE', _callbackId: callbackId, _result: result }, '*');
+          }
+        });
         break;
       }
 

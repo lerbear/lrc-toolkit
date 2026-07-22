@@ -4,7 +4,11 @@ import { DictManager } from './modules/dict-manager.js';
 import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
 import { OpenListClient } from './modules/openlist-client.js';
 import * as LearningDB from './modules/learning-db.js';
+import * as NetEaseAPI from './modules/netease-api.js';
+import * as QQMusicAPI from './modules/qqmusic-api.js';
+import * as KugouAPI from './modules/kugou-api.js';
 import '../../lrc-toolkit/frontend/js/wordbook.js';
+import { initSelectionToolbar } from './modules/selection-toolbar.js';
 
 // ============================================================
 // Constants (inlined from state.js)
@@ -29,7 +33,7 @@ const posColors = {
     '副詞': '#E6D6D0', '連体詞': '#EBEDEF', '接続詞': '#FFF0D0',
     '感動詞': '#E8F8F5', '補助記号': '#F2F3F4', '記号': '#F2F3F4',
     '接頭詞': '#E8DAEF', '接尾詞': '#D2B4DE', 'その他': '#FAFAFA',
-    'EN': 'transparent', 'Punctuation': 'transparent',
+    'EN': 'transparent', 'Punctuation': 'transparent', 'Unknown': 'transparent',
 };
 
 // ============================================================
@@ -47,6 +51,7 @@ let renderedEndIndex = 0;
 let scrollSentinel = null;
 let observer = null;
 let lastActiveLineIndex = -1;
+let activeCardEl = null;
 let vocabPrototypeMap = new Map();
 let cards = [];
 
@@ -109,6 +114,7 @@ const dictManager = new DictManager();
 // ============================================================
 const mediaEngine = {
     type: 'youtube',
+    _platform: 'youtube',
     _tabId: null,
     _currentTime: 0,
     _duration: 0,
@@ -118,6 +124,7 @@ const mediaEngine = {
     _playbackRate: 1,
 
     setTabId(tabId) { this._tabId = tabId; },
+    setPlatform(platform) { this._platform = platform || 'youtube'; },
 
     async _executeInMainWorld(fn, args = []) {
         if (!this._tabId) return null;
@@ -134,6 +141,11 @@ const mediaEngine = {
 
     async play() {
         await this._executeInMainWorld(() => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.play();
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player && player.playVideo) player.playVideo();
         });
@@ -143,6 +155,11 @@ const mediaEngine = {
 
     async pause() {
         await this._executeInMainWorld(() => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.pause();
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player && player.pauseVideo) player.pauseVideo();
         });
@@ -163,6 +180,11 @@ const mediaEngine = {
 
     async setCurrentTime(time) {
         await this._executeInMainWorld((t) => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.currentTime = t;
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player && player.seekTo) player.seekTo(t, true);
         }, [time]);
@@ -173,6 +195,11 @@ const mediaEngine = {
 
     async setVolume(vol) {
         await this._executeInMainWorld((v) => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.volume = Math.max(0, Math.min(1, v));
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player && player.setVolume) player.setVolume(Math.round(v * 100));
         }, [vol]);
@@ -181,6 +208,11 @@ const mediaEngine = {
 
     async setMuted(muted) {
         await this._executeInMainWorld((m) => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.muted = !!m;
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player) { m ? player.mute() : player.unMute(); }
         }, [muted]);
@@ -189,6 +221,10 @@ const mediaEngine = {
 
     async isMuted() {
         const result = await this._executeInMainWorld(() => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                return video ? video.muted : false;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             return player && player.isMuted ? player.isMuted() : false;
         });
@@ -198,6 +234,11 @@ const mediaEngine = {
 
     async setPlaybackRate(rate) {
         await this._executeInMainWorld((r) => {
+            if (location.hostname.includes('bilibili.com')) {
+                const video = document.querySelector('video');
+                if (video) video.playbackRate = r;
+                return;
+            }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
             if (player && player.setPlaybackRate) player.setPlaybackRate(r);
         }, [rate]);
@@ -207,6 +248,19 @@ const mediaEngine = {
     async refreshState() {
         const result = await this._executeInMainWorld(() => {
             try {
+                if (location.hostname.includes('bilibili.com')) {
+                    const video = document.querySelector('video');
+                    if (!video) return null;
+                    const ct = video.currentTime;
+                    const dur = video.duration;
+                    return {
+                        currentTime: (ct && isFinite(ct) && ct >= 0) ? ct : 0,
+                        duration: (dur && isFinite(dur) && dur > 0) ? dur : 0,
+                        state: video.paused ? 2 : 1,
+                        volume: video.volume || 1,
+                        muted: video.muted || false,
+                    };
+                }
                 const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
                 if (!player) return null;
                 return {
@@ -219,11 +273,13 @@ const mediaEngine = {
             } catch (e) { return null; }
         });
         if (result) {
+            const wasPaused = this._paused;
             this._currentTime = result.currentTime || 0;
             this._duration = result.duration || 0;
             this._paused = result.state !== 1;
             this._volume = result.volume || 1;
             this._muted = result.muted || false;
+            if (wasPaused !== this._paused) updatePlayState();
         }
     },
 };
@@ -415,6 +471,16 @@ const localMediaEngine = {
         this._playbackRate = 1;
         this._mediaLoaded = false;
     },
+};
+
+window.getCurrentSourceId = function () {
+    if (typeof localMediaEngine !== 'undefined' && localMediaEngine && localMediaEngine._currentSourceId) {
+        return localMediaEngine._currentSourceId;
+    }
+    if (typeof youtubeController !== 'undefined' && youtubeController && youtubeController.videoId) {
+        return 'yt:' + youtubeController.videoId;
+    }
+    return null;
 };
 
 window.addEventListener('pagehide', () => {
@@ -693,6 +759,55 @@ function debounce(fn, ms) {
 // ============================================================
 // DOMAIN: YouTube Interaction (Extension-specific)
 // ============================================================
+function detectCompanionPlatform(url) {
+    if (!url) return null;
+    if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
+    if (url.includes('bilibili.com/video/')) return 'bilibili';
+    return null;
+}
+
+function isVideoUrlForPlatform(url, platform) {
+    if (!url) return false;
+    if (platform === 'youtube') {
+        return url.includes('/watch?') || url.includes('/shorts/') || url.includes('/live/') || url.includes('youtu.be/');
+    }
+    if (platform === 'bilibili') {
+        return /\/video\/(BV[a-zA-Z0-9]+|av\d+)/i.test(url);
+    }
+    return false;
+}
+
+async function findCompanionVideoTab() {
+    try {
+        const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        const activePlatform = detectCompanionPlatform(activeTab?.url || '');
+        if (activeTab && activePlatform && isVideoUrlForPlatform(activeTab.url, activePlatform)) {
+            return { ...activeTab, platform: activePlatform };
+        }
+
+        const candidates = [
+            ...(await chrome.tabs.query({ url: 'https://www.youtube.com/*', currentWindow: true })),
+            ...(await chrome.tabs.query({ url: 'https://www.bilibili.com/*', currentWindow: true })),
+        ];
+        const videoTabs = candidates
+            .map(tab => ({ ...tab, platform: detectCompanionPlatform(tab.url || '') }))
+            .filter(tab => tab.platform && isVideoUrlForPlatform(tab.url, tab.platform));
+        if (videoTabs.length > 0) return videoTabs.find(tab => tab.active) || videoTabs[0];
+
+        const allCandidates = [
+            ...(await chrome.tabs.query({ url: 'https://www.youtube.com/*' })),
+            ...(await chrome.tabs.query({ url: 'https://www.bilibili.com/*' })),
+        ];
+        const allVideoTabs = allCandidates
+            .map(tab => ({ ...tab, platform: detectCompanionPlatform(tab.url || '') }))
+            .filter(tab => tab.platform && isVideoUrlForPlatform(tab.url, tab.platform));
+        if (allVideoTabs.length > 0) return allVideoTabs[0];
+    } catch (e) {
+        console.error('[LRC Toolkit] findCompanionVideoTab error:', e);
+    }
+    return null;
+}
+
 async function findYouTubeVideoTab() {
     try {
         // 最高优先级：直接获取当前激活的标签页，判断是否为YouTube视频页
@@ -735,7 +850,7 @@ async function getCaptionTracks(tabId) {
             if (window.__lrcToolkit && typeof window.__lrcToolkit.extractCaptionTracks === 'function') {
                 var trackResult = window.__lrcToolkit.extractCaptionTracks();
                 if (trackResult && !trackResult.error && trackResult.tracks) {
-                    var timedtextUrls = window.__lrcToolkit.getTimedtextUrls();
+                    var timedtextUrls = window.__lrcToolkit.getTimedtextUrls ? window.__lrcToolkit.getTimedtextUrls() : {};
                     trackResult.timedtextUrls = timedtextUrls;
                 }
                 return trackResult;
@@ -745,7 +860,74 @@ async function getCaptionTracks(tabId) {
             return { error: '__lrcToolkit error: ' + e.message };
         }
     });
+    if (result && result.site === 'bilibili') return result;
     if (result && !result.error && result.tracks && result.tracks.length > 0) return result;
+
+    // Bilibili fallback: extract from __INITIAL_STATE__ directly (doesn't need content.js)
+    result = await executeInMainWorld(tabId, () => {
+        if (!location.hostname.includes('bilibili.com')) return null;
+        var bv = location.pathname.match(/\/video\/(BV[a-zA-Z0-9]+)/);
+        var av = location.pathname.match(/\/video\/av(\d+)/i);
+        var bvid = bv ? bv[1] : '';
+        var aid = av ? av[1] : '';
+        if (!bvid && !aid) return null;
+
+        var cid = 0;
+        var title = document.title.replace(/_哔哩哔哩_bilibili.*$/, '').trim();
+        var tracks = [];
+
+        try {
+            if (typeof window.__INITIAL_STATE__ !== 'undefined' && window.__INITIAL_STATE__) {
+                var state = window.__INITIAL_STATE__;
+                var videoData = state.videoData || state.videoInfo || {};
+                cid = Number(videoData.cid || (state.pages && state.pages[0] && state.pages[0].cid) || 0);
+                if (videoData.aid) aid = String(videoData.aid);
+                if (videoData.bvid) bvid = videoData.bvid;
+                title = videoData.title || title;
+                var subtitle = videoData.subtitle || state.subtitle;
+                if (subtitle && Array.isArray(subtitle.list)) {
+                    subtitle.list.forEach(function(item) {
+                        var rawUrl = item.subtitle_url || item.subtitle_url_v2 || item.url;
+                        var url = '';
+                        if (rawUrl) {
+                            if (rawUrl.startsWith('//')) url = 'https:' + rawUrl;
+                            else if (rawUrl.startsWith('/')) url = 'https://api.bilibili.com' + rawUrl;
+                            else url = rawUrl;
+                        }
+                        if (url) {
+                            tracks.push({
+                                languageCode: item.lan || 'auto',
+                                name: item.lan_doc || item.lan || 'Bilibili subtitle',
+                                url: url,
+                                kind: item.type || ''
+                            });
+                        }
+                    });
+                }
+            }
+        } catch (e) { /* skip */ }
+
+        // Also try __playinfo__ for cid
+        if (!cid) {
+            try {
+                if (typeof window.__playinfo__ !== 'undefined' && window.__playinfo__) {
+                    cid = Number(window.__playinfo__.cid || 0);
+                }
+            } catch (e) { /* skip */ }
+        }
+
+        return {
+            site: 'bilibili',
+            videoId: bvid || aid,
+            bvid: bvid,
+            aid: aid,
+            cid: cid,
+            title: title,
+            tracks: tracks,
+            needsApiFetch: tracks.length === 0
+        };
+    });
+    if (result && result.site === 'bilibili') return result;
 
     result = await executeInMainWorld(tabId, () => {
         var debugInfo = {};
@@ -838,6 +1020,38 @@ async function getCaptionTracks(tabId) {
 }
 
 async function fetchJson3(tabId, baseUrl, timedtextUrls, videoId, langCode) {
+    if (baseUrl && (baseUrl.includes('bilibili.com') || baseUrl.includes('hdslb.com'))) {
+        // hdslb.com returns Access-Control-Allow-Origin: * which conflicts with credentials:'include'
+        // Use same-origin for hdslb.com, include for bilibili.com API
+        const isHdslb = baseUrl.includes('hdslb.com');
+        const result = await executeInMainWorld(tabId, (url, useSameOrigin) => {
+            return fetch(url, { credentials: useSameOrigin ? 'same-origin' : 'include' })
+                .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+                .then(function(data) { return { data: data, format: 'bilibili-json' }; })
+                .catch(function(err) { return { error: err.message }; });
+        }, [baseUrl, isHdslb]);
+        if (result && result.data) return result;
+
+        // Fallback: proxy through background SW (bypasses CORS)
+        if (!result || result.error) {
+            console.log('[LRC Toolkit] MAIN world fetch failed, trying background SW proxy:', result?.error);
+            try {
+                const bgResult = await chrome.runtime.sendMessage({
+                    type: 'BILIBILI_FETCH',
+                    url: baseUrl,
+                    credentials: isHdslb ? undefined : 'include'
+                });
+                if (bgResult && bgResult.ok && bgResult.text) {
+                    const data = JSON.parse(bgResult.text);
+                    return { data, format: 'bilibili-json' };
+                }
+            } catch (e) {
+                console.error('[LRC Toolkit] Background SW Bilibili fetch failed:', e);
+            }
+        }
+        return result || { error: 'Bilibili subtitle fetch failed' };
+    }
+
     var cachedUrl = null;
     if (timedtextUrls && videoId && timedtextUrls[videoId]) {
         cachedUrl = timedtextUrls[videoId];
@@ -1102,6 +1316,145 @@ async function processXmlSubtitles(xmlText, lang) {
     }
 }
 
+async function processBilibiliSubtitles(jsonData, lang = 'auto') {
+    const body = Array.isArray(jsonData?.body) ? jsonData.body : [];
+
+    // Keep original line structure for B站 subtitles (no sentence segmentation)
+    // Each line will be word-segmented internally, but line count stays the same
+    const lines = [];
+    var detectedLang = 'en';
+    var hasHiraganaKatakana = false;
+    var hasCJK = false;
+
+    // Detect language from all lines first
+    for (const item of body) {
+        const text = String(item.content || '').trim();
+        if (!text) continue;
+        if (/[\u3040-\u309F\u30A0-\u30FF]/.test(text)) hasHiraganaKatakana = true;
+        if (/[\u4E00-\u9FFF]/.test(text)) hasCJK = true;
+    }
+
+    if (hasHiraganaKatakana) detectedLang = 'ja';
+    else if (hasCJK) detectedLang = 'zh';
+
+    // Map track languageCode to internal lang
+    if (lang !== 'auto') {
+        const lower = lang.toLowerCase();
+        if (lower.startsWith('ja')) lang = 'ja';
+        else if (lower.startsWith('zh') || lower.startsWith('yue')) lang = 'zh';
+        else if (lower.startsWith('en')) lang = 'en';
+        else if (lower.startsWith('ko')) lang = 'ko';
+        else if (lower.startsWith('fr') || lower.startsWith('de') || lower.startsWith('es') || lower.startsWith('ru')) lang = 'en';
+        else lang = detectedLang;
+    } else {
+        lang = detectedLang;
+    }
+    currentLanguage = lang;
+
+    // Process each line: keep original structure, do word segmentation internally
+    for (const item of body) {
+        const startMs = Math.round(Number(item.from || 0) * 1000);
+        const endMs = Math.round(Number(item.to || 0) * 1000);
+        const durMs = Math.max(endMs - startMs, 500);
+        const text = String(item.content || '').trim();
+        if (!text) continue;
+
+        // Word segmentation based on language
+        let wordSegments = [];
+        if (lang === 'ja') {
+            // Japanese: use kuromoji if available, fallback to character split
+            try {
+                const kuromojiReady = await new Promise(resolve => {
+                    chrome.runtime.sendMessage({ type: 'CHECK_STATUS' }, resp => {
+                        resolve(resp?.ready);
+                    });
+                });
+                if (kuromojiReady) {
+                    const tokens = await new Promise((resolve, reject) => {
+                        chrome.runtime.sendMessage({ type: 'TOKENIZE', text }, resp => {
+                            if (resp?.error) reject(new Error(resp.error));
+                            else resolve(resp?.tokens || []);
+                        });
+                    });
+                    wordSegments = tokens.map(t => ({
+                        surface: t.surface_form,
+                        reading: t.reading || '',
+                        pos: t.part_of_speech || 'その他',
+                        is_vocab: false
+                    }));
+                } else {
+                    // Fallback: character split
+                    wordSegments = text.split('').filter(c => c !== ' ').map(c => ({
+                        surface: c, reading: '', pos: 'その他', is_vocab: false
+                    }));
+                }
+            } catch (e) {
+                console.warn('[LRC Toolkit] Kuromoji failed, using char split:', e);
+                wordSegments = text.split('').filter(c => c !== ' ').map(c => ({
+                    surface: c, reading: '', pos: 'その他', is_vocab: false
+                }));
+            }
+        } else if (lang === 'zh') {
+            // Chinese: use Intl.Segmenter
+            try {
+                const segmenter = new Intl.Segmenter('zh', { granularity: 'word' });
+                wordSegments = Array.from(segmenter.segment(text)).map(s => ({
+                    surface: s.segment, reading: '', pos: 'その他', is_vocab: false
+                }));
+            } catch (e) {
+                // Fallback: character split
+                wordSegments = text.split('').filter(c => c !== ' ').map(c => ({
+                    surface: c, reading: '', pos: 'その他', is_vocab: false
+                }));
+            }
+        } else {
+            // English/other: split by spaces
+            wordSegments = text.split(/\s+/).filter(w => w).map(w => ({
+                surface: w, reading: '', pos: 'EN', is_vocab: false
+            }));
+        }
+
+        // Assign timestamps to words within this line
+        const wordCount = wordSegments.length;
+        const msPerWord = wordCount > 0 ? durMs / wordCount : durMs;
+        for (let j = 0; j < wordSegments.length; j++) {
+            wordSegments[j].timestamp = startMs + Math.round(j * msPerWord);
+        }
+
+        lines.push({
+            text,
+            tStartMs: startMs,
+            durationMs: durMs,
+            words: wordSegments,
+            translation: '',
+            notes: '',
+            speaker: '-'
+        });
+    }
+
+    if (lines.length === 0) {
+        alert('未找到 B 站字幕内容');
+        return;
+    }
+
+    // Annotate vocabulary for Japanese
+    if (lang === 'ja') {
+        await annotateVocab(lines);
+    }
+
+    console.log('[LRC Toolkit] Bilibili subtitles processed:', lines.length, 'lines, lang:', lang);
+
+    // Convert to subtitlesData format
+    subtitlesData = convertLinesToSubtitlesData(lines);
+    _renderSubtitleCards();
+    _initAfterDataLoaded();
+    showPlayer();
+
+    if (mediaEngine._tabId && ccActive) {
+        activateCC();
+    }
+}
+
 async function segmentWithTokenizer(parseResult) {
     try {
         return await segmentJapaneseSubtitlesAsync(parseResult, async (text) => {
@@ -1211,17 +1564,17 @@ async function annotateVocab(lines) {
 
 function convertLinesToSubtitlesData(lines) {
     return lines.map(line => ({
-        timestamp: line.tStartMs,
+        timestamp: line.tStartMs || line.timestamp || 0,
         text: line.text,
         translation: line.translation || '',
         notes: line.notes || '',
         speaker: line.speaker || '-',
         words: (line.words || []).map(w => ({
             surface: w.surface,
-            reading: w.readingForm || '',
-            pos: Array.isArray(w.partOfSpeech) ? w.partOfSpeech[0] : (w.partOfSpeech || 'その他'),
-            timestamp: w.tStartMs,
-            is_vocab: w.isVocab || false,
+            reading: w.readingForm || w.reading || '',
+            pos: Array.isArray(w.partOfSpeech) ? (w.partOfSpeech[0] || 'Unknown') : (w.partOfSpeech || w.pos || 'Unknown'),
+            timestamp: w.tStartMs || w.timestamp || 0,
+            is_vocab: w.isVocab || w.is_vocab || false,
             vocab_meaning: w.vocabMeaning || '',
             vocab_level: w.vocabLevel || '',
             vocab_prototype: w.dictionaryForm || '',
@@ -1229,7 +1582,7 @@ function convertLinesToSubtitlesData(lines) {
             vocab_orig_text: w.surface,
             is_grammar: w.isGrammar || false,
             jlpt: w.vocabLevel || '',
-            need_annotation: /[\u4E00-\u9FAF]/.test(w.surface) && !!(w.readingForm && w.readingForm !== w.surface),
+            need_annotation: /[\u4E00-\u9FAF]/.test(w.surface) && !!((w.readingForm || w.reading) && (w.readingForm || w.reading) !== w.surface),
         })),
     }));
 }
@@ -1280,17 +1633,21 @@ function _renderSubtitleCards() {
         if (!words.length) {
             htmlParts.push(`<span class="word" style="padding: 2px 4px;">${line.text || ''}</span>`);
         } else {
+            const isEnglish = words.length > 0 && (words[0].pos === 'EN' || words[0].pos === 'Punctuation');
+
             for (let wordIdx = 0; wordIdx < words.length; wordIdx++) {
                 const word = words[wordIdx];
                 if (typeof word !== 'object') continue;
 
                 const surface = word.surface || '';
+                if (!surface || !surface.trim()) continue; // Skip empty/whitespace words
+
                 const reading = word.reading || '';
-                const pos = word.pos || 'その他';
+                const pos = word.pos || 'Unknown';
                 const timestamp = word.timestamp !== undefined ? word.timestamp : lineTimestamp;
 
                 const classes = ['word'];
-                if (surface.length === 1) classes.push('single-char');
+                if (surface.length === 1 && !isEnglish) classes.push('single-char');
 
                 const isVocab = word.is_vocab || false;
                 if (isVocab) classes.push('ai-vocab');
@@ -1318,14 +1675,21 @@ function _renderSubtitleCards() {
                 }
 
                 let bgStyle = '';
-                if (pos !== 'EN' && pos !== 'Punctuation') {
-                    const bgColor = posColors[pos] || posColors['その他'];
+                if (pos === 'EN' || pos === 'Punctuation') {
+                    bgStyle = ' style="background-color: transparent;"';
+                } else {
+                    const bgColor = posColors[pos] || posColors['Unknown'];
                     bgStyle = ` style="background-color: ${bgColor};"`;
                 }
                 htmlParts.push(`<span class="pos-bg"${bgStyle}>`);
                 htmlParts.push(`<span class="surface">${surface}</span>`);
                 htmlParts.push('</span>');
                 htmlParts.push('</span>');
+
+                // Add space between English words
+                if (isEnglish && wordIdx < words.length - 1) {
+                    htmlParts.push('<span class="word-space"> </span>');
+                }
             }
         }
 
@@ -1348,6 +1712,7 @@ function _renderSubtitleCards() {
     }
 
     container.innerHTML = htmlParts.join('');
+    activeCardEl = null;
 }
 
 // ============================================================
@@ -2379,6 +2744,7 @@ function updateCardDOM(lineIndex) {
     if (!card) return;
 
     const line = subtitlesData[lineIndex];
+    if (line.translation) console.log('[LRC Toolkit] updateCardDOM line', lineIndex, 'has translation:', line.translation.substring(0, 30));
 
     let wordsEl = card.querySelector('.subtitle-words');
     if (!wordsEl) {
@@ -2426,7 +2792,7 @@ function updateCardDOM(lineIndex) {
             if (currentLanguage === 'en' || word.pos === 'EN' || word.pos === 'Punctuation') {
                 posBgEl.style.backgroundColor = 'transparent';
             } else {
-                posBgEl.style.backgroundColor = posColors[word.pos] || posColors["その他"];
+                posBgEl.style.backgroundColor = posColors[word.pos] || posColors["Unknown"];
             }
 
             const surfaceEl = document.createElement("span");
@@ -2766,6 +3132,17 @@ function initGlobalScrollListeners() {
     subtitlesContainer.addEventListener("touchend", () => handleUserScroll(), { passive: true });
 }
 
+function findActiveLineIndex(currentTimeMs) {
+    if (!Number.isFinite(currentTimeMs) || currentTimeMs < 0 || subtitlesData.length === 0) return -1;
+    let lo = 0, hi = subtitlesData.length - 1, res = -1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (subtitlesData[mid].timestamp <= currentTimeMs) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+    }
+    return res;
+}
+
 function updateCachedCards() {
     cachedCards = Array.from(document.querySelectorAll(".subtitle-card"));
 }
@@ -2788,11 +3165,12 @@ function scrollToCard(index, force = false) {
 
     const targetCard = cachedCards[index];
     const shouldSkipReRender = filteredChapterIndex >= 0;
-    const reRenderNow = Date.now();
 
-    if (reRenderNow - lastReRenderTime < RERENDER_COOLDOWN) {
-    } else if (!shouldSkipReRender && !subtitlesContainer.contains(targetCard)) {
-        lastReRenderTime = reRenderNow;
+    const isJump = Math.abs(index - lastActiveLineIndex) > 5;
+    if (isJump) force = true;
+
+    const needsRerender = !shouldSkipReRender && !subtitlesContainer.contains(targetCard);
+    if (needsRerender && (isJump || (Date.now() - lastReRenderTime) >= RERENDER_COOLDOWN)) {
         const startIndex = Math.max(0, index - 20);
         const endIndex = Math.min(allCardElements.length, index + 30);
         subtitlesContainer.innerHTML = '';
@@ -2810,14 +3188,17 @@ function scrollToCard(index, force = false) {
             subtitlesContainer.appendChild(scrollSentinel);
             if (observer) observer.observe(scrollSentinel);
         }
-    }
 
-    const isJump = Math.abs(index - lastActiveLineIndex) > 5;
-    if (isJump) force = true;
+        subtitlesContainer.querySelectorAll('.subtitle-card.active').forEach(card => {
+            card.classList.remove('active');
+            card.querySelectorAll('.word.active').forEach(w => w.classList.remove('active'));
+        });
+        activeCardEl = null;
+        lastReRenderTime = Date.now();
+    }
 
     if (force) { autoScrollEnabled = true; userScrolling = false; }
     if (!force && (!autoScrollEnabled || userScrolling)) return;
-
     const now = Date.now();
     if (!force && now - lastScrollTime < SCROLL_THROTTLE) return;
     lastScrollTime = now;
@@ -2873,6 +3254,7 @@ function clearAllHighlights() {
     document.querySelectorAll('.subtitle-card.active').forEach(card => card.classList.remove('active'));
     document.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
     lastActiveLineIndex = -1;
+    activeCardEl = null;
 }
 
 function updateSubtitleHighlight() {
@@ -2882,11 +3264,7 @@ function updateSubtitleHighlight() {
     let activeLineIndex = -1;
     let activeWordIndex = -1;
 
-    let foundActive = -1;
-    for (let i = 0; i < subtitlesData.length; i++) {
-        if (currentTime >= subtitlesData[i].timestamp) foundActive = i;
-        else break;
-    }
+    const foundActive = findActiveLineIndex(currentTime);
 
     if (foundActive !== -1 && filterState.selectedSpeakers) {
         const line = subtitlesData[foundActive];
@@ -2930,11 +3308,31 @@ function updateSubtitleHighlight() {
         }
     }
 
-    document.querySelectorAll('.subtitle-card.active').forEach(card => card.classList.remove('active'));
-    document.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
+    const isRepeatJumpPending = isRepeatMode && currentTime >= repeatEnd;
+    const canEarlyExit = foundActive === lastActiveLineIndex
+        && !filterState.selectedSpeakers
+        && filteredChapterIndex < 0
+        && !isRepeatJumpPending
+        && activeCardEl && subtitlesContainer.contains(activeCardEl);
+    if (canEarlyExit) {
+        const card = activeCardEl;
+        card.querySelectorAll('.word.active').forEach(w => w.classList.remove('active'));
+        const line = subtitlesData[foundActive];
+        let aw = -1;
+        for (let j = 0; j < line.words.length; j++) {
+            if (currentTime >= line.words[j].timestamp) aw = j; else break;
+        }
+        if (aw >= 0) card.querySelectorAll('.word')[aw]?.classList.add('active');
+        return;
+    }
+
+    if (activeCardEl) {
+        activeCardEl.classList.remove('active');
+        activeCardEl.querySelectorAll('.word.active').forEach(w => w.classList.remove('active'));
+    }
 
     let filteredActiveLineIndex = -1;
-    for (let i = 0; i < subtitlesData.length; i++) {
+    for (let i = 0; i <= foundActive; i++) {
         const line = subtitlesData[i];
         if (filteredChapterIndex >= 0) {
             const lineTime = line.timestamp / 1000;
@@ -2942,28 +3340,19 @@ function updateSubtitleHighlight() {
             if (!isInFilteredChapter(lineTime, lineEndTime)) continue;
         }
 
-        if (currentTime >= line.timestamp) {
-            activeLineIndex = i;
-            for (let j = 0; j < cachedCards.length; j++) {
-                const cardTime = parseInt(cachedCards[j].getAttribute('data-timestamp'));
-                if (cardTime === line.timestamp) { filteredActiveLineIndex = j; break; }
-            }
-            for (let j = 0; j < line.words.length; j++) {
-                const word = line.words[j];
-                if (currentTime >= word.timestamp) activeWordIndex = j;
-                else break;
-            }
-        } else {
-            break;
+        activeLineIndex = i;
+        for (let j = 0; j < cachedCards.length; j++) {
+            const cardTime = parseInt(cachedCards[j].getAttribute('data-timestamp'));
+            if (cardTime === line.timestamp) { filteredActiveLineIndex = j; break; }
+        }
+        for (let j = 0; j < line.words.length; j++) {
+            const word = line.words[j];
+            if (currentTime >= word.timestamp) activeWordIndex = j;
+            else break;
         }
     }
 
     const cardIndexToUse = filteredChapterIndex >= 0 ? filteredActiveLineIndex : activeLineIndex;
-
-    cachedCards.forEach(card => {
-        card.classList.remove('active');
-        card.querySelectorAll('.word.active').forEach(word => word.classList.remove('active'));
-    });
 
     let activeCard = null;
     if (activeLineIndex >= 0) {
@@ -2973,6 +3362,7 @@ function updateSubtitleHighlight() {
 
     if (activeCard) {
         activeCard.classList.add("active");
+        activeCardEl = activeCard;
 
         if (cardIndexToUse !== lastActiveLineIndex) {
             // 播放行切换时隐藏tooltip，避免快速切换时tooltip位置跳动
@@ -5289,10 +5679,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     subtitlesContainer = document.getElementById('subtitles-container');
 
+    // 暴露给 selection-toolbar.js 读取（弹窗需要判断语言以选 TTS voice / 字典 lang）
+    Object.defineProperty(window, 'currentLanguage', {
+        get: () => currentLanguage,
+        configurable: true,
+    });
+
     initTheme();
     setupTimePolling();
     setupPopupManagement();
     _initTranslation();
+
+    // 字幕选词弹窗（仅在 .subtitle-card 内触发）
+    initSelectionToolbar();
 
     // 侧边栏翻译按钮
     const translateBtn = document.getElementById('translate-btn');
@@ -5335,7 +5734,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (message.type === 'CC_ACTIVATE_REQUEST') {
-            activateCC();
+            if (subtitlesData.length > 0 && mediaEngine._tabId) {
+                activateCC();
+            } else {
+                // 还没有字幕数据，自动加载后再激活CC
+                loadYouTubeSubtitles().then(() => {
+                    if (subtitlesData.length > 0) activateCC();
+                });
+            }
         }
 
         if (message.type === 'CC_DEACTIVATE_REQUEST') {
@@ -5381,9 +5787,75 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnUploadFile = document.getElementById('btn-upload-file');
     const fileInput = document.getElementById('file-input');
 
+    if (btnLoadSubtitles) {
+        const title = btnLoadSubtitles.querySelector('.welcome-card-title');
+        const desc = btnLoadSubtitles.querySelector('.welcome-card-desc');
+        const icon = btnLoadSubtitles.querySelector('.welcome-card-icon');
+        if (title) title.textContent = '加载网页字幕';
+        if (desc) desc.textContent = '读取当前 YouTube / Bilibili 页面自带字幕';
+        if (icon) icon.textContent = 'CC';
+    }
+    if (btnUploadFile) {
+        const title = btnUploadFile.querySelector('.welcome-card-title');
+        const desc = btnUploadFile.querySelector('.welcome-card-desc');
+        const icon = btnUploadFile.querySelector('.welcome-card-icon');
+        if (title) title.textContent = '使用其他字幕';
+        if (desc) desc.textContent = '导入 SRT / VTT / ASS / LRC / JSON';
+        if (icon) icon.textContent = 'TXT';
+    }
+
     if (btnLoadSubtitles) btnLoadSubtitles.addEventListener('click', loadYouTubeSubtitles);
     if (btnUploadFile) btnUploadFile.addEventListener('click', () => fileInput?.click());
     if (fileInput) fileInput.addEventListener('change', handleFileUpload);
+
+    // 侧边栏：OpenList字幕按钮
+    const btnOpenlistSubtitle = document.getElementById('btn-openlist-subtitle');
+    if (btnOpenlistSubtitle) {
+        btnOpenlistSubtitle.addEventListener('click', () => openSidepanelOpenListBrowser());
+    }
+
+    // 侧边栏：音乐平台歌词按钮
+    const btnMusicLyric = document.getElementById('btn-music-lyric');
+    if (btnMusicLyric) {
+        btnMusicLyric.addEventListener('click', () => {
+            const overlay = document.getElementById('overlay-music-search-sidepanel');
+            if (overlay) overlay.style.display = '';
+        });
+    }
+
+    // 音乐搜索弹窗（侧边栏）
+    const musicCloseBtn = document.getElementById('music-search-sidepanel-close');
+    if (musicCloseBtn) {
+        musicCloseBtn.addEventListener('click', () => {
+            const overlay = document.getElementById('overlay-music-search-sidepanel');
+            if (overlay) overlay.style.display = 'none';
+        });
+    }
+
+    const musicSearchBtn = document.getElementById('music-search-btn-sidepanel');
+    const musicSearchInput = document.getElementById('music-search-input-sidepanel');
+    if (musicSearchBtn && musicSearchInput) {
+        musicSearchBtn.addEventListener('click', () => {
+            const keyword = musicSearchInput.value.trim();
+            if (!keyword) return;
+            performSidepanelMusicSearch(keyword);
+        });
+        musicSearchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const keyword = musicSearchInput.value.trim();
+                if (!keyword) return;
+                performSidepanelMusicSearch(keyword);
+            }
+        });
+    }
+
+    // 音乐平台tab切换
+    document.querySelectorAll('#overlay-music-search-sidepanel .music-source-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('#overlay-music-search-sidepanel .music-source-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+        });
+    });
 
     initLocalViewUI();
 
@@ -5616,9 +6088,922 @@ function loadAndApplyOptionsSettings() {
 }
 
 // ============================================================
-// YouTube Subtitle Loading (Extension-specific)
+// Web Companion Subtitle Loading (YouTube / Bilibili)
 // ============================================================
-async function loadYouTubeSubtitles() {
+async function fetchBilibiliSubtitleTracksFromApi(tabId, trackData) {
+	    if (!trackData || (!trackData.bvid && !trackData.aid)) return trackData;
+
+	    const normalizeUrl = (url) => { if (!url) return ''; if (url.startsWith('//')) return 'https:' + url; if (url.startsWith('/')) return 'https://api.bilibili.com' + url; return url; };
+
+	    // 如果cid为0，先通过view API获取
+	    if (!trackData.cid) {
+	        let viewResult = await executeInMainWorld(tabId, (info) => {
+	            const params = new URLSearchParams();
+	            if (info.bvid) params.set('bvid', info.bvid);
+	            else if (info.aid) params.set('aid', String(info.aid));
+	            return fetch('https://api.bilibili.com/x/web-interface/view?' + params.toString(), { credentials: 'include' })
+	                .then(resp => resp.json())
+	                .then(json => ({ cid: json?.data?.cid || 0, aid: json?.data?.aid || '', subtitleList: json?.data?.subtitle?.list || [] }))
+	                .catch(err => ({ error: err.message }));
+	        }, [{ bvid: trackData.bvid, aid: trackData.aid }]);
+
+	        // Fallback: background SW proxy
+	        if ((!viewResult || viewResult.error) && trackData.bvid) {
+	            console.log('[LRC Toolkit] View API via MAIN world failed, trying BG proxy');
+	            try {
+	                const bgResp = await chrome.runtime.sendMessage({
+	                    type: 'BILIBILI_FETCH',
+	                    url: 'https://api.bilibili.com/x/web-interface/view?bvid=' + trackData.bvid,
+	                    credentials: 'include'
+	                });
+	                if (bgResp && bgResp.ok && bgResp.text) {
+	                    const json = JSON.parse(bgResp.text);
+	                    viewResult = { cid: json?.data?.cid || 0, aid: json?.data?.aid || '', subtitleList: json?.data?.subtitle?.list || [] };
+	                }
+	            } catch (e) {
+	                console.error('[LRC Toolkit] BG view API failed:', e);
+	            }
+	        }
+
+	        if (viewResult && !viewResult.error && viewResult.cid) {
+	            trackData = { ...trackData, cid: viewResult.cid };
+	            if (viewResult.aid) trackData.aid = String(viewResult.aid);
+	        }
+	        if (viewResult && Array.isArray(viewResult.subtitleList) && viewResult.subtitleList.length > 0) {
+	            const tracks = viewResult.subtitleList.map(item => ({
+	                languageCode: item.lan || item.languageCode || 'auto',
+	                name: item.lan_doc || item.name || item.lan || 'Bilibili subtitle',
+	                url: normalizeUrl(item.subtitle_url || item.subtitle_url_v2 || item.url),
+	                kind: item.type || '',
+	                id: item.id || item.id_str || '',
+	            })).filter(item => item.url);
+	            if (tracks.length > 0) return { ...trackData, tracks, needsApiFetch: false };
+	        }
+	    }
+
+	    if (!trackData.cid) return trackData;
+
+	    let result = await executeInMainWorld(tabId, (info) => {
+        const params = new URLSearchParams();
+        if (info.bvid) params.set('bvid', info.bvid);
+        if (info.aid) params.set('aid', info.aid);
+        params.set('cid', String(info.cid));
+        const normalizeUrlInner = (url) => {
+            if (!url) return '';
+            if (url.startsWith('//')) return location.protocol + url;
+            if (url.startsWith('/')) return location.origin + url;
+            return url;
+        };
+        return fetch('https://api.bilibili.com/x/player/wbi/v2?' + params.toString(), { credentials: 'include' })
+            .then(resp => { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+            .then(json => {
+	                console.log('[LRC Toolkit] Bilibili player/v2 code:', json?.code, 'subtitle count:', (json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || []).length);
+	                const list = json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || [];
+	                return list.map(item => ({
+                    languageCode: item.lan || item.languageCode || 'auto',
+                    name: item.lan_doc || item.name || item.lan || 'Bilibili subtitle',
+                    url: normalizeUrlInner(item.subtitle_url || item.subtitle_url_v2 || item.url),
+                    kind: item.type || '',
+                    id: item.id || item.id_str || '',
+                })).filter(item => item.url);
+            })
+            .catch(err => ({ error: err.message }));
+    }, [{ bvid: trackData.bvid, aid: trackData.aid, cid: trackData.cid }]);
+
+    // Fallback: background SW proxy for player/wbi/v2
+    if ((!result || result.error) && trackData.cid) {
+        console.log('[LRC Toolkit] player/wbi/v2 via MAIN world failed, trying BG proxy');
+        try {
+            const wbiParams = new URLSearchParams();
+            if (trackData.aid) wbiParams.set('aid', String(trackData.aid));
+            if (trackData.bvid) wbiParams.set('bvid', trackData.bvid);
+            wbiParams.set('cid', String(trackData.cid));
+            const bgResp = await chrome.runtime.sendMessage({
+                type: 'BILIBILI_FETCH',
+                url: 'https://api.bilibili.com/x/player/wbi/v2?' + wbiParams.toString(),
+                credentials: 'include'
+            });
+            if (bgResp && bgResp.ok && bgResp.text) {
+                const json = JSON.parse(bgResp.text);
+                console.log('[LRC Toolkit] BG Bilibili player/wbi/v2 code:', json?.code, 'subtitle count:', (json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || []).length);
+                const list = json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || [];
+                result = list.map(item => ({
+                    languageCode: item.lan || item.languageCode || 'auto',
+                    name: item.lan_doc || item.name || item.lan || 'Bilibili subtitle',
+                    url: normalizeUrl(item.subtitle_url || item.subtitle_url_v2 || item.url),
+                    kind: item.type || '',
+                    id: item.id || item.id_str || '',
+                })).filter(item => item.url);
+            }
+        } catch (e) {
+            console.error('[LRC Toolkit] BG player/wbi/v2 failed:', e);
+        }
+    }
+
+    if (Array.isArray(result) && result.length > 0) {
+        return { ...trackData, tracks: result, needsApiFetch: false };
+    }
+    return trackData;
+}
+
+// ============================================================
+// Sidepanel: OpenList Subtitle Browser
+// ============================================================
+let _sidepanelOpenListClient = null;
+let _sidepanelOpenListPath = '/';
+let _sidepanelOpenListSelectedFile = null;
+
+async function getSidepanelOpenListSettings() {
+    return new Promise(resolve => {
+        chrome.storage.local.get('lrc_toolkit_settings', res => {
+            const s = res.lrc_toolkit_settings || {};
+            const lv = s.localView || {};
+            resolve({
+                baseUrl: lv.openlistUrl || 'http://127.0.0.1:5244',
+                username: lv.openlistUsername || '',
+                password: lv.openlistPassword || '',
+                token: lv.openlistToken || '',
+            });
+        });
+    });
+}
+
+function isOpenListSubtitleFile(name) {
+    const ext = name.split('.').pop().toLowerCase();
+    return ['srt', 'vtt', 'ass', 'lrc', 'json3', 'json'].includes(ext);
+}
+
+async function openSidepanelOpenListBrowser() {
+    const existing = document.getElementById('sidepanel-openlist-modal');
+    if (existing) existing.remove();
+
+    _sidepanelOpenListSelectedFile = null;
+    _sidepanelOpenListPath = '/';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'sidepanel-openlist-modal';
+    overlay.className = 'openlist-modal-overlay';
+    overlay.innerHTML = `
+        <div class="openlist-modal">
+            <div class="openlist-modal-header">
+                <span class="openlist-modal-title">选择字幕文件</span>
+                <button class="openlist-modal-close" id="sidepanel-openlist-close-btn">&times;</button>
+            </div>
+            <div class="openlist-nav" id="sidepanel-openlist-nav"></div>
+            <div class="openlist-file-list" id="sidepanel-openlist-file-list">
+                <div class="openlist-loading">加载中...</div>
+            </div>
+            <div class="openlist-modal-footer">
+                <div class="openlist-selection-info" id="sidepanel-openlist-selection-info">点击选择字幕文件</div>
+                <button class="openlist-load-btn" id="sidepanel-openlist-load-btn" disabled>选择</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('sidepanel-openlist-close-btn').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    document.getElementById('sidepanel-openlist-load-btn').addEventListener('click', () => loadSidepanelOpenListFile());
+
+    // 初始化OpenList客户端
+    const settings = await getSidepanelOpenListSettings();
+    _sidepanelOpenListClient = new OpenListClient(settings.baseUrl, settings.token);
+    if (!settings.token && settings.username) {
+        try {
+            const result = await _sidepanelOpenListClient.login(settings.username, settings.password);
+            const token = result?.data?.token || result?.token || '';
+            if (token) {
+                _sidepanelOpenListClient = new OpenListClient(settings.baseUrl, token);
+            }
+        } catch (e) {
+            console.warn('[LRC Toolkit] OpenList login failed:', e);
+        }
+    }
+
+    navigateSidepanelOpenList('/');
+}
+
+async function navigateSidepanelOpenList(path) {
+    _sidepanelOpenListPath = path;
+    const listEl = document.getElementById('sidepanel-openlist-file-list');
+    const navEl = document.getElementById('sidepanel-openlist-nav');
+    if (!listEl) return;
+
+    listEl.innerHTML = '<div class="openlist-loading">加载中...</div>';
+
+    const parts = path.split('/').filter(Boolean);
+    let navHtml = `<span class="openlist-nav-path" data-path="/">/</span>`;
+    let accumulated = '';
+    for (const part of parts) {
+        accumulated += '/' + part;
+        navHtml += `<span class="openlist-nav-separator">/</span><span class="openlist-nav-path" data-path="${accumulated}">${part}</span>`;
+    }
+    navEl.innerHTML = navHtml;
+    navEl.querySelectorAll('.openlist-nav-path').forEach(el => {
+        el.addEventListener('click', () => navigateSidepanelOpenList(el.dataset.path));
+    });
+
+    try {
+        if (!_sidepanelOpenListClient) return;
+        const result = await _sidepanelOpenListClient.listFiles(path);
+
+        let items = [];
+        if (result?.data?.content && Array.isArray(result.data.content)) items = result.data.content;
+        else if (result?.content && Array.isArray(result.content)) items = result.content;
+        else if (Array.isArray(result?.data)) items = result.data;
+
+        if (items.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:40px 0;">此目录为空</div>';
+            return;
+        }
+
+        items.sort((a, b) => {
+            if (a.is_dir && !b.is_dir) return -1;
+            if (!a.is_dir && b.is_dir) return 1;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+
+        listEl.innerHTML = '';
+        for (const item of items) {
+            if (!item.path) item.path = _sidepanelOpenListPath.replace(/\/$/, '') + '/' + item.name;
+
+            const el = document.createElement('div');
+            el.className = 'openlist-file-item';
+            const icon = item.is_dir ? '\u{1F4C1}' : (isOpenListSubtitleFile(item.name) ? '\u{1F4C4}' : '\u{1F4CE}');
+            const sizeStr = item.size ? formatFileSizeSidepanel(item.size) : '';
+            el.innerHTML = `<span class="openlist-file-icon">${icon}</span><span class="openlist-file-name">${item.name}</span>${sizeStr ? `<span class="openlist-file-size">${sizeStr}</span>` : ''}`;
+
+            if (item.is_dir) {
+                el.addEventListener('click', () => navigateSidepanelOpenList(item.path));
+            } else {
+                el.addEventListener('click', () => {
+                    listEl.querySelectorAll('.openlist-file-item').forEach(e => e.classList.remove('selected'));
+                    el.classList.add('selected');
+                    _sidepanelOpenListSelectedFile = item;
+                    const info = document.getElementById('sidepanel-openlist-selection-info');
+                    const loadBtn = document.getElementById('sidepanel-openlist-load-btn');
+                    if (info) info.textContent = '已选择: ' + item.name;
+                    if (loadBtn) loadBtn.disabled = false;
+                });
+            }
+            listEl.appendChild(el);
+        }
+    } catch (e) {
+        listEl.innerHTML = `<div class="openlist-error">加载失败: ${e.message}<br><small>请确认 OpenList 正在运行且设置中已连接</small></div>`;
+    }
+}
+
+function formatFileSizeSidepanel(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+}
+
+async function loadSidepanelOpenListFile() {
+    if (!_sidepanelOpenListSelectedFile || !_sidepanelOpenListClient) return;
+
+    const loadBtn = document.getElementById('sidepanel-openlist-load-btn');
+    if (loadBtn) { loadBtn.disabled = true; loadBtn.textContent = '加载中...'; }
+
+    try {
+        const file = _sidepanelOpenListSelectedFile;
+        const detail = await _sidepanelOpenListClient.getFileDetail(file.path || (_sidepanelOpenListPath + '/' + file.name));
+        const rawUrl = detail?.data?.raw_url || detail?.raw_url || '';
+        if (!rawUrl) throw new Error('无法获取文件URL');
+
+        const fetchUrl = rawUrl.startsWith('//') ? 'https:' + rawUrl : rawUrl;
+        const resp = await fetch(fetchUrl);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+
+        // 关闭弹窗
+        const modal = document.getElementById('sidepanel-openlist-modal');
+        if (modal) modal.remove();
+
+        // 尝试解析为LRC格式
+        await loadSubtitleFromLrcText(text, file.name);
+
+    } catch (e) {
+        console.error('[LRC Toolkit] OpenList subtitle load error:', e);
+        alert('加载失败: ' + e.message);
+        if (loadBtn) { loadBtn.disabled = false; loadBtn.textContent = '选择'; }
+    }
+}
+
+// ============================================================
+// Sidepanel: Music Platform Search (Lyric-Only)
+// ============================================================
+let _sidepanelMusicSource = 'netease';
+
+async function performSidepanelMusicSearch(keyword) {
+    const resultsContainer = document.getElementById('music-search-results-sidepanel');
+    if (!resultsContainer) return;
+
+    // 获取当前选中的平台
+    const activeTab = document.querySelector('#overlay-music-search-sidepanel .music-source-tab.active');
+    _sidepanelMusicSource = activeTab?.dataset.source || 'netease';
+
+    resultsContainer.innerHTML = '<div class="music-search-loading">搜索中...</div>';
+
+    try {
+        let songs = [];
+        if (_sidepanelMusicSource === 'netease') {
+            songs = await NetEaseAPI.searchSongs(keyword, 1, 20);
+        } else if (_sidepanelMusicSource === 'qq') {
+            songs = await QQMusicAPI.searchSongs(keyword, 0, 1);
+        } else if (_sidepanelMusicSource === 'kugou') {
+            songs = await KugouAPI.searchSongs(keyword, 1, 20);
+        }
+
+        if (songs.length === 0) {
+            resultsContainer.innerHTML = '<div class="music-search-empty">未找到相关歌曲</div>';
+            return;
+        }
+
+        // 渲染搜索结果（只有"仅歌词"按钮）
+        const html = songs.map(song => {
+            const thumbUrl = song.albumPic || '';
+            const fallback = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            return `
+            <div class="music-search-item" data-song-id="${song.id}" data-song-mid="${song.mid || ''}">
+                <img class="music-search-item-thumb" src="${thumbUrl || fallback}" alt="" onerror="this.src='${fallback}'">
+                <div class="music-search-item-info">
+                    <div class="music-search-item-title">${escapeHtmlSidepanel(song.name)}</div>
+                    <div class="music-search-item-artist">${escapeHtmlSidepanel(song.artists)}</div>
+                    <div class="music-search-item-album">${escapeHtmlSidepanel(song.album)}</div>
+                </div>
+                <button class="music-search-item-btn" data-action="load-lyric-only">仅歌词</button>
+            </div>
+        `}).join('');
+
+        resultsContainer.innerHTML = html;
+
+        // 点击"仅歌词"按钮
+        resultsContainer.querySelectorAll('[data-action="load-lyric-only"]').forEach((btn, index) => {
+            btn.addEventListener('click', () => loadMusicLyricOnlyInSidepanel(songs[index], btn));
+        });
+    } catch (error) {
+        console.error('Sidepanel music search error:', error);
+        resultsContainer.innerHTML = `<div class="music-search-error">搜索失败: ${error.message}</div>`;
+    }
+}
+
+function escapeHtmlSidepanel(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function loadMusicLyricOnlyInSidepanel(song, btn) {
+    if (btn) { btn.textContent = '加载中...'; btn.disabled = true; }
+
+    try {
+        let lrcText = '';
+        let verbatimLines = null;
+        let translationText = '';
+
+        if (song.source === 'netease') {
+            const lyricResult = await NetEaseAPI.getLyric(song.id);
+            const yrcLines = NetEaseAPI.parseYRC(lyricResult.yrc);
+            if (yrcLines.length > 0) {
+                verbatimLines = yrcLines;
+            } else {
+                lrcText = lyricResult.lyric;
+            }
+            translationText = lyricResult.translation || '';
+        } else if (song.source === 'qq') {
+            const lyricResult = await QQMusicAPI.getLyric(song.id, song.mid);
+            const qrcLines = QQMusicAPI.parseQRC(lyricResult.qrc || lyricResult.lyric);
+            if (qrcLines.length > 0) {
+                verbatimLines = qrcLines;
+            } else {
+                lrcText = lyricResult.lyric || '';
+            }
+            translationText = lyricResult.translation || '';
+        } else if (song.source === 'kugou') {
+            const lyricResult = await KugouAPI.getLyric(song.hash || song.id, song.duration);
+            const krcLines = KugouAPI.parseKRC ? KugouAPI.parseKRC(lyricResult.krc || lyricResult.raw) : [];
+            if (krcLines.length > 0) {
+                verbatimLines = krcLines;
+            } else {
+                lrcText = lyricResult.lyric || '';
+            }
+            translationText = lyricResult.translation || '';
+        }
+
+        if (!lrcText && !verbatimLines) {
+            if (btn) { btn.textContent = '无歌词'; btn.disabled = true; }
+            return;
+        }
+
+        // 关闭搜索弹窗
+        const overlay = document.getElementById('overlay-music-search-sidepanel');
+        if (overlay) overlay.style.display = 'none';
+
+        if (verbatimLines && verbatimLines.length > 0) {
+            // Verbatim (逐字) path: same as player.js applyVerbatimLines
+            await _applyVerbatimLinesInSidepanel(verbatimLines, translationText);
+        } else {
+            // Plain LRC path: parse + segment
+            await loadSubtitleFromLrcText(lrcText, song.name + ' - ' + song.artists, translationText);
+        }
+
+        const mediaTitle = document.getElementById('media-title');
+        if (mediaTitle) mediaTitle.textContent = song.name + ' - ' + song.artists;
+
+    } catch (error) {
+        console.error('Load lyric only error:', error);
+        if (btn) { btn.textContent = '失败'; btn.disabled = true; }
+    }
+}
+
+async function _applyVerbatimLinesInSidepanel(verbatimLines, translation) {
+    // Same logic as player.js applyVerbatimLines
+    const allText = verbatimLines.map(l => l.text).join(' ');
+    const detectedLang = _detectLangSimple(allText);
+
+    const segmentedLines = [];
+    for (const line of verbatimLines) {
+        const tStartMs = line.startTime;
+        const tEndMs = line.endTime || (tStartMs + line.duration);
+        const durationMs = Math.max(tEndMs - tStartMs, 100);
+        const text = line.text || '';
+
+        let words;
+        if (detectedLang === 'ja') {
+            // Japanese: kuromoji tokenization, map to verbatim timestamps
+            try {
+                const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text });
+                if (resp?.tokens && resp.tokens.length > 0) {
+                    const charMap = _buildCharToVerbatimMap(line.words, tStartMs);
+                    let charIdx = 0;
+                    words = resp.tokens.map(t => {
+                        const surface = t.surface || t;
+                        const surfaceChars = [...surface];
+                        const startIdx = charIdx;
+                        const endIdx = charIdx + surfaceChars.length;
+                        const wordStartMs = charMap[Math.min(startIdx, charMap.length - 1)]?.startMs || tStartMs;
+                        const wordEndMs = charMap[Math.min(endIdx - 1, charMap.length - 1)]?.endMs || (wordStartMs + 500);
+                        charIdx = endIdx;
+                        const pos = t.pos || (t.partOfSpeech && t.partOfSpeech[0]) || '';
+                        const reading = t.reading || '';
+                        let readingForm = '';
+                        const skipPosSet = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+                        if (reading && /[\u4E00-\u9FFF]/.test(surface) && !skipPosSet.has(pos)) {
+                            readingForm = _kataToHira(reading);
+                            if (readingForm === surface) readingForm = '';
+                        }
+                        return {
+                            surface, readingForm, partOfSpeech: t.pos ? [t.pos] : (t.partOfSpeech || []),
+                            tStartMs: wordStartMs, dDurationMs: wordEndMs - wordStartMs,
+                            dictionaryForm: t.dictionaryForm || t.basic_form || surface,
+                            isVocab: false, vocabMeaning: '', vocabLevel: '', vocabReading: '',
+                        };
+                    });
+                }
+            } catch (e) {
+                console.warn('[Sidepanel] Kuromoji failed, using verbatim words:', e);
+            }
+            if (!words) {
+                words = (line.words || []).map(w => ({
+                    surface: w.text || w.surface, readingForm: '', partOfSpeech: [],
+                    tStartMs: w.startTime, dDurationMs: w.duration,
+                    dictionaryForm: w.text || w.surface, isVocab: false, vocabMeaning: '', vocabLevel: '', vocabReading: '',
+                }));
+            }
+        } else if (detectedLang === 'en') {
+            // English: map space-split words to verbatim timestamps
+            const surfaces = text.split(/\s+/).filter(w => w);
+            const charMap = _buildCharToVerbatimMap(line.words, tStartMs);
+            let charIdx = 0;
+            words = surfaces.map(w => {
+                const chars = [...w];
+                const startIdx = charIdx;
+                const endIdx = charIdx + chars.length;
+                const wordStartMs = charMap[Math.min(startIdx, charMap.length - 1)]?.startMs || tStartMs;
+                const wordEndMs = charMap[Math.min(endIdx - 1, charMap.length - 1)]?.endMs || (wordStartMs + 500);
+                charIdx = endIdx + 1;
+                return {
+                    surface: w, readingForm: '', partOfSpeech: ['EN'],
+                    tStartMs: wordStartMs, dDurationMs: wordEndMs - wordStartMs,
+                    dictionaryForm: w.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+                    isVocab: false, vocabMeaning: '', vocabLevel: '', vocabReading: '',
+                };
+            });
+        } else {
+            // Chinese/other: use verbatim words directly
+            words = (line.words || []).map(w => ({
+                surface: w.text || w.surface, readingForm: '', partOfSpeech: [],
+                tStartMs: w.startTime, dDurationMs: w.duration,
+                dictionaryForm: w.text || w.surface, isVocab: false, vocabMeaning: '', vocabLevel: '', vocabReading: '',
+            }));
+        }
+
+        segmentedLines.push({ tStartMs, durationMs, text, words });
+    }
+
+    if (detectedLang === 'ja') {
+        await annotateVocab(segmentedLines);
+    }
+
+    subtitlesData = convertLinesToSubtitlesData(segmentedLines);
+
+    if (translation) {
+        _applyTranslationContent(subtitlesData, translation);
+    }
+
+    _renderSubtitleCards();
+    _initAfterDataLoaded();
+    showPlayer();
+
+    if (mediaEngine._tabId && ccActive) {
+        activateCC();
+    }
+}
+
+function _buildCharToVerbatimMap(verbatimWords, lineStartMs) {
+    const charMap = [];
+    for (const w of (verbatimWords || [])) {
+        const surface = w.text || w.surface || '';
+        const chars = [...surface];
+        const startMs = w.startTime != null ? w.startTime : lineStartMs;
+        const endMs = w.endTime != null ? w.endTime : (startMs + (w.duration || 500));
+        const perCharMs = chars.length > 0 ? (endMs - startMs) / chars.length : 0;
+        for (let i = 0; i < chars.length; i++) {
+            charMap.push({ char: chars[i], startMs: Math.round(startMs + perCharMs * i), endMs: Math.round(startMs + perCharMs * (i + 1)) });
+        }
+    }
+    return charMap;
+}
+
+function _kataToHira(str) {
+    return str.replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+
+function _applyTranslationContent(lines, translationText) {
+    if (!translationText) return;
+    const transLines = translationText.split('\n');
+    const timeRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/;
+    const transEntries = [];
+    for (const line of transLines) {
+        const m = line.match(timeRegex);
+        if (!m) continue;
+        const ms = parseInt(m[1]) * 60000 + parseInt(m[2]) * 1000 + parseInt(m[3].padEnd(3, '0'));
+        const text = line.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, '').trim();
+        if (text) transEntries.push({ timestamp: ms, text });
+    }
+    if (transEntries.length === 0) return;
+    for (let i = 0; i < lines.length; i++) {
+        const subTime = lines[i].timestamp;
+        let closestIdx = 0;
+        let closestDiff = Infinity;
+        for (let j = 0; j < transEntries.length; j++) {
+            const diff = Math.abs(transEntries[j].timestamp - subTime);
+            if (diff < closestDiff) { closestDiff = diff; closestIdx = j; }
+        }
+        if (closestDiff < 3000) lines[i].translation = transEntries[closestIdx].text;
+    }
+}
+
+async function loadSubtitleFromLrcText(text, title, translationText) {
+    // 根据内容检测格式并解析
+    let cues = [];
+    const trimmed = text.trim();
+
+    // 尝试JSON3格式（YouTube json3）
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+            const json = JSON.parse(trimmed);
+            if (json.events || json.ws_res) {
+                await processSubtitles(json, 'auto');
+                const mediaTitle = document.getElementById('media-title');
+                if (mediaTitle && title) mediaTitle.textContent = title;
+                return;
+            }
+        } catch (e) { /* not JSON3 */ }
+    }
+
+    // 尝试SRT格式
+    if (/\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(trimmed)) {
+        const srtBlocks = trimmed.split(/\n\s*\n/);
+        for (const block of srtBlocks) {
+            const lines = block.split('\n').filter(l => l.trim());
+            const timeLine = lines.find(l => /-->/.test(l));
+            if (!timeLine) continue;
+            const match = timeLine.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+            if (!match) continue;
+            const startMs = parseInt(match[1])*3600000 + parseInt(match[2])*60000 + parseInt(match[3])*1000 + parseInt(match[4]);
+            const endMs = parseInt(match[5])*3600000 + parseInt(match[6])*60000 + parseInt(match[7])*1000 + parseInt(match[8]);
+            const textLines = lines.slice(lines.indexOf(timeLine) + 1);
+            const text = textLines.join(' ').replace(/<[^>]+>/g, '').trim();
+            if (text) cues.push({ startMs, endMs, text });
+        }
+    }
+    // 尝试VTT格式
+    else if (trimmed.startsWith('WEBVTT')) {
+        const vttText = trimmed.replace(/^WEBVTT[^\n]*\n/, '');
+        const vttBlocks = vttText.split(/\n\s*\n/);
+        for (const block of vttBlocks) {
+            const lines = block.split('\n').filter(l => l.trim());
+            const timeLine = lines.find(l => /-->/.test(l));
+            if (!timeLine) continue;
+            const match = timeLine.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+            if (!match) continue;
+            const startMs = parseInt(match[1])*3600000 + parseInt(match[2])*60000 + parseInt(match[3])*1000 + parseInt(match[4]);
+            const endMs = parseInt(match[5])*3600000 + parseInt(match[6])*60000 + parseInt(match[7])*1000 + parseInt(match[8]);
+            const textLines = lines.slice(lines.indexOf(timeLine) + 1);
+            const text = textLines.join(' ').replace(/<[^>]+>/g, '').trim();
+            if (text) cues.push({ startMs, endMs, text });
+        }
+    }
+    // 尝试ASS格式
+    else if (/\[Script Info\]/.test(trimmed) || /^Dialogue:/m.test(trimmed)) {
+        const assLines = parseAss(text);
+        if (assLines.length > 0) {
+            for (const al of assLines) {
+                cues.push({ startMs: al.timestamp, endMs: al.timestamp + al.durationMs, text: al.text });
+            }
+        }
+    }
+    // 尝试LRC格式
+    else {
+        const lines = text.split('\n');
+        const timeRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
+        for (const line of lines) {
+            const matches = [...line.matchAll(timeRegex)];
+            if (matches.length === 0) continue;
+            const lrcText = line.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, '').trim();
+            if (!lrcText) continue;
+            for (const m of matches) {
+                const startMs = parseInt(m[1]) * 60000 + parseInt(m[2]) * 1000 + parseInt(m[3].padEnd(3, '0'));
+                cues.push({ startMs, endMs: startMs + 3000, text: lrcText });
+            }
+        }
+        cues.sort((a, b) => a.startMs - b.startMs);
+    }
+
+    if (cues.length === 0) return;
+
+    // Filter empty cues
+    const validCues = cues.filter(cue => cue.text && cue.text.trim());
+    if (validCues.length === 0) return;
+
+    // Detect language from content
+    let hasHiraganaKatakana = false;
+    let hasCJK = false;
+    for (const cue of validCues) {
+        if (/[\u3040-\u309F\u30A0-\u30FF]/.test(cue.text)) hasHiraganaKatakana = true;
+        if (/[\u4E00-\u9FFF]/.test(cue.text)) hasCJK = true;
+    }
+    let lang = 'en';
+    if (hasHiraganaKatakana) lang = 'ja';
+    else if (hasCJK) lang = 'zh';
+    currentLanguage = lang;
+
+    // Process each cue: word segmentation + timestamp assignment (same as processBilibiliSubtitles)
+    const lines = [];
+    for (const cue of validCues) {
+        const startMs = cue.startMs;
+        const endMs = cue.endMs || startMs + 3000;
+        const durMs = Math.max(endMs - startMs, 100);
+        const cueText = cue.text.trim();
+
+        let wordSegments = [];
+        if (lang === 'ja') {
+            try {
+                const kuromojiReady = await new Promise(resolve => {
+                    chrome.runtime.sendMessage({ type: 'CHECK_STATUS' }, resp => {
+                        resolve(resp?.ready);
+                    });
+                });
+                if (kuromojiReady) {
+                    const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: cueText });
+                    const tokens = resp?.tokens || [];
+                    const skipPosSet = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+                    wordSegments = tokens
+                        .filter(t => {
+                            const surface = t.surface || t;
+                            return surface && surface.trim();
+                        })
+                        .map(t => {
+                            const surface = t.surface || t;
+                            const pos = t.pos || (t.partOfSpeech && t.partOfSpeech[0]) || '';
+                            const reading = t.reading || '';
+                            let readingForm = '';
+                            if (reading && /[\u4E00-\u9FFF]/.test(surface) && !skipPosSet.has(pos)) {
+                                readingForm = _kataToHira(reading);
+                                if (readingForm === surface) readingForm = '';
+                            }
+                            return {
+                                surface,
+                                reading: readingForm,
+                                pos: pos || 'Unknown',
+                                is_vocab: false
+                            };
+                        });
+                } else {
+                    wordSegments = [...cueText].filter(c => c.trim()).map(c => ({
+                        surface: c, reading: '', pos: 'Unknown', is_vocab: false
+                    }));
+                }
+            } catch (e) {
+                wordSegments = [...cueText].filter(c => c.trim()).map(c => ({
+                    surface: c, reading: '', pos: 'Unknown', is_vocab: false
+                }));
+            }
+        } else if (lang === 'zh') {
+            try {
+                const segmenter = new Intl.Segmenter('zh', { granularity: 'word' });
+                wordSegments = Array.from(segmenter.segment(cueText))
+                    .filter(s => s.segment && s.segment.trim())
+                    .map(s => ({
+                        surface: s.segment, reading: '', pos: 'Unknown', is_vocab: false
+                    }));
+            } catch (e) {
+                wordSegments = [...cueText].filter(c => c.trim()).map(c => ({
+                    surface: c, reading: '', pos: 'Unknown', is_vocab: false
+                }));
+            }
+        } else {
+            wordSegments = cueText.split(/\s+/).filter(w => w).map(w => ({
+                surface: w, reading: '', pos: 'EN', is_vocab: false
+            }));
+        }
+
+        const wordCount = wordSegments.length;
+        const msPerWord = wordCount > 0 ? durMs / wordCount : durMs;
+        for (let j = 0; j < wordSegments.length; j++) {
+            wordSegments[j].timestamp = Math.round(startMs + j * msPerWord);
+        }
+
+        lines.push({
+            text: cueText,
+            tStartMs: startMs,
+            durationMs: durMs,
+            words: wordSegments,
+            translation: '',
+            notes: '',
+            speaker: '-'
+        });
+    }
+
+    if (lang === 'ja') {
+        await annotateVocab(lines);
+    }
+
+    subtitlesData = convertLinesToSubtitlesData(lines);
+
+    if (translationText) {
+        _applyTranslationContent(subtitlesData, translationText);
+    }
+
+    // 更新标题
+    const mediaTitle = document.getElementById('media-title');
+    if (mediaTitle && title) mediaTitle.textContent = title;
+
+    _renderSubtitleCards();
+    _initAfterDataLoaded();
+    showPlayer();
+
+    if (mediaEngine._tabId && ccActive) {
+        activateCC();
+    }
+}
+
+// ============================================================
+// Subtitle Track Selector
+// ============================================================
+const LANG_FLAGS = { ja: '🇯🇵', en: '🇬🇧', zh: '🇨🇵', ko: '🇰🇷', fr: '🇫🇷', de: '🇩🇪', es: '🇪🇸', ru: '🇷🇺', yue: '🇭🇰' };
+
+function _normalizeLang(code) {
+    const lower = (code || '').toLowerCase();
+    if (lower.startsWith('ja')) return 'ja';
+    if (lower.startsWith('zh') || lower.startsWith('yue')) return 'zh';
+    if (lower.startsWith('en')) return 'en';
+    if (lower.startsWith('ko')) return 'ko';
+    if (lower.startsWith('fr')) return 'fr';
+    if (lower.startsWith('de')) return 'de';
+    if (lower.startsWith('es')) return 'es';
+    if (lower.startsWith('ru')) return 'ru';
+    return 'other';
+}
+
+function _isChineseLang(code, name) {
+    const lower = (code || '').toLowerCase();
+    if (lower.startsWith('zh') || lower.startsWith('yue') || lower.startsWith('ai-zh')) return true;
+    // B站 lan_doc (stored in name) may contain Chinese characters even if lan code is unusual
+    if (name && /中文|簡體|繁體|简体|繁体/.test(name)) return true;
+    return false;
+}
+
+function _trackLabel(t) {
+    const norm = _normalizeLang(t.languageCode);
+    const flag = LANG_FLAGS[norm] || '📝';
+    const isAI = t.kind === 1 || (t.name && t.name.includes('AI')) || (t.name && t.name.includes('自动'));
+    const label = t.name || t.languageCode || 'Unknown';
+    const suffix = isAI ? ' (AI)' : '';
+    return `${flag} ${label}${suffix}`;
+}
+
+function showTrackSelector(tracks, site) {
+    return new Promise((resolve) => {
+        // Sort: foreign languages first, Chinese last; within same group, preserve original order
+        const sorted = tracks.map((t, i) => ({ ...t, _origIndex: i }));
+        sorted.sort((a, b) => {
+            const aZh = _isChineseLang(a.languageCode, a.name);
+            const bZh = _isChineseLang(b.languageCode, b.name);
+            if (aZh !== bZh) return aZh ? 1 : -1;
+            return a._origIndex - b._origIndex;
+        });
+
+        // Default main: first non-Chinese, or first track
+        let defaultMain = 0;
+        for (let i = 0; i < sorted.length; i++) {
+            if (!_isChineseLang(sorted[i].languageCode, sorted[i].name)) { defaultMain = i; break; }
+        }
+
+        // Default translation: 'track:<idx>' for Chinese track, or 'none'
+        let defaultTransValue = 'none';
+        if (sorted.length > 1) {
+            if (!_isChineseLang(sorted[defaultMain].languageCode, sorted[defaultMain].name)) {
+                const zhIdx = sorted.findIndex(t => _isChineseLang(t.languageCode, t.name));
+                if (zhIdx >= 0) defaultTransValue = 'track:' + zhIdx;
+            } else {
+                const foreignIdx = sorted.findIndex(t => !_isChineseLang(t.languageCode, t.name));
+                if (foreignIdx >= 0) defaultTransValue = 'track:' + foreignIdx;
+            }
+        }
+
+        // Build modal with dropdown selects
+        const overlay = document.createElement('div');
+        overlay.id = 'track-selector-overlay';
+        overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;';
+
+        const isDark = document.body.classList.contains('dark-mode');
+        const bg = isDark ? '#1e1e2e' : '#fff';
+        const fg = isDark ? '#cdd6f4' : '#1e1e2e';
+        const border = isDark ? '#45475a' : '#e5e7eb';
+        const mutedFg = isDark ? '#a6adc8' : '#6b7280';
+        const accentBorder = '#4f86f7';
+        const selectBg = isDark ? '#313244' : '#f3f4f6';
+
+        const modal = document.createElement('div');
+        modal.style.cssText = `background:${bg};color:${fg};border-radius:12px;padding:20px;min-width:260px;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,0.3);`;
+
+        // Main track select
+        let html = `<div style="font-size:15px;font-weight:600;margin-bottom:14px;">选择字幕轨道</div>`;
+
+        html += `<div style="font-size:12px;font-weight:500;color:${mutedFg};margin-bottom:4px;">原文轨道</div>`;
+        html += `<select id="track-selector-main" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${selectBg};color:${fg};font-size:13px;cursor:pointer;margin-bottom:12px;appearance:auto;">`;
+        for (let i = 0; i < sorted.length; i++) {
+            html += `<option value="${i}"${i === defaultMain ? ' selected' : ''}>${_trackLabel(sorted[i])}</option>`;
+        }
+        html += `</select>`;
+
+        // Translation select: track options + special options (none, machine)
+        html += `<div style="font-size:12px;font-weight:500;color:${mutedFg};margin-bottom:4px;">翻译轨道</div>`;
+        html += `<select id="track-selector-trans" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${selectBg};color:${fg};font-size:13px;cursor:pointer;margin-bottom:14px;appearance:auto;">`;
+        html += `<option value="none"${defaultTransValue === 'none' ? ' selected' : ''}>无</option>`;
+        html += `<option value="machine">机翻（Google / 微软）</option>`;
+        html += `<optgroup label="字幕轨道">`;
+        for (let i = 0; i < sorted.length; i++) {
+            const v = 'track:' + i;
+            html += `<option value="${v}"${defaultTransValue === v ? ' selected' : ''}>${_trackLabel(sorted[i])}</option>`;
+        }
+        html += `</optgroup>`;
+        html += `</select>`;
+
+        html += `<div style="display:flex;gap:8px;justify-content:flex-end;">`;
+        html += `<button id="track-selector-cancel" style="padding:6px 16px;border-radius:6px;border:1px solid ${border};background:transparent;color:${fg};font-size:13px;cursor:pointer;">取消</button>`;
+        html += `<button id="track-selector-ok" style="padding:6px 16px;border-radius:6px;border:none;background:${accentBorder};color:#fff;font-size:13px;cursor:pointer;font-weight:500;">加载</button>`;
+        html += `</div>`;
+
+        modal.innerHTML = html;
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+
+        modal.querySelector('#track-selector-ok').addEventListener('click', () => {
+            const mainIdx = parseInt(modal.querySelector('#track-selector-main').value);
+            const transVal = modal.querySelector('#track-selector-trans').value;
+            overlay.remove();
+
+            const result = { trackIndex: sorted[mainIdx]._origIndex };
+            if (transVal === 'machine') {
+                result.useMachineTranslation = true;
+            } else if (transVal.startsWith('track:')) {
+                result.translationTrackIndex = sorted[parseInt(transVal.split(':')[1])]._origIndex;
+            }
+            // else: 'none' → no translation
+            resolve(result);
+        });
+
+        const cancel = () => { overlay.remove(); resolve(null); };
+        modal.querySelector('#track-selector-cancel').addEventListener('click', cancel);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) cancel(); });
+    });
+}
+
+async function loadWebSubtitles() {
     const btnLoadSubtitles = document.getElementById('btn-load-subtitles');
     if (btnLoadSubtitles) {
         btnLoadSubtitles.disabled = true;
@@ -5627,7 +7012,7 @@ async function loadYouTubeSubtitles() {
     setStatus('正在查找 YouTube 视频页面...', 'info');
 
     try {
-        const tab = await findYouTubeVideoTab();
+        const tab = await findCompanionVideoTab();
         if (!tab) {
             setStatus('请先打开 YouTube 视频页面', 'error');
             alert('请先打开 YouTube 视频页面（如 https://www.youtube.com/watch?v=...）');
@@ -5642,6 +7027,7 @@ async function loadYouTubeSubtitles() {
 
         state.ytTabId = tab.id;
         mediaEngine.setTabId(tab.id);
+        mediaEngine.setPlatform(tab.platform || 'youtube');
         switchToYouTubeEngine();
 
         setStatus('正在注入页面脚本...');
@@ -5660,6 +7046,7 @@ async function loadYouTubeSubtitles() {
         setStatus('正在确保CC字幕已开启...');
         try {
             await executeInMainWorld(tab.id, () => {
+                if (location.hostname.includes('bilibili.com')) return;
                 try {
                     var ccBtn = document.querySelector('.ytp-subtitles-button');
                     if (ccBtn && ccBtn.getAttribute('aria-pressed') !== 'true') {
@@ -5674,7 +7061,10 @@ async function loadYouTubeSubtitles() {
         }
 
         setStatus('正在从页面提取字幕轨道...');
-        const trackData = await getCaptionTracks(tab.id);
+        let trackData = await getCaptionTracks(tab.id);
+        if (trackData && trackData.site === 'bilibili' && (trackData.needsApiFetch || !trackData.tracks || trackData.tracks.length === 0)) {
+            trackData = await fetchBilibiliSubtitleTracksFromApi(tab.id, trackData);
+        }
 
         if (!trackData) {
             setStatus('无法获取页面数据', 'error');
@@ -5699,29 +7089,116 @@ async function loadYouTubeSubtitles() {
             return;
         }
 
-        setStatus(`找到 ${trackData.tracks.length} 个字幕轨道，正在获取 json3...`);
+        // Track selection: if multiple tracks, show selector; if single, auto-select
+        let selectedTrackIndex = 0;
+        let translationTrack = null; // Track to use as translation source
+        let useMachineTranslation = false; // Use Google/Microsoft machine translation
+
+        if (trackData.tracks.length > 1) {
+            const selection = await showTrackSelector(trackData.tracks, trackData.site);
+            if (selection === null) {
+                setStatus('已取消', 'info');
+                return;
+            }
+            selectedTrackIndex = selection.trackIndex;
+            translationTrack = selection.translationTrackIndex !== undefined ? trackData.tracks[selection.translationTrackIndex] : null;
+            useMachineTranslation = !!selection.useMachineTranslation;
+        } else if (trackData.tracks.length === 1) {
+            // Single track: auto-select, no dialog needed
+        }
+
+        const selectedTrack = trackData.tracks[selectedTrackIndex];
+        const isBilibiliJson = selectedTrack.url && (selectedTrack.url.includes('bilibili.com') || selectedTrack.url.includes('hdslb.com'));
+
+        setStatus(`正在获取字幕: ${selectedTrack.languageCode} (${selectedTrack.name || selectedTrack.kind || ''})`);
 
         let subtitleLoaded = false;
         const timedtextUrls = trackData.timedtextUrls || {};
-        for (let i = 0; i < trackData.tracks.length; i++) {
-            const track = trackData.tracks[i];
-            setStatus(`正在获取字幕 ${i + 1}/${trackData.tracks.length}: ${track.languageCode} (${track.name || track.kind || ''})`);
 
+        try {
+            const result = await fetchJson3(tab.id, selectedTrack.url, timedtextUrls, trackData.videoId, selectedTrack.languageCode);
+            if (result && result.data) {
+                if (result.format === 'bilibili-json') {
+                    await processBilibiliSubtitles(result.data, selectedTrack.languageCode);
+                } else if (result.format === 'xml') {
+                    await processXmlSubtitles(result.data, selectedTrack.languageCode);
+                } else {
+                    await processSubtitles(result.data, selectedTrack.languageCode);
+                }
+                subtitleLoaded = true;
+                setStatus('');
+            }
+        } catch (e) {
+            console.warn(`[LRC Toolkit] Track ${selectedTrack.languageCode} error:`, e);
+        }
+
+        // Load translation track (any language)
+        if (subtitleLoaded && translationTrack && subtitlesData.length > 0) {
+            setStatus('正在加载翻译轨道...');
             try {
-                const result = await fetchJson3(tab.id, track.url, timedtextUrls, trackData.videoId, track.languageCode);
-                if (result && result.data) {
-                    if (result.format === 'xml') {
-                        await processXmlSubtitles(result.data, track.languageCode);
-                    } else {
-                        await processSubtitles(result.data, track.languageCode);
+                const transResult = await fetchJson3(tab.id, translationTrack.url, timedtextUrls, trackData.videoId, translationTrack.languageCode);
+                if (transResult && transResult.data) {
+                    // Build array of {timestamp, text} from translation track
+                    let transEntries = [];
+                    if (transResult.format === 'bilibili-json') {
+                        const transBody = Array.isArray(transResult.data?.body) ? transResult.data.body : [];
+                        transEntries = transBody.map(item => ({
+                            timestamp: Math.round(Number(item.from || 0) * 1000),
+                            endTime: Math.round(Number(item.to || 0) * 1000),
+                            text: String(item.content || '').trim()
+                        })).filter(e => e.text);
+                    } else if (transResult.format === 'xml') {
+                        const parser = new DOMParser();
+                        const doc = parser.parseFromString(transResult.data, 'text/xml');
+                        const textNodes = doc.querySelectorAll('text');
+                        textNodes.forEach(node => {
+                            const t = (node.textContent || '').replace(/<[^>]+>/g, '').trim();
+                            if (t) transEntries.push({ timestamp: Math.round(parseFloat(node.getAttribute('start')) * 1000), text: t });
+                        });
+                    } else if (transResult.format === 'json3') {
+                        const events = transResult.data.events || [];
+                        for (const event of events) {
+                            if (!event.segs) continue;
+                            const text = event.segs.filter(s => s.utf8).map(s => s.utf8 === '\n' ? ' ' : s.utf8).join('').trim();
+                            if (text) transEntries.push({ timestamp: Math.round((event.tStartMs || 0)), text });
+                        }
                     }
-                    subtitleLoaded = true;
-                    setStatus('');
-                    break;
+
+                    if (transEntries.length > 0) {
+                        // Use start timestamp proximity for matching (works for both Bilibili and YouTube)
+                        // Bilibili translation tracks often have fewer lines (merged), so index-based matching fails
+                        for (let i = 0; i < subtitlesData.length; i++) {
+                            const subStart = subtitlesData[i].timestamp;
+                            let closestIdx = -1;
+                            let closestDiff = Infinity;
+
+                            for (let j = 0; j < transEntries.length; j++) {
+                                const diff = Math.abs(transEntries[j].timestamp - subStart);
+                                if (diff < closestDiff) {
+                                    closestDiff = diff;
+                                    closestIdx = j;
+                                }
+                            }
+
+                            // Only match if within 3 seconds
+                            if (closestIdx >= 0 && closestDiff < 3000) {
+                                subtitlesData[i].translation = transEntries[closestIdx].text;
+                            }
+                        }
+                        _renderSubtitleCards();
+                        _initAfterDataLoaded();
+                        console.log('[LRC Toolkit] Translation track loaded:', subtitlesData.filter(s => s.translation).length, '/', subtitlesData.length, 'lines have translation');
+                        setStatus('已加载翻译轨道');
+                    }
                 }
             } catch (e) {
-                console.warn(`[LRC Toolkit] Track ${track.languageCode} error:`, e);
+                console.warn('[LRC Toolkit] Translation track failed:', e);
             }
+        }
+
+        // Machine translation (user chose "机翻" in track selector)
+        if (subtitleLoaded && useMachineTranslation && subtitlesData.length > 0) {
+            translateAllSubtitles(false);
         }
 
         if (!subtitleLoaded) {
@@ -5792,9 +7269,18 @@ async function loadYouTubeSubtitles() {
     } finally {
         if (btnLoadSubtitles) {
             btnLoadSubtitles.disabled = false;
-            btnLoadSubtitles.textContent = '📺 加载 YouTube 字幕';
+            setTimeout(() => {
+                const title = btnLoadSubtitles.querySelector('.welcome-card-title');
+                if (!title) btnLoadSubtitles.innerHTML = '<div class="welcome-card-icon" style="background: linear-gradient(135deg, #FF6B35, #FF8F5E);">CC</div><div class="welcome-card-body"><div class="welcome-card-title">加载网页字幕</div><div class="welcome-card-desc">读取当前 YouTube / Bilibili 页面自带字幕</div></div><svg class="welcome-card-arrow" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+                if (title) title.textContent = '加载网页字幕';
+            }, 0);
+            btnLoadSubtitles.textContent = '加载网页字幕';
         }
     }
+}
+
+async function loadYouTubeSubtitles() {
+    return loadWebSubtitles();
 }
 
 async function handleFileUpload(e) {
@@ -5814,8 +7300,8 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            _tokenizeSubtitleLines(lines);
-            subtitlesData = lines;
+            await _tokenizeSubtitleLines(lines);
+            subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();
             showPlayer();
@@ -5825,8 +7311,8 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            _tokenizeSubtitleLines(lines);
-            subtitlesData = lines;
+            await _tokenizeSubtitleLines(lines);
+            subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();
             showPlayer();
@@ -5836,8 +7322,8 @@ async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            _tokenizeSubtitleLines(lines);
-            subtitlesData = lines;
+            await _tokenizeSubtitleLines(lines);
+            subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();
             showPlayer();
@@ -6345,22 +7831,88 @@ function initLocalViewUI() {
  * 修复 words:[] 导致整行文本被当成一个词的问题
  * 英文按空格分词，日文用 Intl.Segmenter，其他语言用 Intl.Segmenter
  */
-function _tokenizeSubtitleLines(lines) {
+async function _tokenizeSubtitleLines(lines) {
     if (!lines || !lines.length) return;
 
     // 检测语言
     const allText = lines.map(l => l.text || '').join(' ');
     const lang = _detectLangSimple(allText);
 
+    // 日文：优先使用 kuromoji（提供读音/词性/词汇标注）
+    if (lang === 'ja') {
+        let kuromojiReady = false;
+        try {
+            kuromojiReady = await new Promise(resolve => {
+                chrome.runtime.sendMessage({ type: 'CHECK_STATUS' }, resp => {
+                    resolve(resp?.ready);
+                });
+            });
+        } catch (e) {}
+
+        if (kuromojiReady) {
+            const skipPosSet = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+            for (const line of lines) {
+                if (line.words && line.words.length > 0) continue;
+                const text = line.text || '';
+                const tStartMs = line.timestamp || line.tStartMs || 0;
+                const durationMs = line.durationMs || 3000;
+                if (!text.trim()) continue;
+
+                try {
+                    const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text });
+                    const tokens = (resp?.tokens || []).filter(t => {
+                        const surface = t.surface || t;
+                        return surface && surface.trim();
+                    });
+                    const wordCount = tokens.length;
+                    const msPerWord = wordCount > 0 ? durationMs / wordCount : durationMs;
+                    line.words = tokens.map((t, i) => {
+                        const surface = t.surface || t;
+                        const pos = t.pos || (t.partOfSpeech && t.partOfSpeech[0]) || '';
+                        const reading = t.reading || '';
+                        let readingForm = '';
+                        if (reading && /[\u4E00-\u9FFF]/.test(surface) && !skipPosSet.has(pos)) {
+                            readingForm = _kataToHira(reading);
+                            if (readingForm === surface) readingForm = '';
+                        }
+                        return {
+                            surface,
+                            readingForm,
+                            partOfSpeech: t.pos ? [t.pos] : (t.partOfSpeech || []),
+                            tStartMs: Math.round(tStartMs + i * msPerWord),
+                            tEndMs: Math.round(tStartMs + (i + 1) * msPerWord),
+                            dictionaryForm: t.dictionaryForm || t.basic_form || surface,
+                            isOov: false,
+                        };
+                    });
+                } catch (e) {
+                    // kuromoji 失败，按字符拆分
+                    const chars = [...text].filter(c => c.trim());
+                    const charDuration = chars.length > 0 ? durationMs / chars.length : durationMs;
+                    line.words = chars.map((c, i) => ({
+                        surface: c,
+                        readingForm: '',
+                        partOfSpeech: ['Other', '*', '*', '*'],
+                        tStartMs: tStartMs + i * charDuration,
+                        tEndMs: tStartMs + (i + 1) * charDuration,
+                        dictionaryForm: c,
+                        isOov: false,
+                    }));
+                }
+            }
+            await annotateVocab(lines);
+            return;
+        }
+    }
+
     for (const line of lines) {
-        if (line.words && line.words.length > 0) continue; // 已有分词，跳过
+        if (line.words && line.words.length > 0) continue;
 
         const text = line.text || '';
         const tStartMs = line.timestamp || line.tStartMs || 0;
         const durationMs = line.durationMs || 3000;
 
         if (lang === 'en') {
-            // 英文：按空格分词
             const surfaces = text.split(/\s+/).filter(w => w);
             const totalChars = surfaces.reduce((sum, w) => sum + w.length, 0);
             let currentMs = tStartMs;
@@ -6381,9 +7933,9 @@ function _tokenizeSubtitleLines(lines) {
                 };
             });
         } else {
-            // 日文/其他：用 Intl.Segmenter
+            // 日文（kuromoji不可用）/中文：用 Intl.Segmenter
             try {
-                const segmenter = new Intl.Segmenter(lang === 'ja' ? 'ja' : undefined, { granularity: 'word' });
+                const segmenter = new Intl.Segmenter(lang === 'ja' ? 'ja' : (lang === 'zh' ? 'zh' : undefined), { granularity: 'word' });
                 const segments = [...segmenter.segment(text)].filter(s => s.isWordLike);
                 const totalChars = segments.reduce((sum, s) => sum + [...s.segment].length, 0);
                 let currentMs = tStartMs;
@@ -6403,7 +7955,6 @@ function _tokenizeSubtitleLines(lines) {
                     };
                 });
             } catch (e) {
-                // Intl.Segmenter 不可用时，按字符拆分
                 const chars = [...text].filter(c => c.trim());
                 const charDuration = chars.length > 0 ? durationMs / chars.length : durationMs;
                 line.words = chars.map((c, i) => ({
@@ -6425,9 +7976,14 @@ function _tokenizeSubtitleLines(lines) {
  */
 function _detectLangSimple(text) {
     const sample = text.substring(0, 500);
-    const cjkCount = (sample.match(/[\u4E00-\u9FFF\u3040-\u309F\u30A0-\u30FF]/g) || []).length;
+    const hiragana = (sample.match(/[\u3040-\u309F]/g) || []).length;
+    const katakana = (sample.match(/[\u30A0-\u30FF]/g) || []).length;
+    const kanji = (sample.match(/[\u4E00-\u9FFF]/g) || []).length;
     const latinCount = (sample.match(/[a-zA-Z]/g) || []).length;
-    if (cjkCount > latinCount * 0.5) return 'ja';
+    // 日文：有平假名或片假名（假名是日文独有标志）
+    if (hiragana + katakana > 0) return 'ja';
+    // 纯汉字（无假名）：中文
+    if (kanji > latinCount * 0.5) return 'zh';
     return 'en';
 }
 

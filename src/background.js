@@ -1,6 +1,8 @@
 import * as LearningDB from './modules/learning-db.js';
+import { synthesizeEdgeTTS, getVoiceForLang, EdgeTTSError } from './modules/edge-tts.js';
+import { translateWithGLM, explainWordWithGLM } from './modules/glm-translate.js';
 
-console.log('[BG] background.js loaded, QQ_MUSIC_FETCH handler registered');
+console.log('[BG] background.js loaded, message handlers registered');
 
 const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen.html';
 let creating = null;
@@ -239,11 +241,11 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onStartup.addListener(() => {
     setupLearningTTL();
-    setupQQMusicRefererRules();
 });
 
-// Service worker 每次启动也设置 QQ 音乐 Referer 规则 (MV3 service worker 可能被回收重启)
-// setupQQMusicRefererRules 内部会先清除旧规则再添加，所以重复调用是安全的
+// Service worker 每次加载时设置 QQ 音乐 Referer 规则
+// (MV3 SW 可能被回收重启，模块级代码每次加载都会执行)
+// 注意: onStartup 也会触发 SW 加载，所以不需要在 onStartup 中重复调用
 setupQQMusicRefererRules();
 
 // 显式禁用侧边栏自动打开，确保 popup 正常显示
@@ -373,6 +375,14 @@ async function translateTexts(texts, sourceLang, targetLang, provider) {
         let translated;
         if (provider === 'microsoft') {
             translated = await translateWithMicrosoft(toTranslate, sourceLang, targetLang);
+        } else if (provider === 'glm') {
+            const settings = await chrome.storage.local.get('lrc_translation_settings');
+            const apiKey = settings?.lrc_translation_settings?.glmApiKey;
+            const model = settings?.lrc_translation_settings?.glmModel || 'glm-4-flash';
+            if (!apiKey) {
+                throw new Error('未配置 GLM API Key，请在选项页设置');
+            }
+            translated = await translateWithGLM(toTranslate, sourceLang, targetLang, apiKey, model);
         } else {
             translated = await translateWithGoogle(toTranslate, sourceLang, targetLang);
         }
@@ -484,6 +494,56 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(err => {
             console.error('[BG] QQ_MUSIC_FETCH error:', err.message);
             sendResponse({ ok: false, error: err.message });
+        });
+        return true;
+    }
+
+    // Edge TTS 合成（朗读用）
+    if (message.type === 'EDGE_TTS_SYNTHESIZE') {
+        const { text, voice, rate, pitch, volume, lang } = message;
+        const finalVoice = voice || getVoiceForLang(lang);
+        console.log('[BG] EDGE_TTS_SYNTHESIZE:', text.slice(0, 50), 'voice:', finalVoice);
+        synthesizeEdgeTTS(text, finalVoice, { rate, pitch, volume })
+            .then(result => {
+                const bytes = new Uint8Array(result.audio);
+                let binary = '';
+                const chunkSize = 8192;
+                for (let i = 0; i < bytes.length; i += chunkSize) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+                }
+                const audioBase64 = btoa(binary);
+                console.log('[BG] EDGE_TTS_SYNTHESIZE ok, size:', audioBase64.length, 'bytes (base64)');
+                sendResponse({ audioBase64, contentType: result.contentType });
+            })
+            .catch(err => {
+                const errMsg = err instanceof EdgeTTSError
+                    ? `[${err.code}] ${err.message}`
+                    : err.message;
+                console.error('[BG] EDGE_TTS_SYNTHESIZE error:', errMsg);
+                sendResponse({ error: errMsg });
+            });
+        return true;
+    }
+
+    // GLM AI 解释单词（查字典面板的 AI 兜底）
+    if (message.type === 'GLM_EXPLAIN_WORD') {
+        const { word, lang } = message;
+        console.log('[BG] GLM_EXPLAIN_WORD:', word, lang);
+        chrome.storage.local.get('lrc_translation_settings').then(settings => {
+            const apiKey = settings?.lrc_translation_settings?.glmApiKey;
+            const model = settings?.lrc_translation_settings?.glmModel || 'glm-4-flash';
+            if (!apiKey) {
+                sendResponse({ error: '未配置 GLM API Key，请在选项页设置' });
+                return;
+            }
+            explainWordWithGLM(word, lang, apiKey, model)
+                .then(result => sendResponse({ result }))
+                .catch(err => {
+                    console.error('[BG] GLM_EXPLAIN_WORD error:', err.message);
+                    sendResponse({ error: err.message });
+                });
+        }).catch(err => {
+            sendResponse({ error: 'Failed to read settings: ' + err.message });
         });
         return true;
     }
@@ -638,6 +698,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 sendResponse({ error: err.message });
             }
         })();
+        return true;
+    }
+
+    // ============================================================
+    // Bilibili API 代理（service worker 不受 CORS 限制）
+    // 当 content.js 未加载或 MAIN world fetch 因 CORS 失败时使用
+    // ============================================================
+    if (message.type === 'BILIBILI_FETCH') {
+        const { url, credentials } = message;
+        console.log('[BG] BILIBILI_FETCH:', url.slice(0, 100));
+        const fetchOptions = {};
+        if (credentials === 'include') {
+            fetchOptions.credentials = 'include';
+        }
+        fetch(url, fetchOptions)
+            .then(async resp => {
+                const text = await resp.text();
+                sendResponse({ ok: resp.ok, status: resp.status, text });
+            })
+            .catch(err => {
+                console.error('[BG] BILIBILI_FETCH error:', err.message);
+                sendResponse({ ok: false, error: err.message });
+            });
         return true;
     }
 

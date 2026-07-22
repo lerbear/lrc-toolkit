@@ -18,6 +18,7 @@ export const STORES = Object.freeze({
 
 export const SOURCE_TYPES = Object.freeze({
     YOUTUBE:   'youtube',
+    BILIBILI:  'bilibili',
     LOCAL:     'local',
     OPENLIST:  'openlist',
     NETEASE:   'netease',
@@ -136,6 +137,7 @@ export async function computeFileHash(file) {
 export function makeSourceId(type, id) {
     const prefix = {
         [SOURCE_TYPES.YOUTUBE]:  'yt:',
+        [SOURCE_TYPES.BILIBILI]: 'bili:',
         [SOURCE_TYPES.LOCAL]:    'local:',
         [SOURCE_TYPES.OPENLIST]: 'openlist:',
         [SOURCE_TYPES.NETEASE]:  'netease:',

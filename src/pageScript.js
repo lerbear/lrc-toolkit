@@ -39,6 +39,10 @@
   var ccFontSize = 18;
   var ccFullscreenFontSize = 36;
 
+  function isBilibili() {
+    return location.hostname.indexOf('bilibili.com') !== -1;
+  }
+
   var SHADOW_CSS = [
     ':host { all: initial; position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 9999; overflow: visible; font-family: inherit; color-scheme: dark; }',
 
@@ -108,7 +112,10 @@
     if (document.getElementById(HIDE_NATIVE_ID)) return;
     var style = document.createElement('style');
     style.id = HIDE_NATIVE_ID;
-    style.textContent = '.ytp-caption-window-container, .ytp-caption-window-container * { display: none !important; opacity: 0 !important; visibility: hidden !important; }';
+    style.textContent = [
+      '.ytp-caption-window-container, .ytp-caption-window-container * { display: none !important; opacity: 0 !important; visibility: hidden !important; }',
+      '.bpx-player-subtitle-panel, .bpx-player-subtitle-panel *, .bilibili-player-video-subtitle, .bilibili-player-video-subtitle * { display: none !important; opacity: 0 !important; visibility: hidden !important; }'
+    ].join('\n');
     document.head.appendChild(style);
   }
 
@@ -123,6 +130,12 @@
 
   function getOrCreateHost() {
     var playerContainer = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+    if (!playerContainer && isBilibili()) {
+      playerContainer = document.querySelector('.bpx-player-video-area')
+        || document.querySelector('.bpx-player-container')
+        || document.querySelector('.bilibili-player-video')
+        || (document.querySelector('video') && document.querySelector('video').parentElement);
+    }
     if (!playerContainer) {
       playerContainer = document.querySelector('.html5-video-container');
     }
@@ -525,6 +538,7 @@
   }
 
   function getPlayer() {
+    if (isBilibili()) return document.querySelector('video');
     return document.querySelector('#shorts-player') || document.querySelector('#movie_player');
   }
 
@@ -533,7 +547,9 @@
     try {
       var player = getPlayer();
       var time = 0;
-      if (player && player.getCurrentTime) {
+      if (player && isBilibili()) {
+        time = player.currentTime || 0;
+      } else if (player && player.getCurrentTime) {
         time = player.getCurrentTime();
       } else {
         var video = document.querySelector('video.html5-main-video');
@@ -553,7 +569,7 @@
 
   function attachVideoListeners() {
     detachVideoListeners();
-    videoEl = document.querySelector('video.html5-main-video');
+    videoEl = isBilibili() ? document.querySelector('video') : document.querySelector('video.html5-main-video');
     if (videoEl) {
       videoEl.addEventListener('timeupdate', onVideoTimeUpdate);
       videoEl.addEventListener('seeking', onVideoTimeUpdate);
@@ -618,7 +634,9 @@
           if (ccTextArea) { ccTextArea.dataset.lineIndex = ''; }
           try {
             var player2 = getPlayer();
-            if (player2 && player2.getCurrentTime) {
+            if (player2 && isBilibili()) {
+              currentTimeMs = (player2.currentTime || 0) * 1000;
+            } else if (player2 && player2.getCurrentTime) {
               currentTimeMs = player2.getCurrentTime() * 1000;
             } else {
               var video2 = document.querySelector('video.html5-main-video');
@@ -643,7 +661,9 @@
         if (isActive) {
           try {
             var player = getPlayer();
-            if (player && player.getCurrentTime) {
+            if (player && isBilibili()) {
+              currentTimeMs = (player.currentTime || 0) * 1000;
+            } else if (player && player.getCurrentTime) {
               currentTimeMs = player.getCurrentTime() * 1000;
             } else {
               var video = document.querySelector('video.html5-main-video');
@@ -720,6 +740,11 @@
     if (existingHost) return existingHost;
 
     var controls = document.querySelector('.ytp-right-controls');
+    if (!controls && isBilibili()) {
+      controls = document.querySelector('.bpx-player-control-bottom-right')
+        || document.querySelector('.bpx-player-control-bottom')
+        || document.querySelector('.bilibili-player-video-control-bottom-right');
+    }
     if (!controls) return null;
 
     var host = document.createElement('div');
@@ -921,7 +946,7 @@
     shadow.appendChild(btn);
     shadow.appendChild(popup);
     controls.insertBefore(host, controls.firstChild);
-    console.log('[LRC Toolkit CC] Button injected into YouTube controls');
+    console.log('[LRC Toolkit CC] Button injected into video controls');
     return host;
   }
 
@@ -1014,9 +1039,9 @@
   }
 
   async function initCCButton() {
-    var controls = await waitForElement('.ytp-right-controls', 15000);
+    var controls = await waitForElement(isBilibili() ? '.bpx-player-control-bottom-right, .bpx-player-control-bottom, .bilibili-player-video-control-bottom-right' : '.ytp-right-controls', 15000);
     if (!controls) {
-      console.warn('[LRC Toolkit CC] .ytp-right-controls not found within timeout');
+      console.warn('[LRC Toolkit CC] player controls not found within timeout');
       return;
     }
     injectCCButton();

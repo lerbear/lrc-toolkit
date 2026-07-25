@@ -450,10 +450,83 @@ function segmentJapanese(chars) {
   return words;
 }
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.target !== 'background') return false;
+let offscreenAudio = null;
+let offscreenObjectUrl = null;
 
-  if (message.type === 'CHECK_STATUS') {
+function handleOffscreenPlay(message) {
+    if (offscreenAudio) {
+        offscreenAudio.pause();
+        offscreenAudio = null;
+    }
+    if (offscreenObjectUrl) {
+        URL.revokeObjectURL(offscreenObjectUrl);
+        offscreenObjectUrl = null;
+    }
+
+    try {
+        const binaryStr = atob(message.audioBase64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: message.contentType || 'audio/mpeg' });
+        offscreenObjectUrl = URL.createObjectURL(blob);
+        offscreenAudio = new Audio(offscreenObjectUrl);
+
+        offscreenAudio.addEventListener('ended', () => {
+            chrome.runtime.sendMessage({ type: 'TTS_PLAYBACK_ENDED' }).catch(() => {});
+            if (offscreenObjectUrl) {
+                URL.revokeObjectURL(offscreenObjectUrl);
+                offscreenObjectUrl = null;
+            }
+            offscreenAudio = null;
+        });
+
+        offscreenAudio.addEventListener('error', (e) => {
+            chrome.runtime.sendMessage({ type: 'TTS_PLAYBACK_ERROR', error: offscreenAudio.error?.message || '播放失败' }).catch(() => {});
+            if (offscreenObjectUrl) {
+                URL.revokeObjectURL(offscreenObjectUrl);
+                offscreenObjectUrl = null;
+            }
+            offscreenAudio = null;
+        });
+
+        offscreenAudio.play().catch(err => {
+            chrome.runtime.sendMessage({ type: 'TTS_PLAYBACK_ERROR', error: err.message }).catch(() => {});
+        });
+    } catch (err) {
+        chrome.runtime.sendMessage({ type: 'TTS_PLAYBACK_ERROR', error: err.message }).catch(() => {});
+    }
+}
+
+function handleOffscreenStop() {
+    if (offscreenAudio) {
+        offscreenAudio.pause();
+        offscreenAudio.currentTime = 0;
+        offscreenAudio = null;
+    }
+    if (offscreenObjectUrl) {
+        URL.revokeObjectURL(offscreenObjectUrl);
+        offscreenObjectUrl = null;
+    }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.target !== 'background') return false;
+
+    if (message.type === 'TTS_OFFSCREEN_PLAY') {
+        handleOffscreenPlay(message);
+        sendResponse({ ok: true });
+        return false;
+    }
+
+    if (message.type === 'TTS_OFFSCREEN_STOP') {
+        handleOffscreenStop();
+        sendResponse({ ok: true });
+        return false;
+    }
+
+    if (message.type === 'CHECK_STATUS') {
     sendResponse({ ready: isReady, engine: 'kuromoji' });
     return false;
   }

@@ -27,10 +27,12 @@ let toolbarState = {
     prototype: null,
     sourceCard: null,
     lookupResult: null,
+    currentPlayingSource: null, // 'click' | 'hover' | null
 };
 let audioElement = null;
 let currentObjectUrl = null;
 let speakButtonState = 'idle'; // idle / fetching / playing / error
+let playbackChannel = null; // 'offscreen' | 'content_script' | null
 
 // ---- Shadow DOM 样式 ----
 const TOOLBAR_STYLES = `
@@ -53,7 +55,7 @@ const TOOLBAR_STYLES = `
     border: 1px solid rgba(0, 0, 0, 0.08);
     border-radius: 6px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.04);
-    max-width: 280px;
+    max-width: 360px;
 }
 .lrc-toolbar.visible {
     opacity: 1;
@@ -118,8 +120,114 @@ const TOOLBAR_STYLES = `
     transition: max-height 0.2s ease-out;
 }
 .lrc-dict-panel.open {
-    max-height: 360px;
+    max-height: 400px;
     overflow-y: auto;
+}
+.lrc-dict-source {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+}
+.lrc-dict-source-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: #111827;
+    overflow-wrap: anywhere;
+    word-break: break-words;
+    white-space: pre-wrap;
+}
+.lrc-dict-source-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+.lrc-dict-separator {
+    height: 1px;
+    background: #e5e7eb;
+    opacity: 0.6;
+    margin: 6px 0 10px;
+}
+.lrc-dict-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.lrc-dict-field {
+}
+.lrc-dict-field-header {
+    display: flex;
+    align-items: center;
+    height: 22px;
+    gap: 4px;
+}
+.lrc-dict-field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #6b7280;
+    min-width: 0;
+}
+.lrc-dict-field-label svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+.lrc-dict-field-label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.lrc-field-speak-btn {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s;
+    padding: 0;
+}
+.lrc-field-speak-btn:hover {
+    background: #f3f4f6;
+}
+.lrc-dict-field-value {
+    font-size: 13px;
+    color: #1f2937;
+    overflow-wrap: anywhere;
+    word-break: break-words;
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+.lrc-dict-phonetic {
+    font-style: italic;
+    color: #6b7280;
+}
+.lrc-dict-difficulty {
+}
+.lrc-dict-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+}
+.lrc-dict-field-source {
+    font-size: 11px;
+    color: #9ca3af;
+    margin-top: 8px;
 }
 .lrc-dict-row {
     display: flex;
@@ -220,16 +328,16 @@ const TOOLBAR_HTML = `
     <div class="lrc-toast" id="lrc-toast"></div>
     <div class="lrc-toolbar-main">
         <button class="lrc-btn" data-action="translate" title="翻译">
-            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M4 5h7M9 3v2c0 4.418-2.239 8-5 8M5 9c0 2.144 2.094 3.97 5 4.5M12 20l4-9 4 9M13.5 17h5"/></svg>
+            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M4 5h7M9 3v2c0 4.418-2.239 8-5 8"/><path d="M5 9c.003 2.144 2.094 3.97 5 4.5"/><path d="M12 20l4-9 4 9"/><path d="M13.5 17h5"/></svg>
         </button>
         <button class="lrc-btn" data-action="speak" title="朗读">
-            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l5-5v16z"/></svg>
         </button>
         <button class="lrc-btn" data-action="copy" title="复制">
-            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M7 9.667a2.667 2.667 0 0 1 2.667-2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1-2.667 2.667h-8.666a2.667 2.667 0 0 1-2.667-2.667z"/><path d="M5.333 14.667a2.667 2.667 0 0 1-2.667-2.667v-8.667a2.667 2.667 0 0 1 2.667-2.667h8.667a2.667 2.667 0 0 1 2.667 2.667"/></svg>
         </button>
         <button class="lrc-btn" data-action="dict" title="查字典">
-            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M19 4v16h-12a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h12z"/><path d="M19 16h-12a2 2 0 0 0-2 2"/><path d="M9 8h6"/></svg>
         </button>
     </div>
     <div class="lrc-dict-panel" id="lrc-dict-panel"></div>
@@ -299,8 +407,31 @@ async function getTranslateProvider() {
 // 弹窗核心
 // ============================================================
 
+let _toolbarEnabled = true;
+let _toolbarInstance = null;
+
 export function initSelectionToolbar() {
     if (!dictManager) dictManager = new DictManager();
+
+    chrome.storage.local.get('lrc_toolkit_settings').then(result => {
+        const settings = result?.lrc_toolkit_settings;
+        _toolbarEnabled = settings?.selectionToolbarEnabled !== false;
+    }).catch(() => {});
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.lrc_toolkit_settings) {
+            const newSettings = changes.lrc_toolkit_settings.newValue;
+            const wasEnabled = _toolbarEnabled;
+            _toolbarEnabled = newSettings?.selectionToolbarEnabled !== false;
+            if (wasEnabled && !_toolbarEnabled && _toolbarInstance) {
+                _toolbarInstance.hide();
+                _toolbarInstance.stopSpeak();
+                _toolbarInstance.disable();
+            } else if (!wasEnabled && _toolbarEnabled && _toolbarInstance) {
+                _toolbarInstance.enable();
+            }
+        }
+    });
 
     // 创建 Shadow DOM host
     const host = document.createElement('div');
@@ -374,6 +505,69 @@ export function initSelectionToolbar() {
         requestAnimationFrame(updatePosition);
     }
 
+    // ---- 悬停朗读 ----
+    const hoverReadController = {
+        _timer: null,
+        _enabled: true,
+        _delay: 800,
+
+        init() {
+            chrome.storage.local.get('lrc_hover_read_config').then(result => {
+                if (result?.lrc_hover_read_config) {
+                    this._enabled = result.lrc_hover_read_config.hoverReadEnabled !== false;
+                    this._delay = result.lrc_hover_read_config.hoverReadDelay || 800;
+                }
+            }).catch(() => {});
+            chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === 'local' && changes.lrc_hover_read_config) {
+                    const cfg = changes.lrc_hover_read_config.newValue;
+                    if (cfg) {
+                        this._enabled = cfg.hoverReadEnabled !== false;
+                        this._delay = cfg.hoverReadDelay || 800;
+                    }
+                }
+            });
+
+            document.addEventListener('mouseenter', (e) => {
+                const wordEl = e.target.closest ? e.target.closest('.word') : null;
+                if (!wordEl || !this._enabled) return;
+                if (isEventInsideHost(e)) return;
+
+                this.cancelPending();
+                this._timer = setTimeout(() => {
+                    const text = wordEl.dataset.surface || wordEl.querySelector('.surface')?.textContent || '';
+                    if (!text) return;
+                    const lang = window.currentLanguage || 'ja';
+                    ttsPlaybackManager.speak(text, lang, 'hover');
+                }, this._delay);
+            }, true);
+
+            document.addEventListener('mouseleave', (e) => {
+                const wordEl = e.target.closest ? e.target.closest('.word') : null;
+                if (!wordEl) return;
+                this.cancelPending();
+            }, true);
+        },
+
+        cancelPending() {
+            if (this._timer) {
+                clearTimeout(this._timer);
+                this._timer = null;
+            }
+        },
+
+        setEnabled(enabled) {
+            this._enabled = !!enabled;
+            if (!this._enabled) this.cancelPending();
+        },
+
+        setDelay(delayMs) {
+            this._delay = Math.max(300, Math.min(2000, delayMs || 800));
+        }
+    };
+
+    hoverReadController.init();
+
     function hide() {
         toolbarState.visible = false;
         toolbar.classList.remove('visible');
@@ -382,6 +576,7 @@ export function initSelectionToolbar() {
         translateResult.style.display = 'none';
         translateResult.textContent = '';
         stopSpeak();
+        hoverReadController.cancelPending();
     }
 
     function isInsideHost(node) {
@@ -413,6 +608,7 @@ export function initSelectionToolbar() {
     });
 
     document.addEventListener('mouseup', (e) => {
+        if (!_toolbarEnabled) return;
         if (isPointerDownInsideOverlay) {
             isPointerDownInsideOverlay = false;
             preserveSelectionState = true;
@@ -508,17 +704,26 @@ export function initSelectionToolbar() {
     // ---- 按钮事件 ----
     toolbar.addEventListener('click', async (e) => {
         const btn = e.target.closest('.lrc-btn');
-        if (!btn) return;
-        const action = btn.dataset.action;
-        if (!action) return;
+        if (btn) {
+            const action = btn.dataset.action;
+            if (action) {
+                switch (action) {
+                    case 'translate': await handleTranslate(); break;
+                    case 'speak': await handleSpeak(); break;
+                    case 'copy': await handleCopy(); break;
+                    case 'dict': await handleDict(); break;
+                    case 'add-wordbook': await handleAddWordbook(); break;
+                }
+                return;
+            }
+        }
 
-        switch (action) {
-            case 'translate': await handleTranslate(); break;
-            case 'speak': await handleSpeak(); break;
-            case 'copy': await handleCopy(); break;
-            case 'dict': await handleDict(); break;
-            case 'add-wordbook': await handleAddWordbook(); break;
-            case 'ai-explain': await handleAIExplain(); break;
+        const speakBtn = e.target.closest('.lrc-field-speak-btn');
+        if (speakBtn) {
+            const text = speakBtn.dataset.text;
+            const field = speakBtn.dataset.field;
+            if (!text) return;
+            await ttsPlaybackManager.speak(text, toolbarState.selectedLang, 'field');
         }
     });
 
@@ -575,70 +780,126 @@ export function initSelectionToolbar() {
         const text = toolbarState.selectedText;
         if (!text) return;
 
-        setSpeakButtonState('fetching', speakBtn);
-
-        const lang = toolbarState.selectedLang;
-        console.log('[SelectionToolbar] TTS request:', { text: text.slice(0, 50), lang });
-        const response = await sendMessage({
-            type: 'EDGE_TTS_SYNTHESIZE',
-            text,
-            lang,
-        });
-        console.log('[SelectionToolbar] TTS response:', response);
-
-        if (response?.error) {
-            setSpeakButtonState('error', speakBtn, response.error);
-            setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
-            return;
-        }
-
-        if (!response?.audioBase64) {
-            setSpeakButtonState('error', speakBtn, response?.error || '无音频返回');
-            setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
-            return;
-        }
-
-        try {
-            const binaryStr = atob(response.audioBase64);
-            const bytes = new Uint8Array(binaryStr.length);
-            for (let i = 0; i < binaryStr.length; i++) {
-                bytes[i] = binaryStr.charCodeAt(i);
-            }
-            const blob = new Blob([bytes], { type: response.contentType || 'audio/mpeg' });
-            if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-            currentObjectUrl = URL.createObjectURL(blob);
-
-            if (!audioElement) {
-                audioElement = new Audio();
-                audioElement.addEventListener('ended', () => {
-                    setSpeakButtonState('idle', speakBtn);
-                    if (currentObjectUrl) {
-                        URL.revokeObjectURL(currentObjectUrl);
-                        currentObjectUrl = null;
-                    }
-                });
-                audioElement.addEventListener('error', () => {
-                    setSpeakButtonState('error', speakBtn, '播放失败');
-                    setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
-                });
-            }
-            audioElement.src = currentObjectUrl;
-            await audioElement.play();
-            setSpeakButtonState('playing', speakBtn);
-        } catch (err) {
-            setSpeakButtonState('error', speakBtn, err.message);
-            setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
-        }
+        await ttsPlaybackManager.speak(text, toolbarState.selectedLang, 'click');
     }
 
     function stopSpeak() {
-        if (audioElement) {
-            audioElement.pause();
-            audioElement.currentTime = 0;
-        }
-        const speakBtn = toolbar.querySelector('[data-action="speak"]');
-        if (speakBtn) setSpeakButtonState('idle', speakBtn);
+        ttsPlaybackManager.stop();
     }
+
+    const ttsPlaybackManager = {
+        async speak(text, lang, source) {
+            const speakBtn = toolbar.querySelector('[data-action="speak"]');
+            if (!speakBtn) return;
+
+            if (speakButtonState === 'playing' || speakButtonState === 'fetching') {
+                this.stop();
+            }
+
+            toolbarState.currentPlayingSource = source;
+            setSpeakButtonState('fetching', speakBtn);
+
+            console.log('[TTSPlaybackManager] speak request:', { text: text.slice(0, 50), lang, source });
+            const response = await sendMessage({
+                type: 'EDGE_TTS_SYNTHESIZE',
+                text,
+                lang,
+            });
+
+            if (response?.error) {
+                if (source === 'click') {
+                    setSpeakButtonState('error', speakBtn, response.error);
+                    setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
+                } else {
+                    setSpeakButtonState('idle', speakBtn);
+                }
+                toolbarState.currentPlayingSource = null;
+                return;
+            }
+
+            if (!response?.audioBase64) {
+                if (source === 'click') {
+                    setSpeakButtonState('error', speakBtn, '无音频返回');
+                    setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
+                } else {
+                    setSpeakButtonState('idle', speakBtn);
+                }
+                toolbarState.currentPlayingSource = null;
+                return;
+            }
+
+            try {
+                const offscreenResult = await sendMessage({
+                    type: 'TTS_OFFSCREEN_PLAY',
+                    audioBase64: response.audioBase64,
+                    contentType: response.contentType || 'audio/mpeg',
+                });
+
+                if (offscreenResult?.ok) {
+                    playbackChannel = 'offscreen';
+                    setSpeakButtonState('playing', speakBtn);
+                    return;
+                }
+
+                console.log('[TTSPlaybackManager] Offscreen unavailable, falling back to content script');
+                playbackChannel = 'content_script';
+
+                const binaryStr = atob(response.audioBase64);
+                const bytes = new Uint8Array(binaryStr.length);
+                for (let i = 0; i < binaryStr.length; i++) {
+                    bytes[i] = binaryStr.charCodeAt(i);
+                }
+                const blob = new Blob([bytes], { type: response.contentType || 'audio/mpeg' });
+                if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = URL.createObjectURL(blob);
+
+                if (!audioElement) {
+                    audioElement = new Audio();
+                    audioElement.addEventListener('ended', () => {
+                        setSpeakButtonState('idle', speakBtn);
+                        toolbarState.currentPlayingSource = null;
+                        if (currentObjectUrl) {
+                            URL.revokeObjectURL(currentObjectUrl);
+                            currentObjectUrl = null;
+                        }
+                    });
+                    audioElement.addEventListener('error', () => {
+                        if (toolbarState.currentPlayingSource === 'click') {
+                            setSpeakButtonState('error', speakBtn, '播放失败');
+                            setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
+                        } else {
+                            setSpeakButtonState('idle', speakBtn);
+                        }
+                        toolbarState.currentPlayingSource = null;
+                    });
+                }
+                audioElement.src = currentObjectUrl;
+                await audioElement.play();
+                setSpeakButtonState('playing', speakBtn);
+            } catch (err) {
+                if (source === 'click') {
+                    setSpeakButtonState('error', speakBtn, err.message);
+                    setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
+                } else {
+                    setSpeakButtonState('idle', speakBtn);
+                }
+                toolbarState.currentPlayingSource = null;
+            }
+        },
+
+        stop() {
+            if (playbackChannel === 'offscreen') {
+                sendMessage({ type: 'TTS_OFFSCREEN_STOP' }).catch(() => {});
+            } else if (audioElement) {
+                audioElement.pause();
+                audioElement.currentTime = 0;
+            }
+            playbackChannel = null;
+            toolbarState.currentPlayingSource = null;
+            const speakBtn = toolbar.querySelector('[data-action="speak"]');
+            if (speakBtn) setSpeakButtonState('idle', speakBtn);
+        }
+    };
 
     function setSpeakButtonState(state, btn, errorMsg) {
         speakButtonState = state;
@@ -659,21 +920,23 @@ export function initSelectionToolbar() {
                 iconWrap.appendChild(spinner);
                 break;
             case 'playing':
-                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
+                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/></svg>';
                 btn.title = '停止';
                 break;
             case 'error':
-                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24" style="stroke:#ef4444;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24" style="stroke:#ef4444;"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>';
                 btn.title = errorMsg || '错误';
                 break;
             default:
-                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+                iconWrap.innerHTML = '<svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l5-5v16z"/></svg>';
                 btn.title = '朗读';
         }
         btn.appendChild(iconWrap);
     }
 
     // ---- 查字典 ----
+    let isAILookupInProgress = false;
+
     async function handleDict() {
         if (dictPanel.classList.contains('open')) {
             dictPanel.classList.remove('open');
@@ -681,59 +944,125 @@ export function initSelectionToolbar() {
             return;
         }
 
+        if (isAILookupInProgress) return;
+
         const text = toolbarState.selectedText;
         if (!text) return;
 
         const lang = toolbarState.selectedLang;
         const prototype = toolbarState.prototype;
 
-        // 短语取首词（英语等空格分隔语言）
         let lookupWord = text;
         if (text.includes(' ') && lang !== 'ja' && lang !== 'zh-hans' && lang !== 'yue') {
             lookupWord = text.split(/\s+/)[0];
         }
 
-        dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">查询中...</div>';
+        dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">AI 解释中...</div>';
         dictPanel.classList.add('open');
 
-        try {
-            const result = await dictManager.lookup(lookupWord, lang, prototype);
-            toolbarState.lookupResult = result;
+        isAILookupInProgress = true;
+        const context = toolbarState.sourceCard?.querySelector('.subtitle-words')?.textContent?.trim() || '';
 
-            if (result) {
-                renderDictPanel(result, lookupWord);
-            } else {
-                renderDictPanelNotFound(lookupWord, lang);
-            }
-        } catch (err) {
-            dictPanel.innerHTML = `<div style="padding:8px;color:#ef4444;font-size:12px;">查询失败：${err.message}</div>`;
+        const response = await sendMessage({
+            type: 'AI_DICT_LOOKUP',
+            word: lookupWord,
+            lang,
+            prototype,
+            context,
+        });
+
+        isAILookupInProgress = false;
+
+        if (response?.error) {
+            renderAIDictError(response.error, response.errorType, lookupWord, lang);
+            return;
+        }
+
+        if (response?.result) {
+            toolbarState.lookupResult = response.result;
+            renderAIDictPanel(response.result, lookupWord);
+        } else {
+            dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">AI 返回为空</div>';
         }
     }
 
-    function renderDictPanel(result, lookupWord) {
-        const levelColors = {
-            N1: '#FF1744', N2: '#FF9100', N3: '#FFD600',
-            N4: '#00C853', N5: '#00B0FF',
-        };
-        const levelColor = levelColors[result.level] || '#6b7280';
+    const AI_DICT_FIELD_SCHEMA = [
+        { name: 'term', label: 'Term', type: 'string', speaking: true },
+        { name: 'phonetic', label: 'Phonetic', type: 'string', speaking: false },
+        { name: 'partOfSpeech', label: 'Part of Speech', type: 'string', speaking: false },
+        { name: 'definition', label: 'Definition', type: 'string', speaking: false },
+        { name: 'paragraphs', label: 'Paragraphs', type: 'string', speaking: true },
+        { name: 'paragraphsTranslation', label: 'Paragraphs Translation', type: 'string', speaking: false },
+        { name: 'difficulty', label: 'Difficulty', type: 'string', speaking: false },
+    ];
+
+    const activeFieldSpeakButtons = new Map();
+
+    function renderFieldIcon(type) {
+        if (type === 'number') {
+            return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15h16M4 15l4-8 4 5.5 3-3.5 5 6"/></svg>';
+        }
+        return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>';
+    }
+
+    function renderFieldSpeakButton(fieldName, value) {
+        const btnId = `field-speak-${fieldName}`;
+        return `<button class="lrc-field-speak-btn" id="${btnId}" data-field="${fieldName}" data-text="${escapeHtml(value || '')}" title="朗读">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l5-5v16z"/></svg>
+        </button>`;
+    }
+
+    function renderAIDictPanel(result, lookupWord) {
+        const cefrColors = { A1: '#22c55e', A2: '#4ade80', B1: '#f59e0b', B2: '#fb923c', C1: '#ef4444', C2: '#dc2626' };
+        activeFieldSpeakButtons.clear();
 
         let html = '';
-        html += `<div class="lrc-dict-row"><div class="lrc-dict-label">词形</div><div class="lrc-dict-value">${escapeHtml(lookupWord)}</div></div>`;
-        if (result.reading) {
-            html += `<div class="lrc-dict-row"><div class="lrc-dict-label">读音</div><div class="lrc-dict-value reading">${escapeHtml(result.reading)}</div></div>`;
+
+        html += `<div class="lrc-dict-source">`;
+        html += `<div class="lrc-dict-source-text">${escapeHtml(lookupWord)}</div>`;
+        html += `<div class="lrc-dict-source-actions">`;
+        html += `<button class="lrc-field-speak-btn" data-field="source" data-text="${escapeHtml(lookupWord)}" title="朗读"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l5-5v16z"/></svg></button>`;
+        html += `</div></div>`;
+        html += `<div class="lrc-dict-separator"></div>`;
+
+        html += `<div class="lrc-dict-fields">`;
+        for (const field of AI_DICT_FIELD_SCHEMA) {
+            const value = result[field.name];
+            if (value === undefined || value === null || value === '') continue;
+
+            html += `<div class="lrc-dict-field" data-field-name="${field.label}">`;
+
+            html += `<div class="lrc-dict-field-header">`;
+            html += `<div class="lrc-dict-field-label">`;
+            html += renderFieldIcon(field.type);
+            html += `<span>${escapeHtml(field.label)}</span>`;
+            html += `</div>`;
+            if (field.speaking) {
+                html += renderFieldSpeakButton(field.name, value);
+            }
+            html += `</div>`;
+
+            html += `<div class="lrc-dict-field-value`;
+            if (field.name === 'phonetic') html += ` lrc-dict-phonetic`;
+            if (field.name === 'difficulty') html += ` lrc-dict-difficulty`;
+            html += `">`;
+
+            if (field.name === 'difficulty') {
+                const diffColor = cefrColors[value] || '#6b7280';
+                html += `<span class="lrc-dict-badge" style="background:${diffColor};">${escapeHtml(value)}</span>`;
+            } else {
+                html += escapeHtml(value);
+            }
+
+            html += `</div>`;
+            html += `</div>`;
         }
-        if (result.pos) {
-            html += `<div class="lrc-dict-row"><div class="lrc-dict-label">词性</div><div class="lrc-dict-value">${escapeHtml(result.pos)}</div></div>`;
-        }
-        if (result.level) {
-            html += `<div class="lrc-dict-row"><div class="lrc-dict-label">等级</div><div class="lrc-dict-value"><span class="level" style="background:${levelColor};">${escapeHtml(result.level)}</span></div></div>`;
-        }
-        if (result.meaning) {
-            html += `<div class="lrc-dict-row"><div class="lrc-dict-label">释义</div><div class="lrc-dict-value meaning">${escapeHtml(result.meaning)}</div></div>`;
-        }
+        html += `</div>`;
+
         if (result.source) {
-            html += `<div class="lrc-dict-row"><div class="lrc-dict-label">来源</div><div class="lrc-dict-value" style="color:#9ca3af;font-size:11px;">${escapeHtml(result.source)}</div></div>`;
+            html += `<div class="lrc-dict-field-source">${escapeHtml(result.source)}</div>`;
         }
+
         html += `<div class="lrc-dict-actions">
             <button class="lrc-btn lrc-btn-primary" data-action="add-wordbook">加入单词本</button>
         </div>`;
@@ -741,15 +1070,39 @@ export function initSelectionToolbar() {
         dictPanel.innerHTML = html;
     }
 
-    function renderDictPanelNotFound(lookupWord, lang) {
-        dictPanel.innerHTML = `
-            <div style="padding:8px;color:#6b7280;font-size:12px;">
-                未在本地字典找到 "<strong>${escapeHtml(lookupWord)}</strong>"
-            </div>
-            <div class="lrc-dict-actions">
-                <button class="lrc-btn lrc-btn-secondary" data-action="ai-explain">用 AI 解释</button>
-            </div>
-        `;
+    function renderAIDictError(error, errorType, lookupWord, lang) {
+        let errorMsg = '';
+        let showRetry = true;
+
+        switch (errorType) {
+            case 'rate_limit_guest':
+                errorMsg = '请求过于频繁，请登录 read-frog 以获取更多免费额度';
+                showRetry = false;
+                break;
+            case 'rate_limit_user':
+                errorMsg = '请求过于频繁，超过免费额度限制，请稍后再试';
+                break;
+            case 'timeout':
+                errorMsg = '查询超时，请重试';
+                break;
+            case 'network':
+                errorMsg = 'AI 解释失败：网络错误';
+                break;
+            case 'service_unavailable':
+                errorMsg = 'AI 服务暂时不可用，请稍后重试';
+                break;
+            case 'parse':
+                errorMsg = error || 'AI 返回格式异常';
+                break;
+            default:
+                errorMsg = `AI 解释失败：${error}`;
+        }
+
+        let html = `<div style="padding:8px;color:#ef4444;font-size:12px;">${escapeHtml(errorMsg)}</div>`;
+        if (showRetry) {
+            html += `<div class="lrc-dict-actions"><button class="lrc-btn lrc-btn-secondary" data-action="dict">重试</button></div>`;
+        }
+        dictPanel.innerHTML = html;
     }
 
     function escapeHtml(text) {
@@ -762,43 +1115,6 @@ export function initSelectionToolbar() {
             .replace(/'/g, '&#39;');
     }
 
-    // ---- AI 解释 ----
-    async function handleAIExplain() {
-        const text = toolbarState.selectedText;
-        if (!text) return;
-        const lang = toolbarState.selectedLang;
-
-        dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">AI 解释中...</div>';
-
-        const response = await sendMessage({
-            type: 'GLM_EXPLAIN_WORD',
-            word: text,
-            lang,
-        });
-
-        if (response?.error) {
-            dictPanel.innerHTML = `<div style="padding:8px;color:#ef4444;font-size:12px;">AI 解释失败：${escapeHtml(response.error)}</div>
-            <div class="lrc-dict-actions"><button class="lrc-btn lrc-btn-secondary" data-action="ai-explain">重试</button></div>`;
-            return;
-        }
-
-        const result = response?.result;
-        if (!result) {
-            dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">AI 返回为空</div>';
-            return;
-        }
-
-        // 用 AI 结果填充面板（结构同字典结果）
-        const fakeResult = {
-            reading: result.reading || '',
-            pos: result.pos || '',
-            level: '',
-            meaning: result.meaning + (result.example ? `\n\n例：${result.example}` : ''),
-            source: 'GLM-4 AI',
-        };
-        toolbarState.lookupResult = fakeResult;
-        renderDictPanel(fakeResult, text);
-    }
 
     // ---- 加入单词本 ----
     async function handleAddWordbook() {
@@ -809,13 +1125,12 @@ export function initSelectionToolbar() {
         const result = toolbarState.lookupResult;
         const card = toolbarState.sourceCard;
 
-        // 构造 wordData
         const wordData = {
-            word: toolbarState.prototype || text,
+            word: toolbarState.prototype || result?.term || text,
             surface: text,
-            reading: result?.reading || '',
-            meaning: result?.meaning || '',
-            level: result?.level || '',
+            reading: result?.phonetic || result?.reading || '',
+            meaning: result?.definition || result?.meaning || '',
+            level: result?.difficulty || result?.level || '',
             type: 'word',
         };
 
@@ -842,8 +1157,32 @@ export function initSelectionToolbar() {
         }
     }
 
-    return {
+    chrome.runtime.onMessage.addListener((message) => {
+        if (message.type === 'TTS_PLAYBACK_ENDED') {
+            playbackChannel = null;
+            toolbarState.currentPlayingSource = null;
+            const speakBtn = toolbar.querySelector('[data-action="speak"]');
+            if (speakBtn) setSpeakButtonState('idle', speakBtn);
+        } else if (message.type === 'TTS_PLAYBACK_ERROR') {
+            const source = toolbarState.currentPlayingSource;
+            playbackChannel = null;
+            toolbarState.currentPlayingSource = null;
+            const speakBtn = toolbar.querySelector('[data-action="speak"]');
+            if (speakBtn && source === 'click') {
+                setSpeakButtonState('error', speakBtn, message.error || '播放失败');
+                setTimeout(() => setSpeakButtonState('idle', speakBtn), 2000);
+            } else if (speakBtn) {
+                setSpeakButtonState('idle', speakBtn);
+            }
+        }
+    });
+
+    _toolbarInstance = {
         hide,
-        show,
+        stopSpeak,
+        enable() { _toolbarEnabled = true; },
+        disable() { _toolbarEnabled = false; hoverReadController.cancelPending(); },
     };
+
+    return _toolbarInstance;
 }

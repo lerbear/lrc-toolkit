@@ -1,6 +1,9 @@
 import * as LearningDB from './modules/learning-db.js';
 import { synthesizeEdgeTTS, getVoiceForLang, EdgeTTSError } from './modules/edge-tts.js';
 import { translateWithGLM, explainWordWithGLM } from './modules/glm-translate.js';
+import { streamDictLookup } from './modules/readfrog-ai-client.js';
+
+console.log('[BG] streamDictLookup loaded:', typeof streamDictLookup);
 
 console.log('[BG] background.js loaded, message handlers registered');
 
@@ -180,8 +183,8 @@ async function setupOffscreenDocument() {
     } else {
         creating = chrome.offscreen.createDocument({
             url: OFFSCREEN_DOCUMENT_PATH,
-            reasons: ['WORKERS'],
-            justification: 'kuromoji tokenizer engine for Japanese text analysis'
+            reasons: ['WORKERS', 'AUDIO_PLAYBACK'],
+            justification: 'kuromoji tokenizer engine and TTS audio playback'
         });
         await creating;
         creating = null;
@@ -406,7 +409,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return false;
     }
 
-    const needOffscreen = ['TOKENIZE', 'TOKENIZE_HYBRID', 'CHECK_STATUS', 'INIT_DICT', 'GET_CACHE_INFO', 'CLEAR_CACHE', 'SEGMENT_SUBTITLES'];
+    const needOffscreen = ['TOKENIZE', 'TOKENIZE_HYBRID', 'CHECK_STATUS', 'INIT_DICT', 'GET_CACHE_INFO', 'CLEAR_CACHE', 'SEGMENT_SUBTITLES', 'TTS_OFFSCREEN_PLAY', 'TTS_OFFSCREEN_STOP'];
 
     if (needOffscreen.includes(message.type)) {
         setupOffscreenDocument().then(() => {
@@ -545,6 +548,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(err => {
             sendResponse({ error: 'Failed to read settings: ' + err.message });
         });
+        return true;
+    }
+
+    // read-frog Free AI 字典查词
+    if (message.type === 'AI_DICT_LOOKUP') {
+        const { word, lang, prototype, context, targetLanguage } = message;
+        console.log('[BG] AI_DICT_LOOKUP:', word, lang, 'typeof streamDictLookup:', typeof streamDictLookup);
+        if (typeof streamDictLookup !== 'function') {
+            console.error('[BG] streamDictLookup is not a function!');
+            sendResponse({ error: 'streamDictLookup not loaded', errorType: 'service_unavailable' });
+            return true;
+        }
+        streamDictLookup({ word, lang, prototype, context, targetLanguage })
+            .then(result => {
+                console.log('[BG] AI_DICT_LOOKUP result:', JSON.stringify(result).slice(0, 200));
+                sendResponse(result);
+            })
+            .catch(err => {
+                console.error('[BG] AI_DICT_LOOKUP error:', err.message, err.stack);
+                sendResponse({ error: err.message, errorType: 'network' });
+            });
         return true;
     }
 

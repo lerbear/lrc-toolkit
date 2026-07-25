@@ -56,7 +56,8 @@
     "https://*.kugou.com/*",
     "https://open.bigmodel.cn/*",
     "https://dev.microsofttranslator.com/*",
-    "https://*.tts.speech.microsoft.com/*"
+    "https://*.tts.speech.microsoft.com/*",
+    "https://api.readfrog.app/*"
   ],
   "background": {
     "service_worker": "src/background.js",

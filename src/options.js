@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
     showPosColor: true,
     showUnderline: true,
     showHighlight: true,
+    selectionToolbarEnabled: true,
     ccFontSize: 18,
     ccFsFontSize: 36,
     ccVerticalPos: 10,
@@ -307,6 +308,7 @@ function initAppearance(settings) {
         'opt-show-pos-color': 'showPosColor',
         'opt-show-underline': 'showUnderline',
         'opt-show-highlight': 'showHighlight',
+        'opt-selection-toolbar': 'selectionToolbarEnabled',
     };
 
     Object.entries(toggleMap).forEach(([id, key]) => {

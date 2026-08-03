@@ -918,9 +918,9 @@ window.fetch = async function(url, options = {}) {
 //    any fetch calls during initialization are intercepted.
 // ============================================================
 import './shared/state.js';
-import './shared/wordbook.js';
-import './shared/export.js';
-import './shared/study-list.js';
+import './modules/wordbook.js';
+import './modules/subtitle-export.js';
+import './modules/study-list.js';
 import './shared/player-app.js';
 
 // ============================================================

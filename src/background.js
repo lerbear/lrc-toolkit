@@ -2,6 +2,7 @@ import * as LearningDB from './modules/learning-db.js';
 import { synthesizeEdgeTTS, getVoiceForLang, EdgeTTSError } from './modules/edge-tts.js';
 import { translateWithGLM, explainWordWithGLM } from './modules/glm-translate.js';
 import { streamDictLookup } from './modules/readfrog-ai-client.js';
+import { callThirdPartyDictAPI, PRESET_GLM } from './modules/third-party-ai-client.js';
 
 console.log('[BG] streamDictLookup loaded:', typeof streamDictLookup);
 
@@ -569,6 +570,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 console.error('[BG] AI_DICT_LOOKUP error:', err.message, err.stack);
                 sendResponse({ error: err.message, errorType: 'network' });
             });
+        return true;
+    }
+
+    // 第三方 AI API 字典查词
+    if (message.type === 'THIRD_PARTY_DICT_LOOKUP') {
+        const { word, lang, prototype, context } = message;
+        console.log('[BG] THIRD_PARTY_DICT_LOOKUP:', word, lang);
+        chrome.storage.local.get('lrc_dict_ai_config').then(result => {
+            const cfg = result?.lrc_dict_ai_config || {};
+            let endpoint = cfg.endpoint || '';
+            let apiKey = cfg.apiKey || '';
+            let model = cfg.model || '';
+            if (cfg.preset === 'glm') {
+                endpoint = PRESET_GLM.endpoint;
+                model = PRESET_GLM.model;
+                if (!apiKey) {
+                    chrome.storage.local.get('lrc_translation_settings').then(transResult => {
+                        apiKey = transResult?.lrc_translation_settings?.glmApiKey || '';
+                        doLookup();
+                    });
+                    return;
+                }
+            }
+            doLookup();
+            function doLookup() {
+                callThirdPartyDictAPI({ word, lang, prototype, context }, { endpoint, apiKey, model })
+                    .then(result => sendResponse(result))
+                    .catch(err => sendResponse({ error: err.message, errorType: 'network' }));
+            }
+        }).catch(err => sendResponse({ error: err.message, errorType: 'network' }));
         return true;
     }
 

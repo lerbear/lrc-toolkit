@@ -339,6 +339,65 @@ function initAppearance(settings) {
             await saveSettings(settings);
         });
     });
+
+    // AI 字典查词配置
+    initAIDictConfig();
+}
+
+function initAIDictConfig() {
+    const PRESET_GLM = { endpoint: 'https://open.bigmodel.cn/api/paas/v4/chat/completions', model: 'glm-4-flash' };
+
+    const priorityEl = document.getElementById('opt-dict-priority');
+    const presetEl = document.getElementById('opt-dict-preset');
+    const endpointEl = document.getElementById('opt-dict-endpoint');
+    const apiKeyEl = document.getElementById('opt-dict-api-key');
+    const modelEl = document.getElementById('opt-dict-model');
+
+    if (!priorityEl) return;
+
+    chrome.storage.local.get('lrc_dict_ai_config', (result) => {
+        const cfg = result.lrc_dict_ai_config ||4 || {};
+        priorityEl.value = cfg.priority || 'readfrog-first';
+        presetEl.value = cfg.preset || 'custom';
+        endpointEl.value = cfg.endpoint || '';
+        apiKeyEl.value = cfg.apiKey || '';
+        modelEl.value = cfg.model || '';
+        updatePresetFields();
+    });
+
+    function updatePresetFields() {
+        const isGLM = presetEl.value === 'glm';
+        endpointEl.value = isGLM ? PRESET_GLM.endpoint : (endpointEl.value || '');
+        modelEl.value = isGLM ? PRESET_GLM.model : (modelEl.value || '');
+        endpointEl.disabled = isGLM;
+        modelEl.disabled = isGLM;
+        if (isGLM) {
+            apiKeyEl.placeholder = '与翻译 API Key 共享';
+        } else {
+            apiKeyEl.placeholder = 'sk-...';
+        }
+    }
+
+    presetEl.addEventListener('change', () => {
+        updatePresetFields();
+        saveDictConfig();
+    });
+
+    function saveDictConfig() {
+        const cfg = {
+            priority: priorityEl.value,
+            preset: presetEl.value,
+            endpoint: endpointEl.value,
+            apiKey: apiKeyEl.value,
+            model: modelEl.value,
+        };
+        chrome.storage.local.set({ lrc_dict_ai_config: cfg });
+    }
+
+    priorityEl.addEventListener('change', saveDictConfig);
+    endpointEl.addEventListener('input', saveDictConfig);
+    apiKeyEl.addEventListener('input', saveDictConfig);
+    modelEl.addEventListener('input', saveDictConfig);
 }
 
 function initCCSubtitles(settings) {

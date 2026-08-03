@@ -50,6 +50,15 @@
                     <span>AI 翻译</span>
                 </button>
 
+                <button class="nav-item" data-section="ai-dict">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    </svg>
+                    <span>AI 字典</span>
+                </button>
+
                 <button class="nav-item" data-section="mask">
                     <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -403,6 +412,71 @@
                                 <option value="google">Google Translate（免费快速）</option>
                                 <option value="microsoft">Microsoft Translator（免费）</option>
                             </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="section-ai-dict">
+                <h2 class="section-title">AI 字典查词</h2>
+                <p class="section-desc">配置选词弹窗"查字典"按钮的 AI 查词服务</p>
+
+                <div class="setting-card">
+                    <h3 class="card-title">查词优先级</h3>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">=AI 查词优先级</div>
+                            <div class="setting-hint">read-frog 免费 AI 优先（默认），失败时自动尝试第三方 AI</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="opt-dict-priority" class="setting-select">
+                                <option value="readfrog-first">read-frog 优先（默认）</option>
+                                <option value="thirdparty-first">第三方 AI 优先</option>
+                                <option value="thirdparty-only">仅第三方 AI</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">第三方 AI API</h3>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">提供商预设</div>
+                            <div class="setting-hint">选择预设自动填充端点和模型，或选"自定义"填入任意 OpenAI 兼容 API</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="opt-dict-preset" class="setting-select">
+                                <option value="custom">自定义（OpenAI 兼容）</option>
+                                <option value="glm">GLM（智谱）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">端点 URL</div>
+                            <div class="setting-hint">OpenAI 兼容的 chat/completions 端点</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="text" id="opt-dict-endpoint" class="setting-input" placeholder="https://api.openai.com/v1/chat/completions">
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">API Key</div>
+                            <div class="setting-hint">GLM 预设时与翻译 API Key 共享</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="password" id="opt-dict-api-key" class="setting-input" placeholder="sk-..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">模型名</div>
+                            <div class="setting-hint">如 gpt-4o-mini、deepseek-chat、glm-4-flash 等</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="text" id="opt-dict-model" class="setting-input" placeholder="gpt-4o-mini">
                         </div>
                     </div>
                 </div>

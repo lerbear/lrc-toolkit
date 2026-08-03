@@ -7,3 +7,4 @@ dist/
 dicts/
 dict/kuromoji/
 dict/*.dic
+.codeartsdoer/

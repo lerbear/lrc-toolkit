@@ -89,8 +89,8 @@ await esbuild.build({
   logLevel: 'info',
 });
 
-// Copy non-extension version's styles.css as player-styles.css and merge with extension styles
-const srcStyles = resolve(__dirname, '../lrc-toolkit/frontend/styles.css');
+// Copy shared base styles (player-base.css) as player-styles.css and merge with extension styles
+const srcStyles = resolve(__dirname, 'src/shared/player-base.css');
 const extStyles = resolve(__dirname, 'src/extension-styles.css');
 const dstStyles = resolve(__dirname, 'src/player-styles.css');
 

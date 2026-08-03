@@ -1,6 +1,6 @@
 import { OpenListClient } from './modules/openlist-client.js';
 import * as LearningDB from './modules/learning-db.js';
-import '../../lrc-toolkit/frontend/js/wordbook.js';
+import './shared/wordbook.js';
 
 const STORAGE_KEY = 'lrc_toolkit_settings';
 

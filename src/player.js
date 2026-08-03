@@ -917,11 +917,11 @@ window.fetch = async function(url, options = {}) {
 //    IMPORTANT: Import AFTER fetch intercept is set up, so that
 //    any fetch calls during initialization are intercepted.
 // ============================================================
-import '../../lrc-toolkit/frontend/js/state.js';
-import '../../lrc-toolkit/frontend/js/wordbook.js';
-import '../../lrc-toolkit/frontend/js/export.js';
-import '../../lrc-toolkit/frontend/js/study-list.js';
-import '../../lrc-toolkit/frontend/js/app.js';
+import './shared/state.js';
+import './shared/wordbook.js';
+import './shared/export.js';
+import './shared/study-list.js';
+import './shared/player-app.js';
 
 // ============================================================
 // 5. Extension-specific: Settings, OpenList, File Import

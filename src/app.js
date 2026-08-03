@@ -1621,7 +1621,7 @@ function _renderSubtitleCards() {
         if (hasTag) cardClass += ' has-tag';
         if (displaySpeaker === '-') cardClass += ' narrator-card';
 
-        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}">`);
+        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}" data-lang="${currentLanguage || 'ja'}">`);
 
         if (hasTag && displaySpeaker) {
             htmlParts.push(`<div class="speaker-tag">${displaySpeaker}</div>`);
@@ -1686,8 +1686,7 @@ function _renderSubtitleCards() {
                 htmlParts.push('</span>');
                 htmlParts.push('</span>');
 
-                // Add space between English words
-                if (isEnglish && wordIdx < words.length - 1) {
+                if (wordIdx < words.length - 1) {
                     htmlParts.push('<span class="word-space"> </span>');
                 }
             }
@@ -2434,6 +2433,9 @@ function initSubtitles() {
 
         const wordEl = e.target.closest('.word');
         if (wordEl) {
+            const sel = window.getSelection();
+            if (sel && sel.toString().trim().length > 0) return;
+
             e.stopPropagation();
             const timestamp = parseInt(wordEl.dataset.timestamp);
             const lineIndex = parseInt(wordEl.dataset.lineIndex);
@@ -2456,6 +2458,9 @@ function initSubtitles() {
 
         const cardEl = e.target.closest('.subtitle-card');
         if (cardEl) {
+            const sel2 = window.getSelection();
+            if (sel2 && sel2.toString().trim().length > 0) return;
+
             const lineIndex = parseInt(cardEl.dataset.lineIndex);
             const timestamp = parseInt(cardEl.dataset.timestamp);
             const line = subtitlesData[lineIndex];
@@ -3500,6 +3505,27 @@ function setRepeatInterval(start, end, cardIndex) {
 }
 
 if (repeatBtn) repeatBtn.addEventListener("click", toggleRepeatMode);
+
+window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineIndex) {
+    if (!isRepeatMode) {
+        isRepeatMode = true;
+        if (repeatBtn) repeatBtn.classList.add('active');
+        const repeatBadge = document.getElementById('repeat-timer-badge');
+        if (repeatBadge) repeatBadge.style.display = 'block';
+    }
+
+    let endTime;
+    if (endTimestampMs != null) {
+        endTime = endTimestampMs;
+    } else {
+        const li = lineIndex || 0;
+        endTime = (li < subtitlesData.length - 1) ?
+            subtitlesData[li + 1].timestamp :
+            (mediaEngine.getDuration() || 0) * 1000;
+    }
+
+    setRepeatInterval(startTimestampMs, endTime, lineIndex || 0);
+};
 
 // ============================================================
 // DOMAIN: Sentence Navigation

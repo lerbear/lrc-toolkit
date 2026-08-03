@@ -389,3 +389,35 @@
 .welcome-overlay-confirm:hover {
     opacity: 0.9;
 }
+
+/* ========================================
+   Selection Highlight Styles
+   ======================================== */
+
+.subtitle-card ::selection {
+    background: rgba(59, 130, 246, 0.15);
+    color: inherit;
+}
+
+body.dark-mode .subtitle-card ::selection {
+    background: rgba(96, 165, 250, 0.2);
+    color: inherit;
+}
+
+/* ========================================
+   Word Spacing Styles
+   ======================================== */
+
+.word-space {
+    display: inline;
+}
+
+.subtitle-card[data-lang="ja"] .word-space,
+.subtitle-card[data-lang="zh-hans"] .word-space,
+.subtitle-card[data-lang="yue"] .word-space,
+.subtitle-card[data-lang="ko"] .word-space {
+    font-size: 0;
+    line-height: 0;
+    display: inline-block;
+    width: 0;
+}

@@ -8,6 +8,7 @@
 
 import { DictManager } from './dict-manager.js';
 import { subtitleSegmenter } from './subtitle-segmenter.js';
+import { unifyAIResult, unifyGLMResult, buildWordDataFromUnified } from './lookup-unifier.js';
 
 const MARGIN = 8;
 const CURSOR_CLEARANCE = 20;
@@ -27,7 +28,8 @@ let toolbarState = {
     prototype: null,
     sourceCard: null,
     lookupResult: null,
-    currentPlayingSource: null, // 'click' | 'hover' | null
+    currentPlayingSource: null,
+    selectionType: 'click_expand',
 };
 let audioElement = null;
 let currentObjectUrl = null;
@@ -339,6 +341,9 @@ const TOOLBAR_HTML = `
         <button class="lrc-btn" data-action="dict" title="查字典">
             <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M19 4v16h-12a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h12z"/><path d="M19 16h-12a2 2 0 0 0-2 2"/><path d="M9 8h6"/></svg>
         </button>
+        <button class="lrc-btn" data-action="repeat" title="复读此段">
+            <svg class="lrc-btn-icon" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        </button>
     </div>
     <div class="lrc-dict-panel" id="lrc-dict-panel"></div>
     <div class="lrc-translate-result" id="lrc-translate-result" style="display:none;"></div>
@@ -351,7 +356,96 @@ const TOOLBAR_HTML = `
 
 function normalizeSelectedText(text) {
     if (!text) return '';
-    return text.replace(/[\u200B]/g, '').replace(/[\r\n\s]+/g, ' ').trim();
+    return text.replace(/[\u200B]/g, '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function isPunctuationOnly(text) {
+    if (!text) return true;
+    return /^[\p{P}\s]+$/u.test(text);
+}
+
+function analyzeSelectionRange(selection, card) {
+    if (!selection || selection.rangeCount === 0) {
+        return { selectionType: 'whole_token', selectedText: '', primaryWord: null, involvedWords: [] };
+    }
+
+    const wordsContainer = card.querySelector('.subtitle-words');
+    if (!wordsContainer) {
+        return { selectionType: 'whole_token', selectedText: '', primaryWord: null, involvedWords: [] };
+    }
+
+    const allWords = Array.from(wordsContainer.querySelectorAll('.word'));
+    const involvedWords = [];
+    let primaryWord = null;
+
+    for (let i = 0; i < selection.rangeCount; i++) {
+        const range = selection.getRangeAt(i);
+        for (const wordEl of allWords) {
+            if (involvedWords.includes(wordEl)) continue;
+            try {
+                if (range.intersectsNode(wordEl)) {
+                    involvedWords.push(wordEl);
+                }
+            } catch (_) {}
+        }
+    }
+
+    if (involvedWords.length === 0) {
+        const text = normalizeSelectedText(selection.toString());
+        return { selectionType: 'whole_token', selectedText: text, primaryWord: null, involvedWords: [] };
+    }
+
+    const text = normalizeSelectedText(selection.toString());
+
+    if (involvedWords.length >= 2) {
+        return { selectionType: 'cross_token', selectedText: text, primaryWord: null, involvedWords };
+    }
+
+    const wordEl = involvedWords[0];
+    primaryWord = wordEl;
+
+    const surface = wordEl.dataset.surface || wordEl.querySelector('.surface')?.textContent || '';
+
+    if (text === surface || text.length === surface.length) {
+        return { selectionType: 'whole_token', selectedText: text, primaryWord: wordEl, involvedWords };
+    }
+
+    return { selectionType: 'sub_token', selectedText: text, primaryWord: wordEl, involvedWords };
+}
+
+async function derivePrototype(selectedText, wordEl, dictMgr, lang) {
+    const surface = wordEl.dataset.surface || wordEl.querySelector('.surface')?.textContent || '';
+    const dataPrototype = wordEl.dataset.prototype || surface || selectedText;
+
+    if (selectedText === surface) {
+        return dataPrototype;
+    }
+
+    if (dictMgr) {
+        try {
+            const dictResult = await dictMgr.lookup(selectedText, lang);
+            if (dictResult && dictResult.meaning) {
+                return selectedText;
+            }
+        } catch (_) {}
+    }
+
+    if (surface.length > 0 && selectedText.length < surface.length) {
+        if (surface.startsWith(selectedText)) {
+            const ratio = selectedText.length / surface.length;
+            const prototypeLen = Math.max(1, Math.round(dataPrototype.length * ratio));
+            const candidate = dataPrototype.substring(0, prototypeLen);
+            if (candidate.length > 0) return candidate;
+        }
+        if (surface.endsWith(selectedText)) {
+            const ratio = selectedText.length / surface.length;
+            const prototypeLen = Math.max(1, Math.round(dataPrototype.length * ratio));
+            const candidate = dataPrototype.substring(dataPrototype.length - prototypeLen);
+            if (candidate.length > 0) return candidate;
+        }
+    }
+
+    return dataPrototype || selectedText;
 }
 
 function getSelectionDirection(startX, startY, endX, endY) {
@@ -507,64 +601,24 @@ export function initSelectionToolbar() {
 
     // ---- 悬停朗读 ----
     const hoverReadController = {
-        _timer: null,
         _enabled: true,
         _delay: 800,
 
         init() {
-            chrome.storage.local.get('lrc_hover_read_config').then(result => {
-                if (result?.lrc_hover_read_config) {
-                    this._enabled = result.lrc_hover_read_config.hoverReadEnabled !== false;
-                    this._delay = result.lrc_hover_read_config.hoverReadDelay || 800;
-                }
-            }).catch(() => {});
-            chrome.storage.onChanged.addListener((changes, area) => {
-                if (area === 'local' && changes.lrc_hover_read_config) {
-                    const cfg = changes.lrc_hover_read_config.newValue;
-                    if (cfg) {
-                        this._enabled = cfg.hoverReadEnabled !== false;
-                        this._delay = cfg.hoverReadDelay || 800;
-                    }
-                }
-            });
-
-            document.addEventListener('mouseenter', (e) => {
-                const wordEl = e.target.closest ? e.target.closest('.word') : null;
-                if (!wordEl || !this._enabled) return;
-                if (isEventInsideHost(e)) return;
-
-                this.cancelPending();
-                this._timer = setTimeout(() => {
-                    const text = wordEl.dataset.surface || wordEl.querySelector('.surface')?.textContent || '';
-                    if (!text) return;
-                    const lang = window.currentLanguage || 'ja';
-                    ttsPlaybackManager.speak(text, lang, 'hover');
-                }, this._delay);
-            }, true);
-
-            document.addEventListener('mouseleave', (e) => {
-                const wordEl = e.target.closest ? e.target.closest('.word') : null;
-                if (!wordEl) return;
-                this.cancelPending();
-            }, true);
         },
 
         cancelPending() {
-            if (this._timer) {
-                clearTimeout(this._timer);
-                this._timer = null;
-            }
         },
 
         setEnabled(enabled) {
             this._enabled = !!enabled;
-            if (!this._enabled) this.cancelPending();
         },
 
         setDelay(delayMs) {
             this._delay = Math.max(300, Math.min(2000, delayMs || 800));
         }
     };
+
 
     hoverReadController.init();
 
@@ -576,7 +630,7 @@ export function initSelectionToolbar() {
         translateResult.style.display = 'none';
         translateResult.textContent = '';
         stopSpeak();
-        hoverReadController.cancelPending();
+
     }
 
     function isInsideHost(node) {
@@ -595,6 +649,22 @@ export function initSelectionToolbar() {
     }
 
     // ---- 事件监听 ----
+    document.addEventListener('copy', (e) => {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const anchor = sel.anchorNode;
+        if (!anchor) return;
+        const card = anchor.nodeType === Node.ELEMENT_NODE
+            ? anchor.closest('.subtitle-card')
+            : anchor.parentElement?.closest('.subtitle-card');
+        if (!card) return;
+        const text = normalizeSelectedText(sel.toString());
+        if (text) {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', text);
+        }
+    });
+
     document.addEventListener('mousedown', (e) => {
         if (e.button === 2) return;
         isPointerDownInsideOverlay = isEventInsideHost(e);
@@ -615,65 +685,42 @@ export function initSelectionToolbar() {
             return;
         }
 
-        // 触发范围：仅 .subtitle-card 内
         const card = e.target.closest ? e.target.closest('.subtitle-card') : null;
         if (!card) return;
 
-        requestAnimationFrame(() => {
+        requestAnimationFrame(async () => {
             const selection = window.getSelection();
             if (!selection) return;
 
             let rawText = selection.toString();
             let text = normalizeSelectedText(rawText);
 
-            // 无拖选时，尝试整词扩展
+            if (isPunctuationOnly(text)) return;
+
             if (!text) {
-                const wordEl = e.target.closest ? e.target.closest('.word') : null;
-                if (wordEl) {
-                    text = wordEl.dataset.surface || wordEl.querySelector('.surface')?.textContent || '';
-                    toolbarState.prototype = wordEl.dataset.prototype || null;
-                } else {
-                    // 用 caretRangeFromPoint 找点击位置，调 segmenter 扩展
-                    const cardText = card.querySelector('.subtitle-words')?.textContent || '';
-                    const lang = window.currentLanguage || 'ja';
-                    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
-                    if (range && card.contains(range.startContainer)) {
-                        // 找到点击在 cardText 中的偏移
-                        const walker = document.createTreeWalker(card.querySelector('.subtitle-words'), NodeFilter.SHOW_TEXT);
-                        let offset = 0;
-                        let node = walker.nextNode();
-                        while (node) {
-                            if (node === range.startContainer) {
-                                offset += range.startOffset;
-                                break;
-                            }
-                            offset += node.textContent.length;
-                            node = walker.nextNode();
-                        }
-                        const wordInfo = subtitleSegmenter.getWordAtPosition(cardText, lang, offset);
-                        if (wordInfo && wordInfo.isWordLike) {
-                            text = wordInfo.word;
-                        }
-                    }
-                }
-            } else {
-                // 有拖选，从 .word 元素提取 prototype
-                const wordEl = e.target.closest ? e.target.closest('.word') : null;
-                if (wordEl && wordEl.dataset.prototype) {
-                    toolbarState.prototype = wordEl.dataset.prototype;
-                } else {
-                    toolbarState.prototype = null;
-                }
+                return;
             }
 
-            if (!text) return;
+            const analysis = analyzeSelectionRange(selection, card);
+            toolbarState.selectionType = analysis.selectionType;
+
+            if (analysis.selectionType === 'cross_token') {
+                toolbarState.prototype = null;
+            } else if (analysis.selectionType === 'sub_token' && analysis.primaryWord) {
+                const lang = window.currentLanguage || 'ja';
+                toolbarState.prototype = await derivePrototype(text, analysis.primaryWord, dictManager, lang);
+            } else if (analysis.selectionType === 'whole_token' && analysis.primaryWord) {
+                toolbarState.prototype = analysis.primaryWord.dataset.prototype || text;
+            } else {
+                const wordEl = e.target.closest ? e.target.closest('.word') : null;
+                toolbarState.prototype = (wordEl && wordEl.dataset.prototype) ? wordEl.dataset.prototype : null;
+            }
 
             toolbarState.selectedText = text;
             toolbarState.selectedLang = window.currentLanguage || 'ja';
             toolbarState.sourceCard = card;
             toolbarState.lookupResult = null;
 
-            // 清空旧面板
             dictPanel.classList.remove('open');
             dictPanel.innerHTML = '';
             translateResult.style.display = 'none';
@@ -688,6 +735,8 @@ export function initSelectionToolbar() {
             preserveSelectionState = true;
             return;
         }
+
+
         if (!selection || selection.toString().trim().length === 0) {
             if (!preserveSelectionState && toolbarState.visible) {
                 hide();
@@ -712,6 +761,7 @@ export function initSelectionToolbar() {
                     case 'speak': await handleSpeak(); break;
                     case 'copy': await handleCopy(); break;
                     case 'dict': await handleDict(); break;
+                    case 'repeat': await handleRepeat(); break;
                     case 'add-wordbook': await handleAddWordbook(); break;
                 }
                 return;
@@ -963,35 +1013,77 @@ export function initSelectionToolbar() {
         isAILookupInProgress = true;
         const context = toolbarState.sourceCard?.querySelector('.subtitle-words')?.textContent?.trim() || '';
 
-        const response = await sendMessage({
-            type: 'AI_DICT_LOOKUP',
-            word: lookupWord,
-            lang,
-            prototype,
-            context,
-        });
+        const priority = await getDictLookupPriority();
 
-        isAILookupInProgress = false;
-
-        if (response?.error) {
-            renderAIDictError(response.error, response.errorType, lookupWord, lang);
+        if (priority === 'thirdparty-only') {
+            const response = await sendMessage({ type: 'THIRD_PARTY_DICT_LOOKUP', word: lookupWord, lang, prototype, context });
+            isAILookupInProgress = false;
+            handleDictResponse(response, lookupWord, 'thirdparty');
             return;
         }
 
+        if (priority === 'thirdparty-first') {
+            const tpResponse = await sendMessage({ type: 'THIRD_PARTY_DICT_LOOKUP', word: lookupWord, lang, prototype, context });
+            if (tpResponse?.result) {
+                isAILookupInProgress = false;
+                handleDictResponse(tpResponse, lookupWord, 'thirdparty');
+                return;
+            }
+            const rfResponse = await sendMessage({ type: 'AI_DICT_LOOKUP', word: lookupWord, lang, prototype, context });
+            isAILookupInProgress = false;
+            handleDictResponse(rfResponse, lookupWord, 'readfrog');
+            return;
+        }
+
+        const rfResponse = await sendMessage({ type: 'AI_DICT_LOOKUP', word: lookupWord, lang, prototype, context });
+        if (rfResponse?.result) {
+            isAILookupInProgress = false;
+            handleDictResponse(rfResponse, lookupWord, 'readfrog');
+            return;
+        }
+
+        const tpResponse = await sendMessage({ type: 'THIRD_PARTY_DICT_LOOKUP', word: lookupWord, lang, prototype, context });
+        isAILookupInProgress = false;
+        handleDictResponse(tpResponse, lookupWord, 'thirdparty');
+    }
+
+    async function getDictLookupPriority() {
+        try {
+            const result = await chrome.storage.local.get('lrc_dict_ai_config');
+            return result?.lrc_dict_ai_config?.priority || 'readfrog-first';
+        } catch (_) {
+            return 'readfrog-first';
+        }
+    }
+
+    function handleDictResponse(response, lookupWord, source) {
+        if (response?.error) {
+            renderAIDictError(response.error, response.errorType, lookupWord);
+            return;
+        }
         if (response?.result) {
-            toolbarState.lookupResult = response.result;
-            renderAIDictPanel(response.result, lookupWord);
+            const selectedText = toolbarState.selectedText;
+            let unified;
+            if (source === 'glm') {
+                unified = unifyGLMResult(response.result, selectedText, lookupWord);
+            } else {
+                unified = unifyAIResult(response.result, selectedText);
+            }
+            toolbarState.lookupResult = unified;
+            renderAIDictPanel(unified, lookupWord);
         } else {
             dictPanel.innerHTML = '<div style="padding:8px;color:#6b7280;font-size:12px;">AI 返回为空</div>';
         }
     }
+
 
     const AI_DICT_FIELD_SCHEMA = [
         { name: 'term', label: 'Term', type: 'string', speaking: true },
         { name: 'phonetic', label: 'Phonetic', type: 'string', speaking: false },
         { name: 'partOfSpeech', label: 'Part of Speech', type: 'string', speaking: false },
         { name: 'definition', label: 'Definition', type: 'string', speaking: false },
-        { name: 'paragraphs', label: 'Paragraphs', type: 'string', speaking: true },
+        { name: 'example', label: 'Example', type: 'string', speaking: true },
+        { name: 'paragraphs', label: 'Paragraphs', type: 'string', speaking: false, speakField: 'paragraphsPlain' },
         { name: 'paragraphsTranslation', label: 'Paragraphs Translation', type: 'string', speaking: false },
         { name: 'difficulty', label: 'Difficulty', type: 'string', speaking: false },
     ];
@@ -1037,8 +1129,9 @@ export function initSelectionToolbar() {
             html += renderFieldIcon(field.type);
             html += `<span>${escapeHtml(field.label)}</span>`;
             html += `</div>`;
-            if (field.speaking) {
-                html += renderFieldSpeakButton(field.name, value);
+            if (field.speaking || field.speakField) {
+                const speakValue = field.speakField ? (result[field.speakField] || value) : value;
+                html += renderFieldSpeakButton(field.name, speakValue);
             }
             html += `</div>`;
 
@@ -1116,6 +1209,74 @@ export function initSelectionToolbar() {
     }
 
 
+    // ---- 复读此段 ----
+    async function handleRepeat() {
+        const card = toolbarState.sourceCard;
+        if (!card) return;
+
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0) {
+            const startMs = parseInt(card.dataset.timestamp || 0);
+            const lineIndex = parseInt(card.dataset.lineIndex || 0);
+            if (typeof window.setRepeatFromToolbar === 'function') {
+                window.setRepeatFromToolbar(startMs, null, lineIndex);
+            }
+            return;
+        }
+
+        const wordsContainer = card.querySelector('.subtitle-words');
+        if (!wordsContainer) return;
+
+        const allWords = Array.from(wordsContainer.querySelectorAll('.word'));
+        const involvedWords = [];
+
+        for (let i = 0; i < selection.rangeCount; i++) {
+            const range = selection.getRangeAt(i);
+            for (const wordEl of allWords) {
+                if (involvedWords.includes(wordEl)) continue;
+                try {
+                    if (range.intersectsNode(wordEl)) {
+                        involvedWords.push(wordEl);
+                    }
+                } catch (_) {}
+            }
+        }
+
+        if (involvedWords.length === 0) {
+            const startMs = parseInt(card.dataset.timestamp || 0);
+            const lineIndex = parseInt(card.dataset.lineIndex || 0);
+            if (typeof window.setRepeatFromToolbar === 'function') {
+                window.setRepeatFromToolbar(startMs, null, lineIndex);
+            }
+            return;
+        }
+
+        const firstWord = involvedWords[0];
+        const lastWord = involvedWords[involvedWords.length - 1];
+        const startTimeMs = parseInt(firstWord.dataset.timestamp || firstWord.closest('.subtitle-card')?.dataset.timestamp || 0);
+        const lastWordIdx = allWords.indexOf(lastWord);
+        let endTimeMs = startTimeMs + 1000;
+        if (lastWordIdx < allWords.length - 1) {
+            endTimeMs = parseInt(allWords[lastWordIdx + 1].dataset.timestamp || allWords[lastWordIdx + 1].closest('.subtitle-card')?.dataset.timestamp || 0);
+            if (endTimeMs <= startTimeMs) endTimeMs = startTimeMs + 1000;
+        } else {
+            const cardTimestamp = parseInt(card.dataset.timestamp || 0);
+            const nextCard = card.nextElementSibling;
+            if (nextCard && nextCard.classList.contains('subtitle-card')) {
+                endTimeMs = parseInt(nextCard.dataset.timestamp || 0);
+            } else {
+                endTimeMs = startTimeMs + 2000;
+            }
+        }
+
+        if (typeof window.setRepeatFromToolbar === 'function') {
+            window.setRepeatFromToolbar(startTimeMs, endTimeMs);
+        } else {
+            showToast(shadowRoot, '复读功能不可用');
+        }
+    }
+
+
     // ---- 加入单词本 ----
     async function handleAddWordbook() {
         const text = toolbarState.selectedText;
@@ -1125,14 +1286,22 @@ export function initSelectionToolbar() {
         const result = toolbarState.lookupResult;
         const card = toolbarState.sourceCard;
 
-        const wordData = {
-            word: toolbarState.prototype || result?.term || text,
-            surface: text,
-            reading: result?.phonetic || result?.reading || '',
-            meaning: result?.definition || result?.meaning || '',
-            level: result?.difficulty || result?.level || '',
-            type: 'word',
-        };
+        let wordData;
+        if (result) {
+            wordData = buildWordDataFromUnified(result, text);
+            if (toolbarState.prototype) {
+                wordData.word = toolbarState.prototype;
+            }
+        } else {
+            wordData = {
+                word: toolbarState.prototype || text,
+                surface: text,
+                reading: '',
+                meaning: '',
+                level: '',
+                type: 'word',
+            };
+        }
 
         // 构造 sourceData
         const sourceData = {
@@ -1181,7 +1350,7 @@ export function initSelectionToolbar() {
         hide,
         stopSpeak,
         enable() { _toolbarEnabled = true; },
-        disable() { _toolbarEnabled = false; hoverReadController.cancelPending(); },
+        disable() { _toolbarEnabled = false; },
     };
 
     return _toolbarInstance;

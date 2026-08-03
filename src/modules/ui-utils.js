@@ -19,6 +19,7 @@ export function createSubtitleCard(line, lineIndex) {
   card.className = 'subtitle-card';
   card.dataset.lineIndex = lineIndex;
   card.dataset.timestamp = line.tStartMs;
+  card.dataset.lang = window.currentLanguage || 'ja';
 
   const wordsContainer = document.createElement('div');
   wordsContainer.className = 'subtitle-words';
@@ -96,7 +97,7 @@ export function createSubtitleCard(line, lineIndex) {
 
     wordsContainer.appendChild(wordEl);
 
-    if (isEnglish && wIdx < line.words.length - 1) {
+    if (wIdx < line.words.length - 1) {
       const space = document.createElement('span');
       space.className = 'word-space';
       space.textContent = ' ';

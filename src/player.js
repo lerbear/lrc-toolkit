@@ -14,6 +14,7 @@
 import { parseJson3, detectLanguage, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from './modules/subtitle-processor.js';
 import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
 import { DictManager } from './modules/dict-manager.js';
+import { initSelectionToolbar } from './modules/selection-toolbar.js';
 import { OpenListClient } from './modules/openlist-client.js';
 import * as NetEaseAPI from './modules/netease-api.js';
 import * as QQMusicAPI from './modules/qqmusic-api.js';
@@ -3018,6 +3019,8 @@ function setupYouTubeTimePolling(ytEngine) {
 document.addEventListener('DOMContentLoaded', async () => {
     // Load settings
     await loadAndApplySettings();
+
+    try { initSelectionToolbar(); } catch(e) { console.warn('[Player] selection toolbar init failed:', e); }
 
     // Check for YouTube mode (migrated from sidebar)
     const urlParams = new URLSearchParams(window.location.search);

@@ -708,3 +708,4 @@ window.millisecondsToASS = millisecondsToASS;
 window.millisecondsToSRT = millisecondsToSRT;
 window.millisecondsToLRC = millisecondsToLRC;
 window.downloadFile = downloadFile;
+window.initExportBindings = initExportBindings;

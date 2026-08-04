@@ -731,3 +731,14 @@ function escapeRegExp(string) {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window._renderSubtitleCards / window._initAfterDataLoaded / window._setSubtitlesData / window.loadSubtitlesFromAPI 已在上方声明处挂载
+window.toggleEditMode = toggleEditMode;
+window.moreBtn = moreBtn;
+window.drawerPanel = drawerPanel;
+window.drawerOverlay = drawerOverlay;
+window.mediaFileInput = mediaFileInput;
+window.importFileBtn = importFileBtn;
+window.mediaUrlInput = mediaUrlInput;
+window.resetMediaBtn = resetMediaBtn;
+window.saveDefaultMediaBtn = saveDefaultMediaBtn;
+window.repeatBtn = repeatBtn;
+window.escapeRegExp = escapeRegExp;

@@ -246,3 +246,6 @@ function highlightSameWords(sourceEl, isActive) {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.toggleTooltipBookmark / window._syncStudylistBookmarkState 已在上方声明处挂载
+window.showTooltip = showTooltip;
+window.hideTooltip = hideTooltip;
+window.highlightSameWords = highlightSameWords;

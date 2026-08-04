@@ -921,9 +921,14 @@ window.addEventListener('beforeunload', function() {
     }
 });
 
-window.scrollToCard = scrollToCard;
-window.escapeRegExp = escapeRegExp;
+
 window.applySearchFilter = applySearchFilter;
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.applySearchFilter / window.escapeRegExp / window.updateChapterStatus / window.toggleChapterFilterMode / window.toggleChapterFilter / window.mapGlobalToFilteredProgress / window.mapFilteredToGlobalTime / window.isInFilteredChapter 已在上方声明处2
+window.generateOutline = generateOutline;
+window.updateMediaUrlDisplay = updateMediaUrlDisplay;
+window.syncPiPBodyClasses = syncPiPBodyClasses;
+window.tooltip = tooltip;
+Object.defineProperty(window, '_tooltipVocabData', { get: () => _tooltipVocabData, set: v => { _tooltipVocabData = v; }, configurable: true });
+Object.defineProperty(window, '_tooltipHideTimer', { get: () => _tooltipHideTimer, set: v => { _tooltipHideTimer = v; }, configurable: true });

@@ -436,3 +436,4 @@ function updateSpeakerVisibility() {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.speakerFilterSkipTime 已在上方声明处挂载（对应原行 3078）
+window.initSpeakerFilter = initSpeakerFilter;

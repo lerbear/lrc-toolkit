@@ -942,3 +942,8 @@ document.addEventListener("keydown", function (e) {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.toggleDrawer / window.switchTab / window.setRepeatFromToolbar / window.scrollToCard 已在上方声明处挂载
+window.clearAllHighlights = clearAllHighlights;
+window.updateMediaInfo = updateMediaInfo;
+window.handleMediaEnded = handleMediaEnded;
+window.updateSubtitleHighlight = updateSubtitleHighlight;
+window.scrollToCard = scrollToCard;

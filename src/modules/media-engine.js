@@ -1007,3 +1007,13 @@ function initPiPSettings() {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.mediaEngine / window.setPlaybackRate 已在上方声明处挂载（对应原行 708/714）
+window.updateUI = updateUI;
+window.updateVolumeIcon = updateVolumeIcon;
+window.setupSidebarScrollListeners = setupSidebarScrollListeners;
+window.initPiPSettings = initPiPSettings;
+window.volumeSlider = volumeSlider;
+window.muteBtn = muteBtn;
+Object.defineProperty(window, 'ignoreSidebarScroll', { get: () => ignoreSidebarScroll, set: v => { ignoreSidebarScroll = v; }, configurable: true });
+Object.defineProperty(window, 'userScrollingSidebar', { get: () => userScrollingSidebar, set: v => { userScrollingSidebar = v; }, configurable: true });
+Object.defineProperty(window, 'isMutedByMask', { get: () => isMutedByMask, set: v => { isMutedByMask = v; }, configurable: true });
+Object.defineProperty(window, 'lastVolume', { get: () => lastVolume, set: v => { lastVolume = v; }, configurable: true });

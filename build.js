@@ -48,11 +48,13 @@ await esbuild.build({
 });
 
 // Build player bundle (独立全屏播放页 - 复用非插件版完整功能)
+// format: 'iife' — player.html 用 <script src> 加载（非 type="module"），
+// IIFE 将所有模块放入同一函数作用域，避免 esbuild ESM 模式下跨模块裸引用重命名失效
 await esbuild.build({
   entryPoints: ['src/player.js'],
   bundle: true,
   outfile: 'dist/player-bundle.js',
-  format: 'esm',
+  format: 'iife',
   platform: 'browser',
   target: 'chrome120',
   define: {

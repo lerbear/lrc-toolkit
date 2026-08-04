@@ -812,3 +812,4 @@ window.toggleFocusMode = toggleFocusMode;
 window.syncFocusScroll = syncFocusScroll;
 window.toggleStudyBookmark = toggleStudyBookmark;
 window.toggleBookmarkFilter = toggleBookmarkFilter;
+window.renderStudyListBatch = renderStudyListBatch;

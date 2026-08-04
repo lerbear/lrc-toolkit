@@ -732,3 +732,10 @@ function setRepeatInterval(start, end, cardIndex) {
 
 // === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
 // window.allOriginalCards 已在上方声明处挂载（对应原行 2086）
+window.initCards = initCards;
+window.initSubtitles = initSubtitles;
+window.updateCardDOM = updateCardDOM;
+window.formatTime = formatTime;
+window.initGlobalScrollListeners = initGlobalScrollListeners;
+window.toggleRepeatMode = toggleRepeatMode;
+window.setRepeatInterval = setRepeatInterval;

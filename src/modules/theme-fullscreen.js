@@ -16,13 +16,13 @@ function toggleTheme() {
 
     if (body.classList.contains('dark-mode')) {
         body.classList.remove('dark-mode');
-        sunIcon.style.display = 'none';
-        moonIcon.style.display = 'block';
+        if (sunIcon) sunIcon.style.display = 'none';
+        if (moonIcon) moonIcon.style.display = 'block';
         localStorage.setItem('theme', 'light');
     } else {
         body.classList.add('dark-mode');
-        sunIcon.style.display = 'block';
-        moonIcon.style.display = 'none';
+        if (sunIcon) sunIcon.style.display = 'block';
+        if (moonIcon) moonIcon.style.display = 'none';
         localStorage.setItem('theme', 'dark');
     }
 }
@@ -35,22 +35,22 @@ function initTheme() {
 
     if (savedTheme === 'dark') {
         document.body.classList.add('dark-mode');
-        sunIcon.style.display = 'block';
-        moonIcon.style.display = 'none';
+        if (sunIcon) sunIcon.style.display = 'block';
+        if (moonIcon) moonIcon.style.display = 'none';
     } else if (savedTheme === 'light') {
         document.body.classList.remove('dark-mode');
-        sunIcon.style.display = 'none';
-        moonIcon.style.display = 'block';
+        if (sunIcon) sunIcon.style.display = 'none';
+        if (moonIcon) moonIcon.style.display = 'block';
     } else {
         // Use system preference
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (prefersDark) {
             document.body.classList.add('dark-mode');
-            sunIcon.style.display = 'block';
-            moonIcon.style.display = 'none';
+            if (sunIcon) sunIcon.style.display = 'block';
+            if (moonIcon) moonIcon.style.display = 'none';
         } else {
-            sunIcon.style.display = 'none';
-            moonIcon.style.display = 'block';
+            if (sunIcon) sunIcon.style.display = 'none';
+            if (moonIcon) moonIcon.style.display = 'block';
         }
     }
 }

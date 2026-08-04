@@ -910,7 +910,7 @@ window.isInFilteredChapter = function(cardStartTime, cardEndTime) {
     return cardStartTime < chapterEndTime && cardEndTime > chapterStartTime;
 };
 
-initApp();
+if (typeof initApp === 'function') initApp();
 
 // 页面关闭时清理 Blob URL（避免内存泄漏）
 window.addEventListener('beforeunload', function() {

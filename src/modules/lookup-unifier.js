@@ -28,6 +28,7 @@ function stripReadings(text) {
         .replace(/\[[^\]]*reading[^\]]*\]/gi, '')
         .replace(/[\u3040-\u309F]{1,6}(?=[\u4E00-\u9FFF])/g, '')
         .replace(/\s+/g, ' ')
+        .replace(/([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF])\s+([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF])/g, '$1$2')
         .trim();
 }
 
@@ -48,7 +49,7 @@ export function unifyDictResult(dictResult, selectedText, lookupWord) {
 }
 
 export function unifyAIResult(aiResult, selectedText) {
-    const paragraphs = aiResult.paragraphs || '';
+    const paragraphs = stripReadings(aiResult.paragraphs || '');
     return {
         term: aiResult.term || '',
         surface: selectedText,
@@ -58,7 +59,7 @@ export function unifyAIResult(aiResult, selectedText) {
         difficulty: aiResult.difficulty || '',
         example: '',
         paragraphs,
-        paragraphsPlain: stripReadings(paragraphs),
+        paragraphsPlain: paragraphs,
         paragraphsTranslation: aiResult.paragraphsTranslation || '',
         source: aiResult.source || 'ai',
     };

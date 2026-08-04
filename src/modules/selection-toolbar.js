@@ -356,7 +356,9 @@ const TOOLBAR_HTML = `
 
 function normalizeSelectedText(text) {
     if (!text) return '';
-    return text.replace(/[\u200B]/g, '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.replace(/[\u200B]/g, '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ')
+        .replace(/([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF])\s+([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF])/g, '$1$2')
+        .trim();
 }
 
 function isPunctuationOnly(text) {

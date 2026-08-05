@@ -12,6 +12,7 @@
     "sudachi-ts": "^0.1.22"
   },
   "devDependencies": {
+    "acorn": "^8.18.0",
     "esbuild": "^0.28.0"
   }
 }

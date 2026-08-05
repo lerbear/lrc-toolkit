@@ -1,0 +1,2943 @@
+{
+  "generatedAt": "2026-08-05T01:02:00.420Z",
+  "sourceFiles": [
+    "src/app.js",
+    "src/player.js",
+    "src/modules/*.js"
+  ],
+  "totalFunctions": 186,
+  "classificationSummary": {
+    "shared": 24,
+    "player-only": 45,
+    "sidepanel-only": 117,
+    "unknown": 0
+  },
+  "playerReachableFromApp": [
+    "initWordbookUI",
+    "processSubtitles",
+    "processXmlSubtitles",
+    "segmentWithTokenizer"
+  ],
+  "functions": [
+    {
+      "name": "_log",
+      "startLine": 17,
+      "endLine": 17,
+      "category": "delete",
+      "targetModule": "state.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "日志工具，player 和 sidepanel 共用，应迁入 shared/state.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "getCurrentSourceId",
+      "startLine": 476,
+      "endLine": 484,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "switchToLocalEngine",
+      "startLine": 520,
+      "endLine": 540,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "switchToYouTubeEngine",
+      "startLine": 542,
+      "endLine": 562,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "executeInMainWorld",
+      "startLine": 567,
+      "endLine": 580,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "sendToTab",
+      "startLine": 582,
+      "endLine": 584,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "toggleTheme",
+      "startLine": 589,
+      "endLine": 613,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "依赖 chrome.* 且 player 不可达",
+      "calls": []
+    },
+    {
+      "name": "initTheme",
+      "startLine": 615,
+      "endLine": 644,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": [
+        "applyTheme",
+        "matchMedia"
+      ]
+    },
+    {
+      "name": "toggleFullscreen",
+      "startLine": 646,
+      "endLine": 654,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": []
+    },
+    {
+      "name": "startControlsTimer",
+      "startLine": 669,
+      "endLine": 677,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": [
+        "clearTimeout",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "clearControlsTimer",
+      "startLine": 679,
+      "endLine": 681,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": [
+        "clearTimeout"
+      ]
+    },
+    {
+      "name": "renderMarkdown",
+      "startLine": 686,
+      "endLine": 721,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "Markdown 渲染工具，两入口共用，应迁入 shared/utils.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "insertMarkdownSyntax",
+      "startLine": 723,
+      "endLine": 734,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "Markdown 插入工具，应迁入 shared/utils.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "simpleMarkdown",
+      "startLine": 736,
+      "endLine": 745,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "简单 Markdown 工具，应迁入 shared/utils.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "escapeRegExp",
+      "startLine": 747,
+      "endLine": 749,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "正则转义工具，应迁入 shared/utils.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "debounce",
+      "startLine": 751,
+      "endLine": 757,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "防抖工具，应迁入 shared/utils.js（人工裁决）",
+      "calls": [
+        "clearTimeout",
+        "setTimeout",
+        "fn"
+      ]
+    },
+    {
+      "name": "detectCompanionPlatform",
+      "startLine": 762,
+      "endLine": 767,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": []
+    },
+    {
+      "name": "isVideoUrlForPlatform",
+      "startLine": 769,
+      "endLine": 778,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": []
+    },
+    {
+      "name": "findCompanionVideoTab",
+      "startLine": 780,
+      "endLine": 809,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": [
+        "detectCompanionPlatform",
+        "isVideoUrlForPlatform"
+      ]
+    },
+    {
+      "name": "findYouTubeVideoTab",
+      "startLine": 811,
+      "endLine": 845,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": []
+    },
+    {
+      "name": "getCaptionTracks",
+      "startLine": 847,
+      "endLine": 1020,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "executeInMainWorld",
+        "Number",
+        "String",
+        "sendToTab"
+      ]
+    },
+    {
+      "name": "fetchJson3",
+      "startLine": 1022,
+      "endLine": 1141,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "executeInMainWorld",
+        "fetch"
+      ]
+    },
+    {
+      "name": "processSubtitles",
+      "startLine": 1146,
+      "endLine": 1225,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseJson3",
+        "alert",
+        "detectLanguage",
+        "segmentWithTokenizer",
+        "segmentSubtitlesUnified",
+        "segmentJapaneseSubtitles",
+        "segmentEnglishSubtitles",
+        "annotateVocab",
+        "convertLinesToSubtitlesData",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "translateAllSubtitles",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "processXmlSubtitles",
+      "startLine": 1227,
+      "endLine": 1317,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseFloat",
+        "alert",
+        "detectLanguage",
+        "segmentSubtitlesUnified",
+        "segmentWithTokenizer",
+        "segmentJapaneseSubtitles",
+        "segmentEnglishSubtitles",
+        "annotateVocab",
+        "convertLinesToSubtitlesData",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "processBilibiliSubtitles",
+      "startLine": 1319,
+      "endLine": 1456,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "String",
+        "Number",
+        "resolve",
+        "reject",
+        "alert",
+        "annotateVocab",
+        "convertLinesToSubtitlesData",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "segmentWithTokenizer",
+      "startLine": 1458,
+      "endLine": 1476,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "segmentJapaneseSubtitlesAsync",
+        "segmentJapaneseSubtitles"
+      ]
+    },
+    {
+      "name": "annotateVocab",
+      "startLine": 1507,
+      "endLine": 1563,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "resolve"
+      ]
+    },
+    {
+      "name": "convertLinesToSubtitlesData",
+      "startLine": 1565,
+      "endLine": 1588,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "_renderSubtitleCards",
+      "startLine": 1593,
+      "endLine": 1715,
+      "category": "C",
+      "targetModule": "subtitle-render.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-render.js",
+      "calls": [
+        "renderMarkdown"
+      ]
+    },
+    {
+      "name": "_showTranslationStatus",
+      "startLine": 1720,
+      "endLine": 1739,
+      "category": "A",
+      "targetModule": "sidepanel-translate.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-translate.js",
+      "calls": []
+    },
+    {
+      "name": "translateAllSubtitles",
+      "startLine": 1741,
+      "endLine": 1901,
+      "category": "A",
+      "targetModule": "sidepanel-translate.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-translate.js",
+      "calls": [
+        "_showTranslationStatus",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded"
+      ]
+    },
+    {
+      "name": "_initTranslation",
+      "startLine": 1903,
+      "endLine": 1947,
+      "category": "A",
+      "targetModule": "sidepanel-translate.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-translate.js",
+      "calls": [
+        "translateAllSubtitles"
+      ]
+    },
+    {
+      "name": "serializeCurrentState",
+      "startLine": 1952,
+      "endLine": 1982,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": []
+    },
+    {
+      "name": "deserializeAndApplyState",
+      "startLine": 1984,
+      "endLine": 2046,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": [
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "migrateToTab",
+      "startLine": 2048,
+      "endLine": 2067,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": [
+        "serializeCurrentState"
+      ]
+    },
+    {
+      "name": "_initAfterDataLoaded",
+      "startLine": 2072,
+      "endLine": 2106,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "initDynamicTags",
+        "initGlobalScrollListeners",
+        "generateOutline",
+        "renderFilters",
+        "initSubtitles",
+        "initSpeakerFilter",
+        "bindGlobalCCSettings"
+      ]
+    },
+    {
+      "name": "showPlayer",
+      "startLine": 2108,
+      "endLine": 2120,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "显示播放器，sidepanel UI 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "initDynamicTags",
+      "startLine": 2125,
+      "endLine": 2164,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "动态标签初始化，sidepanel UI 专用（人工裁决）",
+      "calls": [
+        "renderFilters"
+      ]
+    },
+    {
+      "name": "renderFilters",
+      "startLine": 2166,
+      "endLine": 2218,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "筛选器渲染，sidepanel UI 专用（人工裁决）",
+      "calls": [
+        "renderStudyList",
+        "renderFilters"
+      ]
+    },
+    {
+      "name": "toggleStudyBookmark",
+      "startLine": 2224,
+      "endLine": 2268,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "_detectMediaTypeForTooltip",
+        "renderStudyList"
+      ]
+    },
+    {
+      "name": "initWordbookUI",
+      "startLine": 2291,
+      "endLine": 2313,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "closeWordbookModal",
+        "filterWordbookList"
+      ]
+    },
+    {
+      "name": "initCards",
+      "startLine": 2325,
+      "endLine": 2367,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": [
+        "parseInt",
+        "isInFilteredChapter",
+        "renderNextBatch",
+        "setupIntersectionObserver"
+      ]
+    },
+    {
+      "name": "renderNextBatch",
+      "startLine": 2369,
+      "endLine": 2404,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": []
+    },
+    {
+      "name": "setupIntersectionObserver",
+      "startLine": 2406,
+      "endLine": 2414,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": [
+        "renderNextBatch"
+      ]
+    },
+    {
+      "name": "renderUntilIndex",
+      "startLine": 2416,
+      "endLine": 2420,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": [
+        "renderNextBatch"
+      ]
+    },
+    {
+      "name": "initSubtitles",
+      "startLine": 2425,
+      "endLine": 2556,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": [
+        "initCards",
+        "getSelection",
+        "parseInt",
+        "setRepeatInterval",
+        "scrollToCard",
+        "showTooltip",
+        "highlightSameWords",
+        "hideTooltip",
+        "toggleEditMode"
+      ]
+    },
+    {
+      "name": "toggleEditMode",
+      "startLine": 2561,
+      "endLine": 2698,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "编辑模式切换，sidepanel UI 专用（人工裁决）",
+      "calls": [
+        "parseInt",
+        "setupAutoExpandTextarea",
+        "insertMarkdownSyntax",
+        "saveEdit"
+      ]
+    },
+    {
+      "name": "saveEdit",
+      "startLine": 2700,
+      "endLine": 2715,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "保存编辑，sidepanel UI 专用（人工裁决）",
+      "calls": [
+        "parseAndSaveRubyText",
+        "updateCardDOM"
+      ]
+    },
+    {
+      "name": "parseAndSaveRubyText",
+      "startLine": 2717,
+      "endLine": 2745,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "解析保存 Ruby 文本，sidepanel 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "updateCardDOM",
+      "startLine": 2747,
+      "endLine": 2854,
+      "category": "C",
+      "targetModule": "card-management.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=card-management.js",
+      "calls": [
+        "simpleMarkdown"
+      ]
+    },
+    {
+      "name": "updateUI",
+      "startLine": 2888,
+      "endLine": 2919,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": [
+        "mapGlobalToFilteredProgress",
+        "updateSliderBackground",
+        "formatTime"
+      ]
+    },
+    {
+      "name": "updatePlayState",
+      "startLine": 2921,
+      "endLine": 2928,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "updateSliderBackground",
+      "startLine": 2930,
+      "endLine": 2938,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "updateMediaInfo",
+      "startLine": 2940,
+      "endLine": 2951,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": [
+        "formatTime"
+      ]
+    },
+    {
+      "name": "handleMediaEnded",
+      "startLine": 2953,
+      "endLine": 2954,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "updateVolumeIcon",
+      "startLine": 2963,
+      "endLine": 2972,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "setPlaybackRate",
+      "startLine": 3010,
+      "endLine": 3016,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": []
+    },
+    {
+      "name": "syncPiPBodyClasses",
+      "startLine": 3096,
+      "endLine": 3096,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "PiP 画中画功能，player 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "handleUserScroll",
+      "startLine": 3119,
+      "endLine": 3130,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "用户滚动处理，player 专用（人工裁决）",
+      "calls": [
+        "clearTimeout",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "initGlobalScrollListeners",
+      "startLine": 3132,
+      "endLine": 3138,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "全局滚动监听初始化，player 专用（人工裁决）",
+      "calls": [
+        "handleUserScroll"
+      ]
+    },
+    {
+      "name": "findActiveLineIndex",
+      "startLine": 3140,
+      "endLine": 3149,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "查找活动行索引，player 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "updateCachedCards",
+      "startLine": 3151,
+      "endLine": 3153,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "更新缓存卡片，player 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "_scrollToCardElement",
+      "startLine": 3155,
+      "endLine": 3166,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": []
+    },
+    {
+      "name": "scrollToCard",
+      "startLine": 3168,
+      "endLine": 3256,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": [
+        "parseFloat",
+        "getComputedStyle",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "clearAllHighlights",
+      "startLine": 3258,
+      "endLine": 3263,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": []
+    },
+    {
+      "name": "updateSubtitleHighlight",
+      "startLine": 3265,
+      "endLine": 3450,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": [
+        "findActiveLineIndex",
+        "parseInt",
+        "isInFilteredChapter",
+        "hideTooltip",
+        "updateVolumeIcon",
+        "scrollToCard",
+        "_scrollToCardElement",
+        "setTimeout",
+        "updateSubtitleHighlight"
+      ]
+    },
+    {
+      "name": "toggleRepeatMode",
+      "startLine": 3457,
+      "endLine": 3472,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "重复模式切换，player 专用（人工裁决）",
+      "calls": [
+        "updateRepeatInfo"
+      ]
+    },
+    {
+      "name": "updateRepeatInfo",
+      "startLine": 3474,
+      "endLine": 3483,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "重复信息更新，player 专用（人工裁决）",
+      "calls": [
+        "formatTime"
+      ]
+    },
+    {
+      "name": "setRepeatInterval",
+      "startLine": 3485,
+      "endLine": 3505,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "重复间隔设置，player 专用（人工裁决）",
+      "calls": [
+        "updateRepeatInfo"
+      ]
+    },
+    {
+      "name": "setRepeatFromToolbar",
+      "startLine": 3509,
+      "endLine": 3528,
+      "category": "B",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": [
+        "setRepeatInterval"
+      ]
+    },
+    {
+      "name": "jumpToSentence",
+      "startLine": 3533,
+      "endLine": 3599,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": [
+        "isInFilteredChapter",
+        "updateSelectedCard"
+      ]
+    },
+    {
+      "name": "updateSelectedCard",
+      "startLine": 3601,
+      "endLine": 3612,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": []
+    },
+    {
+      "name": "showKeyboardIndicator",
+      "startLine": 3625,
+      "endLine": 3632,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=subtitle-navigate.js",
+      "calls": [
+        "clearTimeout",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "toggleDrawer",
+      "startLine": 3702,
+      "endLine": 3718,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "抽屉切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "switchTab",
+      "startLine": 3720,
+      "endLine": 3730,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "tab 切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "setupSidebarScrollListeners",
+      "startLine": 3732,
+      "endLine": 3744,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "侧边栏滚动监听，sidepanel 专用（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "generateOutline",
+      "startLine": 3754,
+      "endLine": 3800,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": [
+        "parseInt",
+        "scrollToCard",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "toggleSearchBox",
+      "startLine": 3893,
+      "endLine": 3903,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "搜索框切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleFocusMode",
+      "startLine": 3905,
+      "endLine": 3907,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "专注模式切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleFilterSection",
+      "startLine": 3909,
+      "endLine": 3912,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "筛选区切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "showTooltip",
+      "startLine": 3925,
+      "endLine": 4028,
+      "category": "B",
+      "targetModule": "tooltip-bookmark.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=tooltip-bookmark.js",
+      "calls": [
+        "clearTimeout",
+        "toggleTooltipBookmark"
+      ]
+    },
+    {
+      "name": "hideTooltip",
+      "startLine": 4030,
+      "endLine": 4035,
+      "category": "B",
+      "targetModule": "tooltip-bookmark.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=tooltip-bookmark.js",
+      "calls": [
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "toggleTooltipBookmark",
+      "startLine": 4051,
+      "endLine": 4090,
+      "category": "B",
+      "targetModule": "tooltip-bookmark.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=tooltip-bookmark.js",
+      "calls": [
+        "_detectMediaTypeForTooltip",
+        "parseInt",
+        "_syncStudylistBookmarkState"
+      ]
+    },
+    {
+      "name": "_detectMediaTypeForTooltip",
+      "startLine": 4092,
+      "endLine": 4098,
+      "category": "B",
+      "targetModule": "tooltip-bookmark.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=tooltip-bookmark.js",
+      "calls": []
+    },
+    {
+      "name": "_syncStudylistBookmarkState",
+      "startLine": 4100,
+      "endLine": 4115,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "_syncStudylistBookmarkState",
+      "startLine": 4116,
+      "endLine": 4116,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "highlightSameWords",
+      "startLine": 4118,
+      "endLine": 4126,
+      "category": "B",
+      "targetModule": "tooltip-bookmark.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=tooltip-bookmark.js",
+      "calls": []
+    },
+    {
+      "name": "renderStudyList",
+      "startLine": 4131,
+      "endLine": 4174,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "学习列表渲染，应迁入 shared/study-list.js（人工裁决）",
+      "calls": [
+        "renderStudyListBatch",
+        "setupStudyListObserver"
+      ]
+    },
+    {
+      "name": "renderStudyListBatch",
+      "startLine": 4176,
+      "endLine": 4274,
+      "category": "C",
+      "targetModule": "study-list.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "学习列表批量渲染，应迁入 shared/study-list.js（人工裁决）",
+      "calls": [
+        "toggleStudyBookmark",
+        "parseInt",
+        "scrollToCard"
+      ]
+    },
+    {
+      "name": "setupStudyListObserver",
+      "startLine": 4276,
+      "endLine": 4288,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "学习列表观察器，应迁入 shared/study-list.js（人工裁决）",
+      "calls": [
+        "renderStudyListBatch"
+      ]
+    },
+    {
+      "name": "toggleSpeakerFilter",
+      "startLine": 4293,
+      "endLine": 4334,
+      "category": "B",
+      "targetModule": "speaker-filter.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=speaker-filter.js",
+      "calls": [
+        "updateSpeakerVisibility"
+      ]
+    },
+    {
+      "name": "initSpeakerFilter",
+      "startLine": 4336,
+      "endLine": 4403,
+      "category": "B",
+      "targetModule": "speaker-filter.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=speaker-filter.js",
+      "calls": [
+        "updateSpeakerVisibility",
+        "toggleSpeakerFilter",
+        "syncToggleToStorage"
+      ]
+    },
+    {
+      "name": "updateSpeakerVisibility",
+      "startLine": 4405,
+      "endLine": 4454,
+      "category": "B",
+      "targetModule": "speaker-filter.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=speaker-filter.js",
+      "calls": [
+        "parseInt"
+      ]
+    },
+    {
+      "name": "initChapters",
+      "startLine": 4459,
+      "endLine": 4519,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "章节初始化，应迁入 shared/study-list.js（人工裁决）",
+      "calls": [
+        "parseInt",
+        "parseFloat",
+        "toggleChapterFilter",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "updateChapterStatus",
+      "startLine": 4521,
+      "endLine": 4547,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": []
+    },
+    {
+      "name": "toggleChapterFilterMode",
+      "startLine": 4549,
+      "endLine": 4566,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": []
+    },
+    {
+      "name": "toggleChapterFilter",
+      "startLine": 4568,
+      "endLine": 4596,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": [
+        "clearAllHighlights",
+        "initCards",
+        "updateUI",
+        "updateMediaInfo",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "mapGlobalToFilteredProgress",
+      "startLine": 4598,
+      "endLine": 4613,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": []
+    },
+    {
+      "name": "mapFilteredToGlobalTime",
+      "startLine": 4615,
+      "endLine": 4631,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": [
+        "parseFloat",
+        "isNaN"
+      ]
+    },
+    {
+      "name": "isInFilteredChapter",
+      "startLine": 4633,
+      "endLine": 4636,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": []
+    },
+    {
+      "name": "activateCC",
+      "startLine": 4644,
+      "endLine": 4714,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": [
+        "setTimeout",
+        "postMessage"
+      ]
+    },
+    {
+      "name": "deactivateCC",
+      "startLine": 4716,
+      "endLine": 4725,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": [
+        "executeInMainWorld",
+        "postMessage"
+      ]
+    },
+    {
+      "name": "toggleCC",
+      "startLine": 4727,
+      "endLine": 4730,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": [
+        "deactivateCC",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "updateCCSettings",
+      "startLine": 4732,
+      "endLine": 4744,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": [
+        "executeInMainWorld",
+        "postMessage"
+      ]
+    },
+    {
+      "name": "updateCCOverlayContent",
+      "startLine": 4746,
+      "endLine": 4748,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": []
+    },
+    {
+      "name": "bindGlobalCCSettings",
+      "startLine": 4750,
+      "endLine": 4864,
+      "category": "A",
+      "targetModule": "sidepanel-cc-inject.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-cc-inject.js",
+      "calls": [
+        "parseInt",
+        "updateCCSettings",
+        "updateValue",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "millisecondsToASS",
+      "startLine": 4869,
+      "endLine": 4876,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "字幕导出工具，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "millisecondsToSRT",
+      "startLine": 4878,
+      "endLine": 4885,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "字幕导出工具，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "millisecondsToLRC",
+      "startLine": 4887,
+      "endLine": 4893,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "字幕导出工具，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "showSubtitleExportMenu",
+      "startLine": 4895,
+      "endLine": 4964,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "字幕导出菜单，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "alert",
+        "exportGenericSubtitles",
+        "closeSubtitleMenu"
+      ]
+    },
+    {
+      "name": "closeSubtitleMenu",
+      "startLine": 4966,
+      "endLine": 4971,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "字幕导出菜单关闭，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "showQuickExportMenu",
+      "startLine": 4973,
+      "endLine": 5055,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "快速导出菜单，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "closeQuickExportMenu",
+        "exportRubyTxt",
+        "exportStudylist",
+        "exportAsMarkdownNotes"
+      ]
+    },
+    {
+      "name": "closeQuickExportMenu",
+      "startLine": 5057,
+      "endLine": 5062,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "快速导出菜单关闭，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "showCSVExportMenu",
+      "startLine": 5064,
+      "endLine": 5147,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "CSV 导出菜单，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "alert",
+        "exportCSV",
+        "closeCSVExportMenu"
+      ]
+    },
+    {
+      "name": "closeCSVExportMenu",
+      "startLine": 5149,
+      "endLine": 5154,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "CSV 导出菜单关闭，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "exportGenericSubtitles",
+      "startLine": 5156,
+      "endLine": 5220,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "通用字幕导出，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "millisecondsToSRT",
+        "millisecondsToASS",
+        "millisecondsToLRC",
+        "downloadFile"
+      ]
+    },
+    {
+      "name": "exportCSV",
+      "startLine": 5222,
+      "endLine": 5316,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "CSV 导出，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "alert",
+        "millisecondsToSRT",
+        "downloadFile"
+      ]
+    },
+    {
+      "name": "exportRubyTxt",
+      "startLine": 5318,
+      "endLine": 5336,
+      "category": "B",
+      "targetModule": "subtitle-export.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "Ruby 文本导出，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "downloadFile"
+      ]
+    },
+    {
+      "name": "exportStudylist",
+      "startLine": 5338,
+      "endLine": 5369,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "学习列表导出，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "downloadFile"
+      ]
+    },
+    {
+      "name": "exportAsMarkdownNotes",
+      "startLine": 5371,
+      "endLine": 5381,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "shared",
+      "reason": "Markdown 笔记导出，应迁入 shared/subtitle-export.js（人工裁决）",
+      "calls": [
+        "millisecondsToSRT",
+        "downloadFile"
+      ]
+    },
+    {
+      "name": "lookupWord",
+      "startLine": 5386,
+      "endLine": 5412,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "setupTimePolling",
+      "startLine": 5417,
+      "endLine": 5440,
+      "category": "A",
+      "targetModule": "sidepanel-media-engine.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-media-engine.js",
+      "calls": [
+        "setInterval",
+        "updateUI",
+        "updateSubtitleHighlight",
+        "updateCCOverlayContent",
+        "updateChapterStatus"
+      ]
+    },
+    {
+      "name": "setupPopupManagement",
+      "startLine": 5445,
+      "endLine": 5505,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "parseInt",
+        "updateCCSettings"
+      ]
+    },
+    {
+      "name": "_escapeHtml",
+      "startLine": 5519,
+      "endLine": 5521,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "String"
+      ]
+    },
+    {
+      "name": "renderRecentWatchList",
+      "startLine": 5523,
+      "endLine": 5557,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "_escapeHtml",
+        "formatTime",
+        "openRecentItem"
+      ]
+    },
+    {
+      "name": "openRecentItem",
+      "startLine": 5559,
+      "endLine": 5609,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "alert"
+      ]
+    },
+    {
+      "name": "toggleTheme",
+      "startLine": 5616,
+      "endLine": 5616,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": []
+    },
+    {
+      "name": "toggleFullscreen",
+      "startLine": 5617,
+      "endLine": 5617,
+      "category": "B",
+      "targetModule": "theme-fullscreen.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "player-only",
+      "reason": "targetModule=theme-fullscreen.js",
+      "calls": []
+    },
+    {
+      "name": "toggleDrawer",
+      "startLine": 5618,
+      "endLine": 5618,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "抽屉切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "switchTab",
+      "startLine": 5619,
+      "endLine": 5619,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "tab 切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleSearchBox",
+      "startLine": 5620,
+      "endLine": 5620,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "搜索框切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleFocusMode",
+      "startLine": 5621,
+      "endLine": 5621,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "专注模式切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleFilterSection",
+      "startLine": 5622,
+      "endLine": 5622,
+      "category": "util",
+      "targetModule": "app.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "筛选区切换，sidepanel onclick key（人工裁决）",
+      "calls": []
+    },
+    {
+      "name": "toggleChapterFilterMode",
+      "startLine": 5623,
+      "endLine": 5623,
+      "category": "C",
+      "targetModule": "search-outline.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": true,
+      "attribution": "player-only",
+      "reason": "targetModule=search-outline.js",
+      "calls": []
+    },
+    {
+      "name": "restoreOpenlistPairing",
+      "startLine": 5629,
+      "endLine": 5701,
+      "category": "A",
+      "targetModule": "sidepanel-tab-migration.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": true,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-tab-migration.js",
+      "calls": [
+        "alert",
+        "reject",
+        "resolve",
+        "loadMediaWithLearning"
+      ]
+    },
+    {
+      "name": "syncToggleToStorage",
+      "startLine": 6004,
+      "endLine": 6010,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "loadAndApplyOptionsSettings",
+      "startLine": 6012,
+      "endLine": 6114,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "fetchBilibiliSubtitleTracksFromApi",
+      "startLine": 6119,
+      "endLine": 6233,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "executeInMainWorld",
+        "String",
+        "fetch",
+        "normalizeUrl",
+        "normalizeUrlInner"
+      ]
+    },
+    {
+      "name": "getSidepanelOpenListSettings",
+      "startLine": 6242,
+      "endLine": 6255,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "resolve"
+      ]
+    },
+    {
+      "name": "isOpenListSubtitleFile",
+      "startLine": 6257,
+      "endLine": 6260,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "openSidepanelOpenListBrowser",
+      "startLine": 6262,
+      "endLine": 6310,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "loadSidepanelOpenListFile",
+        "getSidepanelOpenListSettings",
+        "navigateSidepanelOpenList"
+      ]
+    },
+    {
+      "name": "navigateSidepanelOpenList",
+      "startLine": 6312,
+      "endLine": 6380,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "navigateSidepanelOpenList",
+        "isOpenListSubtitleFile",
+        "formatFileSizeSidepanel"
+      ]
+    },
+    {
+      "name": "formatFileSizeSidepanel",
+      "startLine": 6382,
+      "endLine": 6387,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "loadSidepanelOpenListFile",
+      "startLine": 6389,
+      "endLine": 6418,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "fetch",
+        "loadSubtitleFromLrcText",
+        "alert"
+      ]
+    },
+    {
+      "name": "performSidepanelMusicSearch",
+      "startLine": 6425,
+      "endLine": 6476,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "escapeHtmlSidepanel",
+        "loadMusicLyricOnlyInSidepanel"
+      ]
+    },
+    {
+      "name": "escapeHtmlSidepanel",
+      "startLine": 6478,
+      "endLine": 6481,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "loadMusicLyricOnlyInSidepanel",
+      "startLine": 6483,
+      "endLine": 6544,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "_applyVerbatimLinesInSidepanel",
+        "loadSubtitleFromLrcText"
+      ]
+    },
+    {
+      "name": "_applyVerbatimLinesInSidepanel",
+      "startLine": 6546,
+      "endLine": 6648,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "_detectLangSimple",
+        "_buildCharToVerbatimMap",
+        "_kataToHira",
+        "annotateVocab",
+        "convertLinesToSubtitlesData",
+        "_applyTranslationContent",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "_buildCharToVerbatimMap",
+      "startLine": 6650,
+      "endLine": 6663,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "_kataToHira",
+      "startLine": 6665,
+      "endLine": 6667,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "_applyTranslationContent",
+      "startLine": 6669,
+      "endLine": 6692,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseInt"
+      ]
+    },
+    {
+      "name": "loadSubtitleFromLrcText",
+      "startLine": 6694,
+      "endLine": 6897,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "processSubtitles",
+        "parseInt",
+        "parseAss",
+        "resolve",
+        "_kataToHira",
+        "annotateVocab",
+        "convertLinesToSubtitlesData",
+        "_applyTranslationContent",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "activateCC"
+      ]
+    },
+    {
+      "name": "_normalizeLang",
+      "startLine": 6904,
+      "endLine": 6915,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "_isChineseLang",
+      "startLine": 6917,
+      "endLine": 6923,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "_trackLabel",
+      "startLine": 6925,
+      "endLine": 6932,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "_normalizeLang"
+      ]
+    },
+    {
+      "name": "showTrackSelector",
+      "startLine": 6934,
+      "endLine": 7030,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "_isChineseLang",
+        "_trackLabel",
+        "parseInt",
+        "resolve",
+        "cancel"
+      ]
+    },
+    {
+      "name": "loadWebSubtitles",
+      "startLine": 7032,
+      "endLine": 7306,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "setStatus",
+        "findCompanionVideoTab",
+        "alert",
+        "switchToYouTubeEngine",
+        "executeInMainWorld",
+        "setTimeout",
+        "getCaptionTracks",
+        "fetchBilibiliSubtitleTracksFromApi",
+        "showTrackSelector",
+        "fetchJson3",
+        "processBilibiliSubtitles",
+        "processXmlSubtitles",
+        "processSubtitles",
+        "Number",
+        "String",
+        "parseFloat",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "translateAllSubtitles",
+        "initChapters"
+      ]
+    },
+    {
+      "name": "loadYouTubeSubtitles",
+      "startLine": 7308,
+      "endLine": 7310,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "loadWebSubtitles"
+      ]
+    },
+    {
+      "name": "handleFileUpload",
+      "startLine": 7312,
+      "endLine": 7365,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "processSubtitles",
+        "parseSrtOrVtt",
+        "alert",
+        "_tokenizeSubtitleLines",
+        "convertLinesToSubtitlesData",
+        "_renderSubtitleCards",
+        "_initAfterDataLoaded",
+        "showPlayer",
+        "parseLrc",
+        "parseAss"
+      ]
+    },
+    {
+      "name": "getFileExt",
+      "startLine": 7376,
+      "endLine": 7378,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "isMediaFile",
+      "startLine": 7380,
+      "endLine": 7382,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "getFileExt"
+      ]
+    },
+    {
+      "name": "isSubtitleFile",
+      "startLine": 7384,
+      "endLine": 7386,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "getFileExt"
+      ]
+    },
+    {
+      "name": "isVideoFile",
+      "startLine": 7388,
+      "endLine": 7391,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "getFileExt"
+      ]
+    },
+    {
+      "name": "handleLocalFileImport",
+      "startLine": 7393,
+      "endLine": 7421,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "isMediaFile",
+        "isSubtitleFile",
+        "alert",
+        "openFileStore"
+      ]
+    },
+    {
+      "name": "openFileStore",
+      "startLine": 7429,
+      "endLine": 7469,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "resolve",
+        "res"
+      ]
+    },
+    {
+      "name": "parseSubtitleText",
+      "startLine": 7481,
+      "endLine": 7499,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseSrtOrVtt",
+        "parseLrc",
+        "parseAss"
+      ]
+    },
+    {
+      "name": "getOpenListSettings",
+      "startLine": 7501,
+      "endLine": 7514,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "resolve"
+      ]
+    },
+    {
+      "name": "saveOpenListSettings",
+      "startLine": 7516,
+      "endLine": 7526,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "initOpenListClient",
+      "startLine": 7528,
+      "endLine": 7545,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "getOpenListSettings",
+        "saveOpenListSettings"
+      ]
+    },
+    {
+      "name": "createOpenListBrowserModal",
+      "startLine": 7547,
+      "endLine": 7604,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "openListNavigate",
+        "loadOpenListSelectedFiles"
+      ]
+    },
+    {
+      "name": "openListNavigate",
+      "startLine": 7606,
+      "endLine": 7701,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "initOpenListClient",
+        "isMediaFile",
+        "isSubtitleFile",
+        "openListNavigate",
+        "updateOpenListSelectionInfo"
+      ]
+    },
+    {
+      "name": "updateOpenListSelectionInfo",
+      "startLine": 7703,
+      "endLine": 7716,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "loadOpenListSelectedFiles",
+      "startLine": 7718,
+      "endLine": 7805,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "initOpenListClient",
+        "isMediaFile",
+        "alert",
+        "isVideoFile",
+        "isSubtitleFile",
+        "fetch",
+        "getFileExt",
+        "parseSubtitleText",
+        "setTimeout"
+      ]
+    },
+    {
+      "name": "openOpenListBrowser",
+      "startLine": 7807,
+      "endLine": 7824,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "initOpenListClient",
+        "alert",
+        "createOpenListBrowserModal",
+        "openListNavigate"
+      ]
+    },
+    {
+      "name": "initLocalViewUI",
+      "startLine": 7829,
+      "endLine": 7853,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "_tokenizeSubtitleLines",
+      "startLine": 7860,
+      "endLine": 7998,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "_detectLangSimple",
+        "resolve",
+        "_kataToHira",
+        "annotateVocab"
+      ]
+    },
+    {
+      "name": "_detectLangSimple",
+      "startLine": 8003,
+      "endLine": 8014,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": []
+    },
+    {
+      "name": "parseSrtOrVtt",
+      "startLine": 8016,
+      "endLine": 8052,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseTimeString"
+      ]
+    },
+    {
+      "name": "parseLrc",
+      "startLine": 8054,
+      "endLine": 8092,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseInt"
+      ]
+    },
+    {
+      "name": "parseAss",
+      "startLine": 8094,
+      "endLine": 8118,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseAssTime"
+      ]
+    },
+    {
+      "name": "parseTimeString",
+      "startLine": 8120,
+      "endLine": 8136,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseInt"
+      ]
+    },
+    {
+      "name": "parseAssTime",
+      "startLine": 8138,
+      "endLine": 8147,
+      "category": "A",
+      "targetModule": "sidepanel-subtitle-fetch.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-subtitle-fetch.js",
+      "calls": [
+        "parseInt"
+      ]
+    },
+    {
+      "name": "setStatus",
+      "startLine": 8152,
+      "endLine": 8162,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": false,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    },
+    {
+      "name": "downloadDict",
+      "startLine": 8164,
+      "endLine": 8180,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "updateDictUI"
+      ]
+    },
+    {
+      "name": "clearDictCache",
+      "startLine": 8182,
+      "endLine": 8190,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": [
+        "confirm",
+        "updateDictUI"
+      ]
+    },
+    {
+      "name": "updateDictUI",
+      "startLine": 8192,
+      "endLine": 8231,
+      "category": "A",
+      "targetModule": "sidepanel-chrome-bridge.js",
+      "dependsOnChrome": true,
+      "isWindowMounted": false,
+      "attribution": "sidepanel-only",
+      "reason": "targetModule=sidepanel-chrome-bridge.js",
+      "calls": []
+    }
+  ],
+  "moduleFunctions": {
+    "modules/subtitle-processor.js": {
+      "exportCount": 12,
+      "exports": [
+        "parseJson3",
+        "detectLanguage",
+        "segmentEnglishSubtitles",
+        "segmentJapaneseSubtitlesAsync",
+        "segmentJapaneseSubtitles",
+        "segmentSubtitlesUnified",
+        "msToLrcTime",
+        "msToSrtTime",
+        "msToVttTime",
+        "exportToLrc",
+        "exportToSrt",
+        "exportToVtt"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/subtitle-segmenter.js": {
+      "exportCount": 1,
+      "exports": [
+        "subtitleSegmenter"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/dict-manager.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/selection-toolbar.js": {
+      "exportCount": 1,
+      "exports": [
+        "initSelectionToolbar"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/openlist-client.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/netease-api.js": {
+      "exportCount": 7,
+      "exports": [
+        "searchSongs",
+        "getSongDetails",
+        "getLyric",
+        "getSongUrl",
+        "parseYRC",
+        "convertYRCLinesToPlayerFormat",
+        "default"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/qqmusic-api.js": {
+      "exportCount": 7,
+      "exports": [
+        "searchSongs",
+        "getLyric",
+        "getSongDetail",
+        "getSongUrl",
+        "parseQRC",
+        "convertQRCLinesToPlayerFormat",
+        "default"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/kugou-api.js": {
+      "exportCount": 6,
+      "exports": [
+        "searchSongs",
+        "getSongUrl",
+        "getLyric",
+        "parseKRC",
+        "convertKRCLinesToPlayerFormat",
+        "default"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/learning-db.js": {
+      "exportCount": 32,
+      "exports": [
+        "DB_NAME",
+        "DB_VERSION",
+        "STORES",
+        "SOURCE_TYPES",
+        "init",
+        "computeFileHash",
+        "makeSourceId",
+        "computeSubtitleHash",
+        "putPairing",
+        "getPairing",
+        "getPairingByTypeAndId",
+        "listPairings",
+        "deletePairing",
+        "putRecord",
+        "getRecord",
+        "listRecords",
+        "deleteRecord",
+        "putHandle",
+        "getHandle",
+        "getHandleByHash",
+        "deleteHandle",
+        "touchHandleVerified",
+        "putParsedCues",
+        "getParsedCues",
+        "deleteParsedCues",
+        "cleanExpiredCues",
+        "clearAllParsedCues",
+        "clearAllRecords",
+        "clearAllPairings",
+        "clearAllData",
+        "getStorageStats",
+        "findOrCreatePairing"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/state.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/wordbook.js": {
+      "exportCount": 6,
+      "exports": [
+        "Wordbook",
+        "openWordbookModal",
+        "closeWordbookModal",
+        "filterWordbookList",
+        "removeWordbookItem",
+        "exportWordbook"
+      ],
+      "attribution": "shared",
+      "importedByPlayer": true,
+      "importedByApp": true
+    },
+    "modules/subtitle-export.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/study-list.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/theme-fullscreen.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/app-state.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/speaker-filter.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/media-engine.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/subtitle-render.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/card-management.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/subtitle-navigate.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/search-outline.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/cc-overlay.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    },
+    "modules/tooltip-bookmark.js": {
+      "exportCount": 0,
+      "exports": [],
+      "attribution": "player-only",
+      "importedByPlayer": true,
+      "importedByApp": false
+    }
+  },
+  "unknownFunctions": []
+}

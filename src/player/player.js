@@ -11,15 +11,15 @@
 // 1. Import extension-specific modules FIRST
 //    (needed before app.js calls loadSubtitlesFromAPI)
 // ============================================================
-import { parseJson3, detectLanguage, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from './modules/subtitle-processor.js';
-import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
-import { DictManager } from './modules/dict-manager.js';
-import { initSelectionToolbar } from './modules/selection-toolbar.js';
-import { OpenListClient } from './modules/openlist-client.js';
-import * as NetEaseAPI from './modules/netease-api.js';
-import * as QQMusicAPI from './modules/qqmusic-api.js';
-import * as KugouAPI from './modules/kugou-api.js';
-import * as LearningDB from './modules/learning-db.js';
+import { parseJson3, detectLanguage, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../modules/subtitle-processor.js';
+import { subtitleSegmenter } from '../modules/subtitle-segmenter.js';
+import { DictManager } from '../modules/dict-manager.js';
+import { initSelectionToolbar } from '../modules/selection-toolbar.js';
+import { OpenListClient } from '../modules/openlist-client.js';
+import * as NetEaseAPI from '../modules/netease-api.js';
+import * as QQMusicAPI from '../modules/qqmusic-api.js';
+import * as KugouAPI from '../modules/kugou-api.js';
+import * as LearningDB from '../modules/learning-db.js';
 
 // ============================================================
 // 0b. Media loading wrapper with LearningDB integration
@@ -917,10 +917,10 @@ window.fetch = async function(url, options = {}) {
 //    IMPORTANT: Import AFTER fetch intercept is set up, so that
 //    any fetch calls during initialization are intercepted.
 // ============================================================
-import './shared/state.js';
-import './shared/wordbook.js';
-import './shared/subtitle-export.js';
-import './shared/study-list.js';
+import '../shared/state.js';
+import '../shared/wordbook.js';
+import '../shared/subtitle-export.js';
+import '../shared/study-list.js';
 import './modules/theme-fullscreen.js';
 import './modules/app-state.js';
 import './modules/speaker-filter.js';

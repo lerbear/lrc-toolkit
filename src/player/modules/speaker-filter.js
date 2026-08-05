@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: Speaker Filter(5610-6035)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppConstants 裸变量), media-engine.js (window.mediaEngine)
+// 依赖: shared/constants.js (filterState), media-engine.js (window.mediaEngine)
 // ============================================================
+
+import { filterState } from '../../shared/constants.js';
 
 // DOMAIN: Speaker Filter (说话人筛选)
 // ============================================================

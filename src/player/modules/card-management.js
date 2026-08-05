@@ -7,7 +7,8 @@
 // 依赖: state.js (AppState 裸变量), subtitle-render.js (window._renderSubtitleCards), shared/utils.js (formatTime)
 // ============================================================
 
-import { formatTime } from '../shared/utils.js';
+import { formatTime } from '../../shared/utils.js';
+import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../shared/constants.js';
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
 // ============================================================

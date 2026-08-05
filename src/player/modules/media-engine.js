@@ -188,7 +188,7 @@ const mediaEngine = {
                 stage.classList.remove('has-video');
                 stage.classList.add('audio-mode');
                 // stage.style.display = 'none';
-                updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             } else {
                 mediaEl = document.createElement('video');
                 mediaEl.style.width = '100%';
@@ -197,7 +197,7 @@ const mediaEngine = {
                 mediaEl.controls = true; // 使用自定义控件
                 stage.classList.add('has-video');
                 stage.style.display = '';
-                updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             }
 
             mediaEl.src = url;
@@ -308,7 +308,7 @@ const mediaEngine = {
         stage.innerHTML = '';
         stage.style.height = ''; // Clear resizing
         stage.classList.remove('has-video', 'no-media', 'audio-mode'); // Reset classes
-        updateResizeHandleVisibility();
+        typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
         this.type = 'none';
         this._paused = true;
         this._duration = 0;

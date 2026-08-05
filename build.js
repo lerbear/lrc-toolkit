@@ -28,7 +28,7 @@ await esbuild.build({
 
 // Build sidepanel bundle (BudouX + Intl.Segmenter)
 await esbuild.build({
-  entryPoints: ['src/app.js'],
+  entryPoints: ['src/sidepanel/app.js'],
   bundle: true,
   outfile: 'dist/sidepanel-bundle.js',
   format: 'esm',
@@ -51,7 +51,7 @@ await esbuild.build({
 // format: 'iife' — player.html 用 <script src> 加载（非 type="module"），
 // IIFE 将所有模块放入同一函数作用域，避免 esbuild ESM 模式下跨模块裸引用重命名失效
 await esbuild.build({
-  entryPoints: ['src/player.js'],
+  entryPoints: ['src/player/player.js'],
   bundle: true,
   outfile: 'dist/player-bundle.js',
   format: 'iife',

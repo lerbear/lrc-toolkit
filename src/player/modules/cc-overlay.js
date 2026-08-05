@@ -444,13 +444,13 @@ window.toggleDocumentPiP = async function () {
                 renderCCOverlay();
                 // Initial Content Update
                 if (mediaEngine) updateCCOverlayContent(mediaEngine.getCurrentTime());
-                updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             } else {
                 const el = document.getElementById('cc-overlay');
                 if (el) el.style.display = 'none';
                 const stage = document.getElementById('stage');
                 if (stage) stage.classList.remove('cc-active');
-                updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             }
         });
     }

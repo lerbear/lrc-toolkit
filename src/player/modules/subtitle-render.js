@@ -7,7 +7,8 @@
 // 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (window.mediaEngine), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
 // ============================================================
 
-import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../shared/utils.js';
+import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../shared/utils.js';
+import { posColors, COLOR_PALETTE } from '../../shared/constants.js';
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
 // ============================================================
@@ -161,7 +162,7 @@ function _initAfterDataLoaded() {
 
     try {
         bindGlobalCCSettings();
-        initPiPSettings();
+        typeof initPiPSettings === 'function' && initPiPSettings();
     } catch (e) {
         console.error("Init settings error:", e);
     }

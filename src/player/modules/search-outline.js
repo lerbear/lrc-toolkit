@@ -287,7 +287,7 @@ const speedVal = document.getElementById('speed-val');
 if (speedSlider) {
     speedSlider.addEventListener('input', function () {
         const val = parseFloat(this.value);
-        setPlaybackRate(val);
+        typeof setPlaybackRate === 'function' && setPlaybackRate(val);
         // Update value display
         if (speedVal) {
             speedVal.textContent = val.toFixed(1) + 'x';
@@ -302,7 +302,7 @@ if (resetSpeedBtn) {
         e.stopPropagation(); // Prevent popup from closing
         if (speedSlider) {
             speedSlider.value = 1.0;
-            setPlaybackRate(1.0);
+            typeof setPlaybackRate === 'function' && setPlaybackRate(1.0);
             if (speedVal) {
                 speedVal.textContent = '1.0x';
             }
@@ -803,7 +803,7 @@ window.toggleChapterFilterMode = function() {
         clearAllHighlights();
         
         if (typeof initCards === 'function') initCards();
-        updateUI();
+        typeof updateUI === 'function' && updateUI();
         updateMediaInfo();
 
         // Optionally: Seek back to chapter start or keep current position
@@ -823,7 +823,7 @@ window.toggleChapterFilter = function(chapterIndex) {
         clearAllHighlights();
         
         if (typeof initCards === 'function') initCards();
-        updateUI();
+        typeof updateUI === 'function' && updateUI();
         updateMediaInfo();
         return;
     }
@@ -843,7 +843,7 @@ window.toggleChapterFilter = function(chapterIndex) {
 
     // Re-render cards and UI
     if (typeof initCards === 'function') initCards();
-    updateUI();
+    typeof updateUI === 'function' && updateUI();
     updateMediaInfo();
 
     // Reset scroll position to top after filtering

@@ -1,16 +1,16 @@
-import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from './modules/subtitle-processor.js';
-import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from './modules/ui-utils.js';
-import { DictManager } from './modules/dict-manager.js';
-import { subtitleSegmenter } from './modules/subtitle-segmenter.js';
-import { OpenListClient } from './modules/openlist-client.js';
-import * as LearningDB from './modules/learning-db.js';
-import * as NetEaseAPI from './modules/netease-api.js';
-import * as QQMusicAPI from './modules/qqmusic-api.js';
-import * as KugouAPI from './modules/kugou-api.js';
-import './shared/wordbook.js';
-import { initSelectionToolbar } from './modules/selection-toolbar.js';
-import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from './shared/constants.js';
-import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from './shared/utils.js';
+import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../modules/subtitle-processor.js';
+import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from '../modules/ui-utils.js';
+import { DictManager } from '../modules/dict-manager.js';
+import { subtitleSegmenter } from '../modules/subtitle-segmenter.js';
+import { OpenListClient } from '../modules/openlist-client.js';
+import * as LearningDB from '../modules/learning-db.js';
+import * as NetEaseAPI from '../modules/netease-api.js';
+import * as QQMusicAPI from '../modules/qqmusic-api.js';
+import * as KugouAPI from '../modules/kugou-api.js';
+import '../shared/wordbook.js';
+import { initSelectionToolbar } from '../modules/selection-toolbar.js';
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from '../shared/constants.js';
+import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from '../shared/utils.js';
 
 // ============================================================
 // Constants (inlined from state.js)

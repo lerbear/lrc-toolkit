@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: Scroll/Highlight(2796-3374) + toggleDrawer/switchTab(3377-3415) + setRepeatFromToolbar(3920-3947) + jumpToSentence(3948-4086) + showKeyboardIndicator(4087-4102) + updateSelectedCard(4103-4231)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: subtitle-render.js (window._renderSubtitleCards), media-engine.js (window.mediaEngine)
+// 依赖: subtitle-render.js (window._renderSubtitleCards), media-engine.js (window.mediaEngine), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN)
 // ============================================================
+
+import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../shared/constants.js';
 
 // DOMAIN: Scroll / Highlight (滚动 / 高亮)
 // ============================================================
@@ -426,7 +428,7 @@ function updateSubtitleHighlight() {
                             // muteBtn listener toggles, but we are setting state directly.
                             // We should probably rely on mediaEngine internal state or update UI manually?
                             // Let's check updateVolumeIcon call.
-                            updateVolumeIcon(mediaEngine.getVolume(), true);
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(mediaEngine.getVolume(), true);
                             if (volumeSlider) volumeSlider.value = 0; // Visual feedback? Or keep value?
                             // If we set value to 0, we lose the previous volume level for restoration!
                             // Better to keep slider at volume level, just show mute icon.
@@ -451,12 +453,12 @@ function updateSubtitleHighlight() {
                         if (lastVolume > 0) {
                             mediaEngine.setVolume(lastVolume);
                             if (volumeSlider) volumeSlider.value = lastVolume;
-                            updateVolumeIcon(lastVolume, false);
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(lastVolume, false);
                         } else {
                             // Fallback
                             mediaEngine.setVolume(0.5);
                             if (volumeSlider) volumeSlider.value = 0.5;
-                            updateVolumeIcon(0.5, false);
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(0.5, false);
                         }
                     }
                 }
@@ -610,7 +612,7 @@ window.toggleDrawer = function (show) {
     }
 }
 // Init Point 6 listeners
-setupSidebarScrollListeners();
+typeof setupSidebarScrollListeners === 'function' && setupSidebarScrollListeners();
 
 // Tab Switching Logic
 window.switchTab = function (tabName, btnElement) {

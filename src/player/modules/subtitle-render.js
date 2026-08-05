@@ -9,6 +9,7 @@
 
 import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../shared/utils.js';
 import { posColors, COLOR_PALETTE } from '../../shared/constants.js';
+import { _log } from '../../shared/state.js';
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
 // ============================================================

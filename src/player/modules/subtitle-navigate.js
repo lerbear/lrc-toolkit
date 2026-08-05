@@ -8,6 +8,7 @@
 // ============================================================
 
 import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../shared/constants.js';
+import { _log } from '../../shared/state.js';
 
 // DOMAIN: Scroll / Highlight (滚动 / 高亮)
 // ============================================================

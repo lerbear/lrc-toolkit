@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: Player/Media(278-281) + YouTube API(282-346) + MediaEngine(347-711) + Player Controls(712-862) + 音量UI(866-896) + PiP设置(900-1271)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppConstants/subtitlesData 裸变量), wordbook.js (window.Wordbook)
+// 依赖: shared/state.js (_log), wordbook.js (window.Wordbook)
 // ============================================================
+
+import { _log } from '../../shared/state.js';
 
 var youtubeApiLoaded = false;
 var youtubeApiCallbacks = [];

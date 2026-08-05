@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: generateOutline(3416-3644) + updateMediaUrlDisplay(3645-3919) + Search Logic(4232-4442) + Chapter(6036-6235)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: media-engine.js (window.mediaEngine), subtitle-render.js (window._renderSubtitleCards)
+// 依赖: shared/state.js (_log), media-engine.js (window.mediaEngine), subtitle-render.js (window._renderSubtitleCards)
 // ============================================================
+
+import { _log } from '../../shared/state.js';
 
 function generateOutline() {
     const container = document.getElementById('outline-container');

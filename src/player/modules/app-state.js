@@ -8,6 +8,7 @@
 // ============================================================
 
 import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../shared/constants.js';
+import { _log } from '../../shared/state.js';
 
 var isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
 window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesContainer），通过 window 挂载

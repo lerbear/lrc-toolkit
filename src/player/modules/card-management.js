@@ -9,6 +9,7 @@
 
 import { formatTime } from '../../shared/utils.js';
 import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../shared/constants.js';
+import { _log } from '../../shared/state.js';
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
 // ============================================================

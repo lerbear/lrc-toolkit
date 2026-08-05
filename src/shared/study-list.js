@@ -1,10 +1,11 @@
 // ============================================================
 // study-list.js - 生词列表模块（从 shared/study-list.js 迁移）
 // ============================================================
-// state 依赖通过 window 全局代理（过渡期）
-// 依赖: state.js (AppState, AppConstants, _log)
+// 依赖: shared/state.js (AppConstants, _log)
 // 依赖: app.js (scrollToCard, escapeRegExp, applySearchFilter, mediaEngine, etc.)
 // ============================================================
+
+import { AppConstants, _log } from './state.js';
 
 const MAX_STUDYLIST_ITEMS = AppConstants.MAX_STUDYLIST_ITEMS;
 const STUDYLIST_BATCH_SIZE = AppConstants.STUDYLIST_BATCH_SIZE;

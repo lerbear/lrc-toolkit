@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: Lazy Loading/Card Management(2074-2795)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppState 裸变量), subtitle-render.js (window._renderSubtitleCards)
+// 依赖: state.js (AppState 裸变量), subtitle-render.js (window._renderSubtitleCards), shared/utils.js (formatTime)
 // ============================================================
+
+import { formatTime } from '../shared/utils.js';
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
 // ============================================================
@@ -578,12 +580,7 @@ function updateCardDOM(lineIndex) {
         }
 }
 
-// 格式化时间
-function formatTime(seconds) {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return mins.toString().padStart(2, "0") + ":" + secs.toString().padStart(2, "0");
-}
+
 
 // 检测用户滚动
 const handleUserScroll = () => {

@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: Subtitle Rendering(1353-1721) + Edit Mode(1722-2073)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (window.mediaEngine)
+// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (window.mediaEngine), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
 // ============================================================
+
+import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../shared/utils.js';
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
 // ============================================================
@@ -302,74 +304,6 @@ const repeatStartEl = document.getElementById("repeat-start");
 const repeatEndEl = document.getElementById("repeat-end");
 
 
-// --- Markdown Helpers ---
-function renderMarkdown(text) {
-    if (!text) return '';
-
-    // 1. Escape HTML (Basic XSS prevention)
-    let html = text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-
-    // 2. Code Blocks (```block```)
-    // Note: We handle this first to avoid parsing internal markdown
-    const codeBlockRegex = /```([\s\S]*?)```/g;
-    const codeBlocks = [];
-    html = html.replace(codeBlockRegex, (match, code) => {
-        codeBlocks.push(code);
-        return `__CODE_BLOCK_${codeBlocks.length - 1}__`;
-    });
-
-    // 3. Inline Code (`code`)
-    const inlineCodeRegex = /`([^`]+)`/g;
-    const inlineCodes = [];
-    html = html.replace(inlineCodeRegex, (match, code) => {
-        inlineCodes.push(code);
-        return `__INLINE_CODE_${inlineCodes.length - 1}__`;
-    });
-
-    // 4. Bold (**text**)
-    html = html.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-
-    // 5. Highlight (==text==)
-    html = html.replace(/==(.*?)==/g, '<mark>$1</mark>');
-
-    // 6. Underline
-    // Handle both __text__ and <u>text</u> (which is escaped to &lt;u&gt;)
-    // Use [\s\S] to match across newlines
-    html = html.replace(/__(.*?)__/g, '<u>$1</u>');
-    html = html.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u>$1</u>');
-
-    // 7. Restore Code
-    html = html.replace(/__INLINE_CODE_(\d+)__/g, (match, index) => {
-        return `<code>${inlineCodes[index]}</code>`;
-    });
-    html = html.replace(/__CODE_BLOCK_(\d+)__/g, (match, index) => {
-        return `<pre><code>${codeBlocks[index]}</code></pre>`;
-    });
-
-    // 8. Line breaks to <br>
-    html = html.replace(/\n/g, '<br>');
-
-    return html;
-}
-
-function insertMarkdownSyntax(textarea, prefix, suffix) {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const text = textarea.value;
-    const before = text.substring(0, start);
-    const selected = text.substring(start, end);
-    const after = text.substring(end);
-
-    textarea.value = before + prefix + selected + suffix + after;
-
-    // Restore selection (wrapping the content)
-    textarea.selectionStart = start + prefix.length;
-    textarea.selectionEnd = end + prefix.length;
-    textarea.focus();
-}
 
 // ---------------------------
 
@@ -719,10 +653,6 @@ function parseAndSaveRubyText(lineIndex, rubyText) {
     }
 }
 
-// 辅助函数：转义正则表达式中的特殊字符
-function escapeRegExp(string) {
-    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $&表示整个匹配的字符串
-}
 
 // 初始化卡片列表
 // 初始化缓存的卡片列表

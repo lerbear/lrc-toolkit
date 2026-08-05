@@ -120,12 +120,7 @@ export function createSubtitleCard(line, lineIndex) {
   return card;
 }
 
-export function formatTime(seconds) {
-  const totalSeconds = Math.floor(seconds);
-  const minutes = Math.floor(totalSeconds / 60);
-  const sec = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-}
+export { formatTime } from '../shared/utils.js';
 
 export function downloadFile(content, filename, mimeType = 'text/plain') {
   const blob = new Blob([content], { type: mimeType });

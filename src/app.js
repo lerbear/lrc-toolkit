@@ -7,7 +7,7 @@ import * as LearningDB from './modules/learning-db.js';
 import * as NetEaseAPI from './modules/netease-api.js';
 import * as QQMusicAPI from './modules/qqmusic-api.js';
 import * as KugouAPI from './modules/kugou-api.js';
-import './modules/wordbook.js';
+import './shared/wordbook.js';
 import { initSelectionToolbar } from './modules/selection-toolbar.js';
 
 // ============================================================

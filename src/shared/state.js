@@ -1,4 +1,4 @@
-const AppState = {
+export const AppState = {
     subtitlesData: [],
     chaptersData: [],
     currentLanguage: 'ja',
@@ -75,7 +75,7 @@ const AppState = {
     pipWindow: null,
 };
 
-const AppConstants = {
+export const AppConstants = {
     BATCH_SIZE: 50,
     MAX_CARDS: 200,
     SCROLL_LOCK_TIME: 2000,
@@ -105,21 +105,6 @@ const AppConstants = {
     ],
 };
 
-const _proxiedKeys = Object.keys(AppState);
-for (const key of _proxiedKeys) {
-    Object.defineProperty(window, key, {
-        get() { return AppState[key]; },
-        set(v) { AppState[key] = v; },
-        configurable: true,
-        enumerable: true,
-    });
-}
-
-window.AppState = AppState;
-window.AppConstants = AppConstants;
-
-const DEBUG = false;
-function _log(...args) { if (DEBUG) console.log('[LRC]', ...args); }
-function _warn(...args) { console.warn('[LRC]', ...args); }
-window._log = _log;
-window._warn = _warn;
+export const DEBUG = false;
+export function _log(...args) { if (DEBUG) console.log('[LRC]', ...args); }
+export function _warn(...args) { console.warn('[LRC]', ...args); }

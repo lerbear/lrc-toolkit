@@ -6,11 +6,8 @@
 // 支持同词多来源折叠、CRUD 操作及 CSV/Anki 导出。
 // ============================================================
 
-(function () {
-    'use strict';
-
-    // ---- 自包含日志函数（不依赖外部） ----
-    const _log = typeof window._log === 'function' ? window._log : ((...args) => { if (false) console.log('[Wordbook]', ...args); });
+// ---- 日志函数来自 window（过渡期，state.js 挂载） ----
+var _log = typeof window._log === 'function' ? window._log : ((...args) => { if (false) console.log('[Wordbook]', ...args); });
 
     // ---- 常量 ----
     const DB_NAME = 'lrc-toolkit-wordbook';
@@ -479,7 +476,7 @@
     // 挂载到 window 并自动初始化
     // ============================================================
 
-    window.Wordbook = {
+    export const Wordbook = {
         init,
         isBookmarked,
         addBookmark,
@@ -557,7 +554,7 @@
     /**
      * 打开单词本模态框
      */
-    window.openWordbookModal = function() {
+    export const openWordbookModal = function() {
         const overlay = document.getElementById('wordbook-modal-overlay');
         if (!overlay) return;
         overlay.classList.add('visible');
@@ -567,7 +564,7 @@
     /**
      * 关闭单词本模态框
      */
-    window.closeWordbookModal = function() {
+    export const closeWordbookModal = function() {
         const overlay = document.getElementById('wordbook-modal-overlay');
         if (overlay) overlay.classList.remove('visible');
     };
@@ -657,7 +654,7 @@
     /**
      * 筛选单词本列表
      */
-    window.filterWordbookList = function() {
+    export const filterWordbookList = function() {
         const searchInput = document.getElementById('wordbook-search-input');
         const typeSelect = document.getElementById('wordbook-filter-type');
         const levelSelect = document.getElementById('wordbook-filter-level');
@@ -672,21 +669,21 @@
     /**
      * 移除单词本中的词条
      */
-    window.removeWordbookItem = async function(word) {
+    export const removeWordbookItem = async function(word) {
         if (!confirm(`确定要移除「${word}」吗？`)) return;
         await removeBookmark(word);
         renderWordbookList();
         updateDashboard();
         // 同步知识点列表
         if (window._syncStudylistBookmarkState) {
-            _syncStudylistBookmarkState(word);
+            window._syncStudylistBookmarkState(word);
         }
     };
 
     /**
      * 导出单词本
      */
-    window.exportWordbook = function(format) {
+    export const exportWordbook = function(format) {
         let content, filename, mimeType;
         if (format === 'csv') {
             content = exportCSV();
@@ -722,4 +719,11 @@
         setTimeout(updateDashboard, 500);
     }
 
-})();
+// === 过渡期 window 挂载（Phase 2-6 保留，Phase 7 删除 shared/ 后移除）===
+// 原因：shared/ 下的 study-list.js / player-app.js 仍以 window.Wordbook 引用。
+window.Wordbook = Wordbook;
+window.openWordbookModal = openWordbookModal;
+window.closeWordbookModal = closeWordbookModal;
+window.filterWordbookList = filterWordbookList;
+window.removeWordbookItem = removeWordbookItem;
+window.exportWordbook = exportWordbook;

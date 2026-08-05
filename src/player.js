@@ -917,10 +917,10 @@ window.fetch = async function(url, options = {}) {
 //    IMPORTANT: Import AFTER fetch intercept is set up, so that
 //    any fetch calls during initialization are intercepted.
 // ============================================================
-import './modules/state.js';
-import './modules/wordbook.js';
-import './modules/subtitle-export.js';
-import './modules/study-list.js';
+import './shared/state.js';
+import './shared/wordbook.js';
+import './shared/subtitle-export.js';
+import './shared/study-list.js';
 import './modules/theme-fullscreen.js';
 import './modules/app-state.js';
 import './modules/speaker-filter.js';

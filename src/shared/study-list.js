@@ -1,6 +1,7 @@
 // ============================================================
-// study-list.js - 生词列表 / 筛选模块
+// study-list.js - 生词列表模块（从 shared/study-list.js 迁移）
 // ============================================================
+// state 依赖通过 window 全局代理（过渡期）
 // 依赖: state.js (AppState, AppConstants, _log)
 // 依赖: app.js (scrollToCard, escapeRegExp, applySearchFilter, mediaEngine, etc.)
 // ============================================================
@@ -39,7 +40,7 @@ function generateStudyList() {
 
         const typeMatch = filterState.type.size === 0 || filterState.type.has(item.vocab_type);
         const levelMatch = filterState.level.size === 0 || filterState.level.has(item.vocab_level);
-        const bookmarkMatch = !filterState.bookmarked || (window.Wordbook && Wordbook.isBookmarked(item.vocab_prototype || item.surface));
+        const bookmarkMatch = !filterState.bookmarked || (window.Wordbook && window.Wordbook.isBookmarked(item.vocab_prototype || item.surface));
 
         if (!typeMatch || !levelMatch) {
             _log(`词汇被过滤: ${item.vocab_prototype || item.surface}, type=${item.vocab_type}, level=${item.vocab_level}, typeMatch=${typeMatch}, levelMatch=${levelMatch}`);
@@ -340,7 +341,7 @@ function setupScrollListener(container) {
     _log('Scroll事件监听器已添加');
 }
 
-window.toggleSearchBox = function (tabName) {
+var toggleSearchBox = function (tabName) {
     const boxId = tabName === 'outline' ? 'outline-search-box' : 'study-search-box';
     const box = document.getElementById(boxId);
     if (box) {
@@ -352,14 +353,14 @@ window.toggleSearchBox = function (tabName) {
     }
 };
 
-window.toggleFilterSection = function () {
+var toggleFilterSection = function () {
     const section = document.querySelector('.filter-section');
     if (section) {
         section.classList.toggle('open');
     }
 };
 
-window.toggleFocusMode = function (btn, tabName) {
+var toggleFocusMode = function (btn, tabName) {
     focusState[tabName] = !focusState[tabName];
     if (focusState[tabName]) {
         btn.classList.add('active');
@@ -544,7 +545,7 @@ function initSearchSuggestions() {
     });
 }
 
-const originalToggleFilterItem = window.toggleFilterItem;
+const originalToggleFilterItem = toggleFilterItem;
 window.toggleFilterItem = function(filterType, value) {
     originalToggleFilterItem(filterType, value);
     setTimeout(() => {
@@ -555,7 +556,7 @@ window.toggleFilterItem = function(filterType, value) {
     }, 100);
 };
 
-const originalToggleFilterAll = window.toggleFilterAll;
+const originalToggleFilterAll = toggleFilterAll;
 window.toggleFilterAll = function(filterType) {
     originalToggleFilterAll(filterType);
     setTimeout(() => {
@@ -654,7 +655,7 @@ function toggleFilterItem(category, item) {
     renderFilters();
 }
 
-window.syncFocusScroll = function () {
+var syncFocusScroll = function () {
     if (userScrollingSidebar) return;
 
     const activeTab = document.querySelector('.tab-content.active');
@@ -715,14 +716,14 @@ window.renderFilters = renderFilters;
 /**
  * 切换知识点列表项的收藏状态
  */
-window.toggleStudyBookmark = async function(btn, word) {
+var toggleStudyBookmark = async function(btn, word) {
     if (!window.Wordbook) return;
 
-    const isBookmarked = Wordbook.isBookmarked(word);
+    const isBookmarked = window.Wordbook.isBookmarked(word);
     const svg = btn.querySelector('svg');
 
     if (isBookmarked) {
-        await Wordbook.removeBookmark(word);
+        await window.Wordbook.removeBookmark(word);
         btn.classList.remove('bookmarked');
         svg.setAttribute('fill', 'none');
         btn.title = '收藏';
@@ -734,7 +735,7 @@ window.toggleStudyBookmark = async function(btn, word) {
         const mediaTitle = document.getElementById('media-title')?.textContent || '';
         const mediaType = _detectMediaType();
 
-        await Wordbook.addBookmark(
+        await window.Wordbook.addBookmark(
             {
                 word: item.vocab_prototype || item.surface,
                 surface: item.surface || item.vocab_orig_text || '',
@@ -779,7 +780,7 @@ function _detectMediaType() {
 /**
  * 切换"已收藏"筛选
  */
-window.toggleBookmarkFilter = function() {
+var toggleBookmarkFilter = function() {
     filterState.bookmarked = !filterState.bookmarked;
     renderFilters();
 };
@@ -791,7 +792,7 @@ document.addEventListener('wordbook:changed', () => {
     studyItems.forEach(btn => {
         const word = btn.getAttribute('data-word');
         if (!word) return;
-        const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+        const isNowBookmarked = window.Wordbook && window.Wordbook.isBookmarked(word);
         const svg = btn.querySelector('svg');
         if (isNowBookmarked) {
             btn.classList.add('bookmarked');
@@ -804,3 +805,11 @@ document.addEventListener('wordbook:changed', () => {
         }
     });
 });
+// === 过渡期 window 挂载（Phase 4-6 保留，Phase 7 删除 shared/ 后移除）===
+window.toggleSearchBox = toggleSearchBox;
+window.toggleFilterSection = toggleFilterSection;
+window.toggleFocusMode = toggleFocusMode;
+window.syncFocusScroll = syncFocusScroll;
+window.toggleStudyBookmark = toggleStudyBookmark;
+window.toggleBookmarkFilter = toggleBookmarkFilter;
+window.renderStudyListBatch = renderStudyListBatch;

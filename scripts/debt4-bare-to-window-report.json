@@ -1,0 +1,2202 @@
+{
+  "records": [
+    {
+      "file": "src/player/modules/app-state.js",
+      "line": 120,
+      "name": "_initAfterDataLoaded",
+      "original": "_initAfterDataLoaded",
+      "replaced": "window._initAfterDataLoaded"
+    },
+    {
+      "file": "src/player/modules/app-state.js",
+      "line": 136,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/app-state.js",
+      "line": 138,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/app-state.js",
+      "line": 139,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/app-state.js",
+      "line": 140,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 629,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 19,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 23,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 53,
+      "name": "isInFilteredChapter",
+      "original": "isInFilteredChapter",
+      "replaced": "window.isInFilteredChapter"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 48,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 48,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 79,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 107,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 111,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 133,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 151,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 199,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 204,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 204,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 205,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 206,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 225,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 316,
+      "name": "scrollToCard",
+      "original": "scrollToCard",
+      "replaced": "window.scrollToCard"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 317,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 317,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 272,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 273,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 318,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 319,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 329,
+      "name": "showTooltip",
+      "original": "showTooltip",
+      "replaced": "window.showTooltip"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 330,
+      "name": "highlightSameWords",
+      "original": "highlightSameWords",
+      "replaced": "window.highlightSameWords"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 337,
+      "name": "hideTooltip",
+      "original": "hideTooltip",
+      "replaced": "window.hideTooltip"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 338,
+      "name": "highlightSameWords",
+      "original": "highlightSameWords",
+      "replaced": "window.highlightSameWords"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 346,
+      "name": "toggleEditMode",
+      "original": "toggleEditMode",
+      "replaced": "window.toggleEditMode"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 609,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 611,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 615,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 619,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 623,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 630,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 645,
+      "name": "repeatBtn",
+      "original": "repeatBtn",
+      "replaced": "window.repeatBtn"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 654,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 655,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 656,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 701,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 703,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/card-management.js",
+      "line": 706,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 74,
+      "name": "syncPiPBodyClasses",
+      "original": "syncPiPBodyClasses",
+      "replaced": "window.syncPiPBodyClasses"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 74,
+      "name": "syncPiPBodyClasses",
+      "original": "syncPiPBodyClasses",
+      "replaced": "window.syncPiPBodyClasses"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 445,
+      "name": "renderCCOverlay",
+      "original": "renderCCOverlay",
+      "replaced": "window.renderCCOverlay"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 447,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 447,
+      "name": "updateCCOverlayContent",
+      "original": "updateCCOverlayContent",
+      "replaced": "window.updateCCOverlayContent"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 447,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 448,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 448,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 454,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 454,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 809,
+      "name": "showTooltip",
+      "original": "showTooltip",
+      "replaced": "window.showTooltip"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 810,
+      "name": "highlightSameWords",
+      "original": "highlightSameWords",
+      "replaced": "window.highlightSameWords"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 813,
+      "name": "hideTooltip",
+      "original": "hideTooltip",
+      "replaced": "window.hideTooltip"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 814,
+      "name": "highlightSameWords",
+      "original": "highlightSameWords",
+      "replaced": "window.highlightSameWords"
+    },
+    {
+      "file": "src/player/modules/cc-overlay.js",
+      "line": 898,
+      "name": "stageElement",
+      "original": "stageElement",
+      "replaced": "window.stageElement"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 115,
+      "name": "renderCCOverlay",
+      "original": "renderCCOverlay",
+      "replaced": "window.renderCCOverlay"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 115,
+      "name": "renderCCOverlay",
+      "original": "renderCCOverlay",
+      "replaced": "window.renderCCOverlay"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 227,
+      "name": "updateMediaUrlDisplay",
+      "original": "updateMediaUrlDisplay",
+      "replaced": "window.updateMediaUrlDisplay"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 227,
+      "name": "updateMediaUrlDisplay",
+      "original": "updateMediaUrlDisplay",
+      "replaced": "window.updateMediaUrlDisplay"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 150,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 171,
+      "name": "handleMediaEnded",
+      "original": "handleMediaEnded",
+      "replaced": "window.handleMediaEnded"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 194,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 194,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 203,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 203,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 278,
+      "name": "handleMediaEnded",
+      "original": "handleMediaEnded",
+      "replaced": "window.handleMediaEnded"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 243,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 256,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 263,
+      "name": "updateSubtitleHighlight",
+      "original": "updateSubtitleHighlight",
+      "replaced": "window.updateSubtitleHighlight"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 264,
+      "name": "updateCCOverlayContent",
+      "original": "updateCCOverlayContent",
+      "replaced": "window.updateCCOverlayContent"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 264,
+      "name": "updateCCOverlayContent",
+      "original": "updateCCOverlayContent",
+      "replaced": "window.updateCCOverlayContent"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 265,
+      "name": "updateChapterStatus",
+      "original": "updateChapterStatus",
+      "replaced": "window.updateChapterStatus"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 265,
+      "name": "updateChapterStatus",
+      "original": "updateChapterStatus",
+      "replaced": "window.updateChapterStatus"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 286,
+      "name": "updateSubtitleHighlight",
+      "original": "updateSubtitleHighlight",
+      "replaced": "window.updateSubtitleHighlight"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 287,
+      "name": "updateCCOverlayContent",
+      "original": "updateCCOverlayContent",
+      "replaced": "window.updateCCOverlayContent"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 287,
+      "name": "updateCCOverlayContent",
+      "original": "updateCCOverlayContent",
+      "replaced": "window.updateCCOverlayContent"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 288,
+      "name": "updateChapterStatus",
+      "original": "updateChapterStatus",
+      "replaced": "window.updateChapterStatus"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 288,
+      "name": "updateChapterStatus",
+      "original": "updateChapterStatus",
+      "replaced": "window.updateChapterStatus"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 314,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 314,
+      "name": "updateResizeHandleVisibility",
+      "original": "updateResizeHandleVisibility",
+      "replaced": "window.updateResizeHandleVisibility"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 492,
+      "name": "mapFilteredToGlobalTime",
+      "original": "mapFilteredToGlobalTime",
+      "replaced": "window.mapFilteredToGlobalTime"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 494,
+      "name": "formatTime",
+      "original": "formatTime",
+      "replaced": "window.formatTime"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 503,
+      "name": "updateSubtitleHighlight",
+      "original": "updateSubtitleHighlight",
+      "replaced": "window.updateSubtitleHighlight"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 526,
+      "name": "mapGlobalToFilteredProgress",
+      "original": "mapGlobalToFilteredProgress",
+      "replaced": "window.mapGlobalToFilteredProgress"
+    },
+    {
+      "file": "src/player/modules/media-engine.js",
+      "line": 533,
+      "name": "formatTime",
+      "original": "formatTime",
+      "replaced": "window.formatTime"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 86,
+      "name": "importFileBtn",
+      "original": "importFileBtn",
+      "replaced": "window.importFileBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 93,
+      "name": "mediaFileInput",
+      "original": "mediaFileInput",
+      "replaced": "window.mediaFileInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 113,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 134,
+      "name": "resetMediaBtn",
+      "original": "resetMediaBtn",
+      "replaced": "window.resetMediaBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 177,
+      "name": "saveDefaultMediaBtn",
+      "original": "saveDefaultMediaBtn",
+      "replaced": "window.saveDefaultMediaBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 513,
+      "name": "repeatBtn",
+      "original": "repeatBtn",
+      "replaced": "window.repeatBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 916,
+      "name": "initApp",
+      "original": "initApp",
+      "replaced": "window.initApp"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 916,
+      "name": "initApp",
+      "original": "initApp",
+      "replaced": "window.initApp"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 44,
+      "name": "scrollToCard",
+      "original": "scrollToCard",
+      "replaced": "window.scrollToCard"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 60,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 61,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 64,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 65,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 87,
+      "name": "importFileBtn",
+      "original": "importFileBtn",
+      "replaced": "window.importFileBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 88,
+      "name": "mediaFileInput",
+      "original": "mediaFileInput",
+      "replaced": "window.mediaFileInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 94,
+      "name": "mediaFileInput",
+      "original": "mediaFileInput",
+      "replaced": "window.mediaFileInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 98,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 106,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 107,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 99,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 100,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 114,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 116,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 127,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 135,
+      "name": "resetMediaBtn",
+      "original": "resetMediaBtn",
+      "replaced": "window.resetMediaBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 148,
+      "name": "mediaFileInput",
+      "original": "mediaFileInput",
+      "replaced": "window.mediaFileInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 153,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 164,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 165,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 166,
+      "name": "mediaFileInput",
+      "original": "mediaFileInput",
+      "replaced": "window.mediaFileInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 154,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 155,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 178,
+      "name": "saveDefaultMediaBtn",
+      "original": "saveDefaultMediaBtn",
+      "replaced": "window.saveDefaultMediaBtn"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 179,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 186,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 186,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 204,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 187,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 190,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 195,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 205,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 206,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 243,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 245,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 274,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 246,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 247,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 256,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 258,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 259,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 275,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 276,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 277,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 277,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 280,
+      "name": "mediaUrlInput",
+      "original": "mediaUrlInput",
+      "replaced": "window.mediaUrlInput"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 280,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 293,
+      "name": "setPlaybackRate",
+      "original": "setPlaybackRate",
+      "replaced": "window.setPlaybackRate"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 293,
+      "name": "setPlaybackRate",
+      "original": "setPlaybackRate",
+      "replaced": "window.setPlaybackRate"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 308,
+      "name": "setPlaybackRate",
+      "original": "setPlaybackRate",
+      "replaced": "window.setPlaybackRate"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 308,
+      "name": "setPlaybackRate",
+      "original": "setPlaybackRate",
+      "replaced": "window.setPlaybackRate"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 514,
+      "name": "toggleRepeatMode",
+      "original": "toggleRepeatMode",
+      "replaced": "window.toggleRepeatMode"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 695,
+      "name": "toggleDrawer",
+      "original": "toggleDrawer",
+      "replaced": "window.toggleDrawer"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 707,
+      "name": "switchTab",
+      "original": "switchTab",
+      "replaced": "window.switchTab"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 806,
+      "name": "clearAllHighlights",
+      "original": "clearAllHighlights",
+      "replaced": "window.clearAllHighlights"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 808,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 808,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 809,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 809,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 810,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 840,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 840,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 845,
+      "name": "clearAllHighlights",
+      "original": "clearAllHighlights",
+      "replaced": "window.clearAllHighlights"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 848,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 848,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 849,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 849,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 850,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 853,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 826,
+      "name": "clearAllHighlights",
+      "original": "clearAllHighlights",
+      "replaced": "window.clearAllHighlights"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 828,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 828,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 829,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 829,
+      "name": "updateUI",
+      "original": "updateUI",
+      "replaced": "window.updateUI"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 830,
+      "name": "updateMediaInfo",
+      "original": "updateMediaInfo",
+      "replaced": "window.updateMediaInfo"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 841,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 855,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 868,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 868,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 873,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 873,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 893,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 893,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 898,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 898,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 920,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 920,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 921,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/search-outline.js",
+      "line": 922,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/speaker-filter.js",
+      "line": 365,
+      "name": "toggleChapterFilter",
+      "original": "toggleChapterFilter",
+      "replaced": "window.toggleChapterFilter"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 585,
+      "name": "moreBtn",
+      "original": "moreBtn",
+      "replaced": "window.moreBtn"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 617,
+      "name": "setupSidebarScrollListeners",
+      "original": "setupSidebarScrollListeners",
+      "replaced": "window.setupSidebarScrollListeners"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 617,
+      "name": "setupSidebarScrollListeners",
+      "original": "setupSidebarScrollListeners",
+      "replaced": "window.setupSidebarScrollListeners"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 17,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 24,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 28,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 34,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 57,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 127,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 140,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 186,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 64,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 70,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 80,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 111,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 117,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 118,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 178,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 222,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 224,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 254,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 307,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 297,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 298,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 342,
+      "name": "isInFilteredChapter",
+      "original": "isInFilteredChapter",
+      "replaced": "window.isInFilteredChapter"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 390,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 497,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 497,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 421,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 422,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 429,
+      "name": "muteBtn",
+      "original": "muteBtn",
+      "replaced": "window.muteBtn"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 433,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 433,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 433,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 434,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 434,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 444,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 444,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 451,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 456,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 457,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 457,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 458,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 458,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 461,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 462,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 462,
+      "name": "volumeSlider",
+      "original": "volumeSlider",
+      "replaced": "window.volumeSlider"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 463,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 463,
+      "name": "updateVolumeIcon",
+      "original": "updateVolumeIcon",
+      "replaced": "window.updateVolumeIcon"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 537,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 549,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 552,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 553,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 564,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 565,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 569,
+      "name": "formatTime",
+      "original": "formatTime",
+      "replaced": "window.formatTime"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 571,
+      "name": "formatTime",
+      "original": "formatTime",
+      "replaced": "window.formatTime"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 586,
+      "name": "moreBtn",
+      "original": "moreBtn",
+      "replaced": "window.moreBtn"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 587,
+      "name": "toggleDrawer",
+      "original": "toggleDrawer",
+      "replaced": "window.toggleDrawer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 601,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 602,
+      "name": "drawerOverlay",
+      "original": "drawerOverlay",
+      "replaced": "window.drawerOverlay"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 612,
+      "name": "drawerPanel",
+      "original": "drawerPanel",
+      "replaced": "window.drawerPanel"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 613,
+      "name": "drawerOverlay",
+      "original": "drawerOverlay",
+      "replaced": "window.drawerOverlay"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 652,
+      "name": "setRepeatInterval",
+      "original": "setRepeatInterval",
+      "replaced": "window.setRepeatInterval"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 637,
+      "name": "repeatBtn",
+      "original": "repeatBtn",
+      "replaced": "window.repeatBtn"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 637,
+      "name": "repeatBtn",
+      "original": "repeatBtn",
+      "replaced": "window.repeatBtn"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 649,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 663,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 664,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 667,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 750,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 694,
+      "name": "isInFilteredChapter",
+      "original": "isInFilteredChapter",
+      "replaced": "window.isInFilteredChapter"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 767,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 827,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 829,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 844,
+      "name": "toggleEditMode",
+      "original": "toggleEditMode",
+      "replaced": "window.toggleEditMode"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 856,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 863,
+      "name": "initCards",
+      "original": "initCards",
+      "replaced": "window.initCards"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 925,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 936,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 882,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 883,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 886,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 904,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 905,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 908,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 926,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 927,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 937,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 938,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-navigate.js",
+      "line": 939,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 149,
+      "name": "initGlobalScrollListeners",
+      "original": "initGlobalScrollListeners",
+      "replaced": "window.initGlobalScrollListeners"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 150,
+      "name": "generateOutline",
+      "original": "generateOutline",
+      "replaced": "window.generateOutline"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 153,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 158,
+      "name": "initSubtitles",
+      "original": "initSubtitles",
+      "replaced": "window.initSubtitles"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 159,
+      "name": "initSpeakerFilter",
+      "original": "initSpeakerFilter",
+      "replaced": "window.initSpeakerFilter"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 162,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 166,
+      "name": "bindGlobalCCSettings",
+      "original": "bindGlobalCCSettings",
+      "replaced": "window.bindGlobalCCSettings"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 167,
+      "name": "initPiPSettings",
+      "original": "initPiPSettings",
+      "replaced": "window.initPiPSettings"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 167,
+      "name": "initPiPSettings",
+      "original": "initPiPSettings",
+      "replaced": "window.initPiPSettings"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 349,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 324,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 332,
+      "name": "subtitlesContainer",
+      "original": "subtitlesContainer",
+      "replaced": "window.subtitlesContainer"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 350,
+      "name": "mediaEngine",
+      "original": "mediaEngine",
+      "replaced": "window.mediaEngine"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 435,
+      "name": "TIMING",
+      "original": "TIMING",
+      "replaced": "window.TIMING"
+    },
+    {
+      "file": "src/player/modules/subtitle-render.js",
+      "line": 590,
+      "name": "updateCardDOM",
+      "original": "updateCardDOM",
+      "replaced": "window.updateCardDOM"
+    },
+    {
+      "file": "src/player/modules/theme-fullscreen.js",
+      "line": 88,
+      "name": "setCCOverlayPosition",
+      "original": "setCCOverlayPosition",
+      "replaced": "window.setCCOverlayPosition"
+    },
+    {
+      "file": "src/player/modules/theme-fullscreen.js",
+      "line": 93,
+      "name": "setCCOverlayPosition",
+      "original": "setCCOverlayPosition",
+      "replaced": "window.setCCOverlayPosition"
+    },
+    {
+      "file": "src/player/modules/theme-fullscreen.js",
+      "line": 101,
+      "name": "updateCCPositionForControls",
+      "original": "updateCCPositionForControls",
+      "replaced": "window.updateCCPositionForControls"
+    },
+    {
+      "file": "src/player/modules/theme-fullscreen.js",
+      "line": 105,
+      "name": "updateCCPositionForControls",
+      "original": "updateCCPositionForControls",
+      "replaced": "window.updateCCPositionForControls"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 114,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 121,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 87,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 88,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 91,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 101,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 102,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 95,
+      "name": "toggleTooltipBookmark",
+      "original": "toggleTooltipBookmark",
+      "replaced": "window.toggleTooltipBookmark"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 108,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/player/modules/tooltip-bookmark.js",
+      "line": 136,
+      "name": "tooltip",
+      "original": "tooltip",
+      "replaced": "window.tooltip"
+    },
+    {
+      "file": "src/shared/study-list.js",
+      "line": 152,
+      "name": "applySearchFilter",
+      "original": "applySearchFilter",
+      "replaced": "window.applySearchFilter"
+    },
+    {
+      "file": "src/shared/study-list.js",
+      "line": 173,
+      "name": "escapeRegExp",
+      "original": "escapeRegExp",
+      "replaced": "window.escapeRegExp"
+    },
+    {
+      "file": "src/shared/study-list.js",
+      "line": 250,
+      "name": "scrollToCard",
+      "original": "scrollToCard",
+      "replaced": "window.scrollToCard"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // search-outline.js — 大纲 / 搜索 / 媒体URL / 章节
 // ============================================================
@@ -7,14 +8,14 @@
 // 依赖: shared/state.js (_log), media-engine.js (window.mediaEngine), subtitle-render.js (window._renderSubtitleCards)
 // ============================================================
 
-import { _log } from '../../shared/state.js';
+
 
 function generateOutline() {
     const container = document.getElementById('outline-container');
     if (!container) return;
     container.innerHTML = '';
 
-    subtitlesData.forEach((line, index) => {
+    AppState.subtitlesData.forEach((line, index) => {
         const item = document.createElement('div');
         item.className = 'outline-item';
         item.id = `outline-line-${index}`;
@@ -25,12 +26,12 @@ function generateOutline() {
 
             // In filter mode, find the correct index in filtered cards
             let scrollIndex = index;
-            if (filteredChapterIndex >= 0) {
+            if (AppState.filteredChapterIndex >= 0) {
                 // Find the card in cachedCards that matches the line's timestamp
-                const line = subtitlesData[index];
+                const line = AppState.subtitlesData[index];
                 if (line) {
-                    for (let i = 0; i < cachedCards.length; i++) {
-                        const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));
+                    for (let i = 0; i < AppState.cachedCards.length; i++) {
+                        const cardTime = parseInt(AppState.cachedCards[i].getAttribute('data-timestamp'));
                         if (cardTime === line.timestamp) {
                             scrollIndex = i;
                             break;
@@ -40,11 +41,11 @@ function generateOutline() {
             }
 
             // 1. Always scroll to card (Feedback)
-            scrollToCard(scrollIndex, true);
+            window.scrollToCard(scrollIndex, true);
 
             // Flash Highlight Effect
-            if (cachedCards[scrollIndex]) {
-                const card = cachedCards[scrollIndex];
+            if (AppState.cachedCards[scrollIndex]) {
+                const card = AppState.cachedCards[scrollIndex];
                 // Remove class if it exists to restart animation
                 card.classList.remove('highlight-flash');
                 void card.offsetWidth; // Trigger reflow
@@ -56,12 +57,12 @@ function generateOutline() {
             }
 
             // 2. Play media if available
-            if (mediaEngine.hasMedia()) {
-                const duration = mediaEngine.getDuration();
+            if (window.mediaEngine.hasMedia()) {
+                const duration = window.mediaEngine.getDuration();
                 // Check valid duration
                 if (duration > 0) {
-                    mediaEngine.setCurrentTime(line.timestamp / 1000);
-                    mediaEngine.play();
+                    window.mediaEngine.setCurrentTime(line.timestamp / 1000);
+                    window.mediaEngine.play();
                 }
             }
         };
@@ -82,37 +83,37 @@ function generateOutline() {
 
 
 // 导入媒体文件按钮点击事件
-if (importFileBtn) {
-    importFileBtn.addEventListener("click", function () {
-        mediaFileInput.click();
+if (window.importFileBtn) {
+    window.importFileBtn.addEventListener("click", function () {
+        window.mediaFileInput.click();
     });
 }
 
 // 媒体文件选择事件
-if (mediaFileInput) {
-    mediaFileInput.addEventListener("change", function (e) {
+if (window.mediaFileInput) {
+    window.mediaFileInput.addEventListener("change", function (e) {
         const file = e.target.files[0];
         if (file) {
             // 释放旧的 Blob URL（避免内存泄漏）
-            if (mediaEngine.currentBlobUrl) {
-                URL.revokeObjectURL(mediaEngine.currentBlobUrl);
-                mediaEngine.currentBlobUrl = null;
+            if (window.mediaEngine.currentBlobUrl) {
+                URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
+                window.mediaEngine.currentBlobUrl = null;
                 _log("已释放旧的 Blob URL，内存已回收");
             }
             
             // 使用 Blob URL 替代 Base64（性能更好）
             const blobUrl = URL.createObjectURL(file);
-            mediaEngine.currentBlobUrl = blobUrl;
-            mediaEngine.loadMedia(blobUrl, file.name, file);
+            window.mediaEngine.currentBlobUrl = blobUrl;
+            window.mediaEngine.loadMedia(blobUrl, file.name, file);
         }
     });
 }
 
 // URL输入框回车键事件
-if (mediaUrlInput) {
-    mediaUrlInput.addEventListener("keypress", function (e) {
+if (window.mediaUrlInput) {
+    window.mediaUrlInput.addEventListener("keypress", function (e) {
         if (e.key === "Enter") {
-            let url = mediaUrlInput.value.trim();
+            let url = window.mediaUrlInput.value.trim();
             if (url) {
                 // 检测是否是YouTube链接
                 const isYouTube = /youtu\.be|youtube\.com/i.test(url);
@@ -123,15 +124,15 @@ if (mediaUrlInput) {
                 }
 
                 // URL导入时，没有file对象，第三个参数传递null
-                mediaEngine.loadMedia(url, url, null);
+                window.mediaEngine.loadMedia(url, url, null);
             }
         }
     });
 }
 
 // 刷新按钮点击事件 - 重置为默认媒体（不自动播放）
-if (resetMediaBtn) {
-    resetMediaBtn.addEventListener("click", function () {
+if (window.resetMediaBtn) {
+    window.resetMediaBtn.addEventListener("click", function () {
         const mediaInfoElement = document.getElementById("media-info");
         if (mediaInfoElement) {
             try {
@@ -144,14 +145,14 @@ if (resetMediaBtn) {
                     // 默认是导入的文件，需要用户重新导入
                     const fileName = localStorage.getItem('default_file_name') || '未知文件';
                     alert(`默认媒体已设置为 "${fileName}"。\n请重新导入该文件。`);
-                    mediaFileInput.click();
+                    window.mediaFileInput.click();
                 } else {
                     // 默认是原始文件
                     if (mediaInfo && mediaInfo.default_media_src) {
                         // 释放当前的 Blob URL
-                        if (mediaEngine.currentBlobUrl) {
-                            URL.revokeObjectURL(mediaEngine.currentBlobUrl);
-                            mediaEngine.currentBlobUrl = null;
+                        if (window.mediaEngine.currentBlobUrl) {
+                            URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
+                            window.mediaEngine.currentBlobUrl = null;
                             _log("刷新时释放 Blob URL");
                         }
                         
@@ -160,9 +161,9 @@ if (resetMediaBtn) {
                             titleNoExt = mediaInfo.subtitle_filename.replace(/\.[^/.]+$/, "");
                         }
                         _log('Resetting to default media:', mediaInfo.default_media_src);
-                        mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
-                        mediaUrlInput.value = "";
-                        mediaFileInput.value = "";
+                        window.mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
+                        window.mediaUrlInput.value = "";
+                        window.mediaFileInput.value = "";
                     }
                 }
             } catch (e) {
@@ -173,25 +174,25 @@ if (resetMediaBtn) {
 }
 
 // 覆盖按钮点击事件 - 将当前媒体保存为默认媒体
-if (saveDefaultMediaBtn) {
-    saveDefaultMediaBtn.addEventListener("click", function () {
-        if (!mediaEngine.currentUrl) {
+if (window.saveDefaultMediaBtn) {
+    window.saveDefaultMediaBtn.addEventListener("click", function () {
+        if (!window.mediaEngine.currentUrl) {
             alert("没有加载任何媒体！");
             return;
         }
 
         // 获取当前媒体文件名
         let filename = "媒体";
-        if (mediaEngine.currentFile && mediaEngine.currentFile.name) {
-            filename = mediaEngine.currentFile.name;
+        if (window.mediaEngine.currentFile && window.mediaEngine.currentFile.name) {
+            filename = window.mediaEngine.currentFile.name;
         } else {
             // 从URL中提取文件名
-            const urlParts = mediaEngine.currentUrl.split('/');
+            const urlParts = window.mediaEngine.currentUrl.split('/');
             const lastPart = urlParts[urlParts.length - 1];
             if (lastPart && lastPart.includes('.')) {
                 filename = lastPart;
             } else {
-                filename = mediaEngine.mediaTitle;
+                filename = window.mediaEngine.mediaTitle;
             }
         }
 
@@ -200,9 +201,9 @@ if (saveDefaultMediaBtn) {
         localStorage.setItem('default_file_name', filename);
         
         // 释放当前的 Blob URL（避免内存泄漏）
-        if (mediaEngine.currentBlobUrl) {
-            URL.revokeObjectURL(mediaEngine.currentBlobUrl);
-            mediaEngine.currentBlobUrl = null;
+        if (window.mediaEngine.currentBlobUrl) {
+            URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
+            window.mediaEngine.currentBlobUrl = null;
             _log("覆盖时释放 Blob URL");
         }
         
@@ -239,11 +240,11 @@ if (saveDefaultMediaBtn) {
 
 // 更新URL输入框显示
 function updateMediaUrlDisplay() {
-    if (!mediaUrlInput) return; // Guard clause
+    if (!window.mediaUrlInput) return; // Guard clause
 
-    if (!mediaEngine.currentUrl) {
-        mediaUrlInput.value = "";
-        mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
+    if (!window.mediaEngine.currentUrl) {
+        window.mediaUrlInput.value = "";
+        window.mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
         return;
     }
 
@@ -252,10 +253,10 @@ function updateMediaUrlDisplay() {
     if (mediaInfoElement) {
         try {
             const mediaInfo = JSON.parse(mediaInfoElement.textContent);
-            if (mediaInfo.default_media_src && mediaEngine.currentUrl === mediaInfo.default_media_src) {
+            if (mediaInfo.default_media_src && window.mediaEngine.currentUrl === mediaInfo.default_media_src) {
                 // 是相对路径，只显示文件名
-                mediaUrlInput.value = mediaInfo.default_media_src;
-                mediaUrlInput.placeholder = "当前使用相对路径";
+                window.mediaUrlInput.value = mediaInfo.default_media_src;
+                window.mediaUrlInput.placeholder = "当前使用相对路径";
                 return;
             }
         } catch (e) {
@@ -270,13 +271,13 @@ function updateMediaUrlDisplay() {
     // For local files, currentUrl is blob:..., which isn't useful to show.
     // Let's check logic:
 
-    if (mediaEngine.currentUrl.startsWith('blob:')) {
-        if (mediaEngine.currentFile) {
-            mediaUrlInput.value = ""; // Don't show blob URL
-            mediaUrlInput.placeholder = "已加载本地文件: " + mediaEngine.currentFile.name;
+    if (window.mediaEngine.currentUrl.startsWith('blob:')) {
+        if (window.mediaEngine.currentFile) {
+            window.mediaUrlInput.value = ""; // Don't show blob URL
+            window.mediaUrlInput.placeholder = "已加载本地文件: " + window.mediaEngine.currentFile.name;
         }
     } else {
-        mediaUrlInput.value = mediaEngine.currentUrl;
+        window.mediaUrlInput.value = window.mediaEngine.currentUrl;
     }
 }
 
@@ -289,7 +290,7 @@ const speedVal = document.getElementById('speed-val');
 if (speedSlider) {
     speedSlider.addEventListener('input', function () {
         const val = parseFloat(this.value);
-        typeof setPlaybackRate === 'function' && setPlaybackRate(val);
+        typeof window.setPlaybackRate === 'function' && window.setPlaybackRate(val);
         // Update value display
         if (speedVal) {
             speedVal.textContent = val.toFixed(1) + 'x';
@@ -304,7 +305,7 @@ if (resetSpeedBtn) {
         e.stopPropagation(); // Prevent popup from closing
         if (speedSlider) {
             speedSlider.value = 1.0;
-            typeof setPlaybackRate === 'function' && setPlaybackRate(1.0);
+            typeof window.setPlaybackRate === 'function' && window.setPlaybackRate(1.0);
             if (speedVal) {
                 speedVal.textContent = '1.0x';
             }
@@ -509,8 +510,8 @@ if (resetStyleBtn) {
 }
 
 // 开启/关闭复读模式按钮点击事件
-repeatBtn.addEventListener("click", function () {
-    toggleRepeatMode();
+window.repeatBtn.addEventListener("click", function () {
+    window.toggleRepeatMode();
 });
 
 
@@ -555,7 +556,7 @@ if (outlineSearchInput) {
 if (studySearchInput) {
     studySearchInput.addEventListener('input', (e) => {
         const query = e.target.value.toLowerCase();
-        currentSearchQuery = query;
+        AppState.currentSearchQuery = query;
         const container = document.getElementById('study-list');
         if (!container) return;
 
@@ -563,7 +564,7 @@ if (studySearchInput) {
 
         if (!query) {
             // 搜索框为空时，显示所有已渲染的元素，恢复DOM回收
-            isSearching = false;
+            AppState.isSearching = false;
             items.forEach(item => {
                 item.style.display = '';
                 item.classList.remove('hidden');
@@ -572,15 +573,15 @@ if (studySearchInput) {
         }
 
         // 标记为搜索模式，禁用DOM回收
-        isSearching = true;
+        AppState.isSearching = true;
 
         // 在完整数据中查找所有匹配项的位置
         // 分为两组：精确匹配和包含匹配
         const exactMatches = [];
         const partialMatches = [];
         
-        for (let i = 0; i < studylistFilteredItems.length; i++) {
-            const item = studylistFilteredItems[i];
+        for (let i = 0; i < AppState.studylistFilteredItems.length; i++) {
+            const item = AppState.studylistFilteredItems[i];
             const vocabText = (item.vocab_prototype || item.surface || '').toLowerCase();
             
             if (vocabText === query) {
@@ -595,7 +596,7 @@ if (studySearchInput) {
 
         if (matchIndices.length === 0) {
             // 没有匹配项，隐藏所有元素，恢复DOM回收
-            isSearching = false;
+            AppState.isSearching = false;
             items.forEach(item => {
                 item.style.display = 'none';
                 item.classList.add('hidden');
@@ -609,8 +610,8 @@ if (studySearchInput) {
 
         // 持续渲染直到覆盖所有匹配项
         function renderUntilAllMatched() {
-            if (studylistRenderedCount <= lastMatchIndex && studylistRenderedCount < studylistFilteredItems.length) {
-                renderStudyListBatch(container);
+            if (AppState.studylistRenderedCount <= lastMatchIndex && AppState.studylistRenderedCount < AppState.studylistFilteredItems.length) {
+                window.renderStudyListBatch(container);
                 // 等待DOM更新后继续
                 setTimeout(renderUntilAllMatched, 10);
             } else {
@@ -634,7 +635,7 @@ function applySearchFilter(container, query, matchIndices = null) {
     const matchedLineIndices = matchIndices ? new Set() : null;
     if (matchIndices) {
         matchIndices.forEach(idx => {
-            const item = studylistFilteredItems[idx];
+            const item = AppState.studylistFilteredItems[idx];
             if (item && item.lineIdx !== undefined) {
                 matchedLineIndices.add(item.lineIdx);
             }
@@ -682,7 +683,7 @@ function applySearchFilter(container, query, matchIndices = null) {
     _log(`搜索 "${query}": 匹配${matchedLineIndices ? matchedLineIndices.size : 0}行，显示${visibleCount}个词汇`);
     
     // 搜索完成，恢复DOM回收
-    isSearching = false;
+    AppState.isSearching = false;
 }
 
 // Ctrl+F / Cmd+F Interception
@@ -691,7 +692,7 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
 
         // 1. Open Drawer if closed
-        toggleDrawer(true);
+        window.toggleDrawer(true);
 
         // 2. Check active tab
         const studyTabBtn = document.querySelector('.tab-btn[onclick*="study"]');
@@ -703,7 +704,7 @@ document.addEventListener('keydown', (e) => {
             // Switch to Outline Tab if not active (default behavior)
             const outlineTabBtn = document.querySelector('.tab-btn[onclick*="outline"]');
             if (outlineTabBtn && !outlineTabBtn.classList.contains('active')) {
-                switchTab('outline', outlineTabBtn);
+                window.switchTab('outline', outlineTabBtn);
             }
             window.toggleSearchBox('outline');
         }
@@ -729,14 +730,14 @@ let _tooltipHideTimer = null; // 延迟隐藏定时器
 // DOMAIN: Chapter (章节)
 // ============================================================
 window.updateChapterStatus = function (currentTime) {
-    if (!chaptersData || chaptersData.length === 0) return;
+    if (!AppState.chaptersData || AppState.chaptersData.length === 0) return;
 
     // Find current chapter
     // We assume chapters are sorted by time.
     // Find the last chapter where chapter.time <= currentTime
     let currentIndex = -1;
-    for (let i = 0; i < chaptersData.length; i++) {
-        const time = chaptersData[i]._parsedTime;
+    for (let i = 0; i < AppState.chaptersData.length; i++) {
+        const time = AppState.chaptersData[i]._parsedTime;
         if (currentTime >= time) {
             currentIndex = i;
         } else {
@@ -751,7 +752,7 @@ window.updateChapterStatus = function (currentTime) {
     // Request says "1/3".
 
     const displayIndex = (currentIndex === -1) ? 1 : currentIndex + 1;
-    const total = chaptersData.length;
+    const total = AppState.chaptersData.length;
 
     const statusText = document.getElementById('chapter-status-text');
     if (statusText) {
@@ -784,11 +785,11 @@ window.updateChapterStatus = function (currentTime) {
 
 // Toggle chapter filter mode
 window.toggleChapterFilterMode = function() {
-    isChapterFilterMode = !isChapterFilterMode;
+    AppState.isChapterFilterMode = !AppState.isChapterFilterMode;
 
     const filterModeBtn = document.getElementById('chapter-filter-mode-btn');
     if (filterModeBtn) {
-        if (isChapterFilterMode) {
+        if (AppState.isChapterFilterMode) {
             filterModeBtn.classList.add('active');
         } else {
             filterModeBtn.classList.remove('active');
@@ -796,17 +797,17 @@ window.toggleChapterFilterMode = function() {
     }
 
     // If canceling filter mode, also cancel current filter
-    if (!isChapterFilterMode && filteredChapterIndex >= 0) {
-        filteredChapterIndex = -1;
-        chapterStartTime = 0;
-        chapterEndTime = 0;
+    if (!AppState.isChapterFilterMode && AppState.filteredChapterIndex >= 0) {
+        AppState.filteredChapterIndex = -1;
+        AppState.chapterStartTime = 0;
+        AppState.chapterEndTime = 0;
         
         // Clear all highlights before re-rendering
-        clearAllHighlights();
+        window.clearAllHighlights();
         
-        if (typeof initCards === 'function') initCards();
-        typeof updateUI === 'function' && updateUI();
-        updateMediaInfo();
+        if (typeof window.initCards === 'function') window.initCards();
+        typeof window.updateUI === 'function' && window.updateUI();
+        window.updateMediaInfo();
 
         // Optionally: Seek back to chapter start or keep current position
         // Keeping current position is usually better for UX
@@ -816,65 +817,65 @@ window.toggleChapterFilterMode = function() {
 // Toggle filter for a specific chapter
 window.toggleChapterFilter = function(chapterIndex) {
     // If clicking the already filtered chapter, cancel filter
-    if (filteredChapterIndex === chapterIndex) {
-        filteredChapterIndex = -1;
-        chapterStartTime = 0;
-        chapterEndTime = 0;
+    if (AppState.filteredChapterIndex === chapterIndex) {
+        AppState.filteredChapterIndex = -1;
+        AppState.chapterStartTime = 0;
+        AppState.chapterEndTime = 0;
         
         // Clear all highlights before re-rendering
-        clearAllHighlights();
+        window.clearAllHighlights();
         
-        if (typeof initCards === 'function') initCards();
-        typeof updateUI === 'function' && updateUI();
-        updateMediaInfo();
+        if (typeof window.initCards === 'function') window.initCards();
+        typeof window.updateUI === 'function' && window.updateUI();
+        window.updateMediaInfo();
         return;
     }
 
     // Set filter
-    filteredChapterIndex = chapterIndex;
-    chapterStartTime = chaptersData[chapterIndex]._parsedTime;
-    chapterEndTime = chaptersData[chapterIndex].endTime;
+    AppState.filteredChapterIndex = chapterIndex;
+    AppState.chapterStartTime = AppState.chaptersData[chapterIndex]._parsedTime;
+    AppState.chapterEndTime = AppState.chaptersData[chapterIndex].endTime;
 
     // Seek to chapter start when entering filter mode
-    if (mediaEngine && mediaEngine.hasMedia()) {
-        mediaEngine.seekTo(chapterStartTime);
+    if (window.mediaEngine && window.mediaEngine.hasMedia()) {
+        window.mediaEngine.seekTo(AppState.chapterStartTime);
     }
 
     // Clear all highlights before re-rendering
-    clearAllHighlights();
+    window.clearAllHighlights();
 
     // Re-render cards and UI
-    if (typeof initCards === 'function') initCards();
-    typeof updateUI === 'function' && updateUI();
-    updateMediaInfo();
+    if (typeof window.initCards === 'function') window.initCards();
+    typeof window.updateUI === 'function' && window.updateUI();
+    window.updateMediaInfo();
 
     // Reset scroll position to top after filtering
-    if (subtitlesContainer) {
-        ignoreNextScroll = true;
-        subtitlesContainer.scrollTo({
+    if (window.subtitlesContainer) {
+        AppState.ignoreNextScroll = true;
+        window.subtitlesContainer.scrollTo({
             top: 0,
             behavior: 'auto'  // Use auto instead of smooth for instant feedback
         });
         setTimeout(() => {
-            ignoreNextScroll = false;
+            AppState.ignoreNextScroll = false;
         }, 100);
     }
 };
 
 // Map global time to filtered progress percentage
 window.mapGlobalToFilteredProgress = function(globalTime) {
-    if (filteredChapterIndex === -1) {
-        const duration = mediaEngine ? mediaEngine.getDuration() : 1;
+    if (AppState.filteredChapterIndex === -1) {
+        const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 1;
         return (globalTime / duration) * 100;
     } else {
         // Add safety checks
-        if (!chapterEndTime || chapterEndTime <= chapterStartTime) {
-            const duration = mediaEngine ? mediaEngine.getDuration() : 1;
+        if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {
+            const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 1;
             return (globalTime / duration) * 100;
         }
 
-        const chapterDuration = chapterEndTime - chapterStartTime;
-        const offsetTime = globalTime - chapterStartTime;
+        const chapterDuration = AppState.chapterEndTime - AppState.chapterStartTime;
+        const offsetTime = globalTime - AppState.chapterStartTime;
 
         // Clamp to valid range
         let percent = (offsetTime / chapterDuration) * 100;
@@ -888,37 +889,37 @@ window.mapFilteredToGlobalTime = function(percent) {
     percent = parseFloat(percent);
     if (isNaN(percent)) return 0;
 
-    if (filteredChapterIndex === -1) {
-        const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+    if (AppState.filteredChapterIndex === -1) {
+        const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
         return (percent / 100) * duration;
     } else {
         // Add safety checks
-        if (!chapterEndTime || chapterEndTime <= chapterStartTime) {
-            const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+        if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {
+            const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
             return (percent / 100) * duration;
         }
 
-        const chapterDuration = chapterEndTime - chapterStartTime;
+        const chapterDuration = AppState.chapterEndTime - AppState.chapterStartTime;
         // Clamp percent to 0-100
         percent = Math.max(0, Math.min(100, percent));
-        return chapterStartTime + (percent / 100) * chapterDuration;
+        return AppState.chapterStartTime + (percent / 100) * chapterDuration;
     }
 };
 
 // Check if a card is in the filtered chapter
 window.isInFilteredChapter = function(cardStartTime, cardEndTime) {
-    if (filteredChapterIndex === -1) return true;
+    if (AppState.filteredChapterIndex === -1) return true;
     // Check if card time segment overlaps with chapter time segment
-    return cardStartTime < chapterEndTime && cardEndTime > chapterStartTime;
+    return cardStartTime < AppState.chapterEndTime && cardEndTime > AppState.chapterStartTime;
 };
 
-if (typeof initApp === 'function') initApp();
+if (typeof window.initApp === 'function') window.initApp();
 
 // 页面关闭时清理 Blob URL（避免内存泄漏）
 window.addEventListener('beforeunload', function() {
-    if (mediaEngine && mediaEngine.currentBlobUrl) {
-        URL.revokeObjectURL(mediaEngine.currentBlobUrl);
-        mediaEngine.currentBlobUrl = null;
+    if (window.mediaEngine && window.mediaEngine.currentBlobUrl) {
+        URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
+        window.mediaEngine.currentBlobUrl = null;
         _log('页面关闭时释放 Blob URL');
     }
 });

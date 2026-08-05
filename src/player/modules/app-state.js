@@ -1,3 +1,4 @@
+import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // app-state.js — 应用状态 / 布局 / 初始化
 // ============================================================
@@ -8,7 +9,7 @@
 // ============================================================
 
 import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../shared/constants.js';
-import { _log } from '../../shared/state.js';
+
 
 var isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
 window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesContainer），通过 window 挂载
@@ -106,17 +107,17 @@ function updateResizeHandleVisibility() {
 function initApp() {
     window.subtitlesContainer = document.getElementById("subtitles-container");
 
-    if (typeof initExportBindings === 'function') initExportBindings();
+    
 
     const subtitlesDataElement = document.getElementById("subtitles-data");
     if (subtitlesDataElement) {
         try {
-            subtitlesData = JSON.parse(subtitlesDataElement.textContent);
+            AppState.subtitlesData = JSON.parse(subtitlesDataElement.textContent);
         } catch (e) {
             window.subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 字幕数据解析失败: ${e.message}</div>`;
             return;
         }
-        _initAfterDataLoaded();
+        window._initAfterDataLoaded();
     }
 
     const mediaInfoElement = document.getElementById("media-info");
@@ -132,11 +133,11 @@ function initApp() {
             }
             if (mediaInfo && mediaInfo.default_media_src) {
                 _log('Auto-loading default media:', mediaInfo.default_media_src);
-                mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
+                window.mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
             } else {
-                if (mediaUrlInput) {
-                    mediaUrlInput.value = "";
-                    mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
+                if (window.mediaUrlInput) {
+                    window.mediaUrlInput.value = "";
+                    window.mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
                 }
             }
         } catch (e) {
@@ -147,9 +148,9 @@ function initApp() {
     const chaptersDataElement = document.getElementById("chapters-data");
     if (chaptersDataElement) {
         try {
-            chaptersData = JSON.parse(chaptersDataElement.textContent);
+            AppState.chaptersData = JSON.parse(chaptersDataElement.textContent);
         } catch (e) {
-            chaptersData = [];
+            AppState.chaptersData = [];
         }
     }
 }

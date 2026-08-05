@@ -1,3 +1,4 @@
+import { AppState } from '../../shared/state.js';
 // ============================================================
 // speaker-filter.js — 说话人筛选 / 遮罩
 // ============================================================
@@ -28,7 +29,7 @@ function toggleSpeakerFilter(speaker) {
         // It initializes `filterState.selectedSpeakers` with everything.
 
         const allSpeakers = new Set();
-        subtitlesData.forEach(line => {
+        AppState.subtitlesData.forEach(line => {
             if (line.speaker && line.speaker !== '-') allSpeakers.add(line.speaker);
         });
         allSpeakers.add('-');
@@ -63,7 +64,7 @@ function toggleSpeakerFilter(speaker) {
     // We need to re-verify "All" status based on individual items
     // But first update individuals
     const allSpeakersCheck = new Set();
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         if (line.speaker && line.speaker !== '-') allSpeakersCheck.add(line.speaker);
     });
     allSpeakersCheck.add('-');
@@ -112,7 +113,7 @@ function toggleSpeakerFilter(speaker) {
 function initSpeakerFilter() {
     // 1. Extract speakers
     const speakers = new Set();
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         if (line.speaker) speakers.add(line.speaker);
     });
 
@@ -173,10 +174,10 @@ function initSpeakerFilter() {
     const showSpeakerCheckbox = document.getElementById('show-speaker-checkbox');
     if (showSpeakerCheckbox) {
         // Initialize state from checkbox
-        showSpeakerTags = showSpeakerCheckbox.checked;
+        AppState.showSpeakerTags = showSpeakerCheckbox.checked;
 
         showSpeakerCheckbox.addEventListener('change', (e) => {
-            showSpeakerTags = e.target.checked;
+            AppState.showSpeakerTags = e.target.checked;
             updateSpeakerVisibility();
         });
     }
@@ -187,14 +188,14 @@ function initSpeakerFilter() {
 
     if (maskModeCheckbox) {
         maskModeCheckbox.addEventListener('change', (e) => {
-            isSpeakerMaskMode = e.target.checked;
+            AppState.isSpeakerMaskMode = e.target.checked;
             updateSpeakerVisibility(); // Re-render visibility/masking
         });
     }
 
     if (maskMuteCheckbox) {
         maskMuteCheckbox.addEventListener('change', (e) => {
-            isMuteOnSpeakerMask = e.target.checked;
+            AppState.isMuteOnSpeakerMask = e.target.checked;
         });
     }
 
@@ -216,15 +217,15 @@ function initSpeakerFilter() {
 }
 
 function updateSpeakerVisibility() {
-    if (!subtitlesData || !cachedCards.length) return;
+    if (!AppState.subtitlesData || !AppState.cachedCards.length) return;
 
     let lastSpeaker = null;
 
-    cachedCards.forEach((card, index) => {
+    AppState.cachedCards.forEach((card, index) => {
         // 使用时间戳来查找对应的字幕行，而不是直接使用索引
         // 这样可以避免在章节筛选模式下的索引不匹配问题
         const cardTimestamp = parseInt(card.getAttribute('data-timestamp'));
-        const line = subtitlesData.find(line => line.timestamp === cardTimestamp);
+        const line = AppState.subtitlesData.find(line => line.timestamp === cardTimestamp);
         if (!line) {
             console.warn(`[updateSpeakerVisibility] 找不到时间戳为 ${cardTimestamp} 的字幕行`);
             return;
@@ -251,7 +252,7 @@ function updateSpeakerVisibility() {
             if (existingTag) existingTag.remove();
             card.classList.remove('has-tag');
 
-            if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
+            if (AppState.showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
                 const tag = document.createElement('div');
                 tag.className = 'speaker-tag';
                 tag.textContent = spk;
@@ -266,7 +267,7 @@ function updateSpeakerVisibility() {
 
         } else {
             // Not Selected
-            if (isSpeakerMaskMode) {
+            if (AppState.isSpeakerMaskMode) {
                 // Mask Mode: Show but Mask
                 card.classList.remove('hidden-by-filter');
                 card.style.display = '';
@@ -279,7 +280,7 @@ function updateSpeakerVisibility() {
                 if (existingTag) existingTag.remove();
                 card.classList.remove('has-tag');
 
-                if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
+                if (AppState.showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {
                     const tag = document.createElement('div');
                     tag.className = 'speaker-tag';
                     tag.textContent = spk;
@@ -312,12 +313,12 @@ function updateSpeakerVisibility() {
         if (chaptersScript) {
             const rawData = chaptersScript.textContent.trim();
             if (rawData) {
-                chaptersData = JSON.parse(rawData);
+                AppState.chaptersData = JSON.parse(rawData);
             }
         }
     } catch (e) {
         console.error("Failed to parse chapters data:", e);
-        chaptersData = [];
+        AppState.chaptersData = [];
     }
 
     const chapterBtn = document.getElementById('chapter-btn');
@@ -326,9 +327,9 @@ function updateSpeakerVisibility() {
     const chapterStatusText = document.getElementById('chapter-status-text');
 
     // Populate List
-    if (chaptersData && chaptersData.length > 0 && chapterList) {
+    if (AppState.chaptersData && AppState.chaptersData.length > 0 && chapterList) {
         chapterList.innerHTML = '';
-        chaptersData.forEach((chapter, index) => {
+        AppState.chaptersData.forEach((chapter, index) => {
             const title = chapter.title || "Chapter";
             let timeSec = 0;
             if (typeof chapter.time === 'number') {
@@ -360,8 +361,8 @@ function updateSpeakerVisibility() {
                 e.stopPropagation();
 
                 // If in filter mode, toggle filter for this chapter
-                if (isChapterFilterMode) {
-                    toggleChapterFilter(index);
+                if (AppState.isChapterFilterMode) {
+                    window.toggleChapterFilter(index);
                 } else {
                     // Normal mode: seek to chapter
                     if (window.mediaEngine) {
@@ -388,7 +389,7 @@ function updateSpeakerVisibility() {
 
         // Init status
         if (chapterStatusText) {
-            chapterStatusText.textContent = `1/${chaptersData.length}`;
+            chapterStatusText.textContent = `1/${AppState.chaptersData.length}`;
         }
     }
 

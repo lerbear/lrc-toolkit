@@ -1,0 +1,41 @@
+{
+  "root": true,
+  "env": {
+    "browser": true,
+    "es2022": true,
+    "webextensions": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "module"
+  },
+  "rules": {
+    "no-undef": "error"
+  },
+  "globals": {
+    "YT": "readonly",
+    "ytInitialPlayerResponse": "readonly",
+    "documentPictureInPicture": "readonly",
+    "Wordbook": "readonly",
+    "youtubeController": "readonly",
+    "renderRecentWatchList": "readonly",
+    "segmentJapaneseSubtitles": "readonly"
+  },
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    "src/shims/",
+    "scripts/",
+    "src/content.js",
+    "src/content-bridge.js",
+    "src/background.js",
+    "src/pageScript.js",
+    "src/popup.js",
+    "src/sidepanel.js",
+    "src/options.js",
+    "src/offscreen-entry.js",
+    "src/modules/",
+    "src/sidepanel/",
+    "src/shared/subtitle-export.js"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "source": "src/player.html",
+  "keys": [],
+  "note": "player.html 无内联 onclick/onchange/oninput 等事件属性，白名单为空集"
+}

@@ -1,0 +1,890 @@
+{
+  "version": "1.0.0",
+  "timestamp": "2026-08-05T14:52:27.969Z",
+  "targetDir": "src/shared",
+  "dryRun": true,
+  "debtTypes": [
+    "debt1"
+  ],
+  "statistics": {
+    "files": 1,
+    "totalDebt1": 86,
+    "totalDebt4": 0,
+    "totalDebt4Consumer": 0,
+    "total": 86
+  },
+  "fileStats": [
+    {
+      "file": "src\\shared\\study-list.js",
+      "debt1": 86,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    }
+  ],
+  "debt1Records": [
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 15,
+      "column": 23,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!container || !subtitlesData) return;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 19,
+      "column": 4,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach((line, lineIdx) => {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 36,
+      "column": 4,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "studylistFilteredItems = [];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 53,
+      "column": 57,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "_log(`Studylist数据收集完成: 总共${allItems.length}个词汇, 去重后${studylistFilteredItems.length}个词汇`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 78,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (studylistFilteredItems.length === 0) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 83,
+      "column": 4,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "studylistRenderedCount = 0;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 42,
+      "column": 26,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const typeMatch = filterState.type.size === 0 || filterState.type.has(item.vocab_type);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 42,
+      "column": 57,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const typeMatch = filterState.type.size === 0 || filterState.type.has(item.vocab_type);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 43,
+      "column": 27,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const levelMatch = filterState.level.size === 0 || filterState.level.has(item.vocab_level);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 43,
+      "column": 59,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const levelMatch = filterState.level.size === 0 || filterState.level.has(item.vocab_level);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 44,
+      "column": 31,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const bookmarkMatch = !filterState.bookmarked || (window.Wordbook && window.Wordbook.isBookmarked(item.vocab_prototype || item.surface));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 50,
+      "column": 54,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (typeMatch && levelMatch && bookmarkMatch) studylistFilteredItems.push(item);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 95,
+      "column": 60,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "_log(`renderStudyListBatch被调用: studylistRenderedCount=${studylistRenderedCount}, studylistFilteredItems.length=${studylistFilteredItems.length}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 95,
+      "column": 117,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "_log(`renderStudyListBatch被调用: studylistRenderedCount=${studylistRenderedCount}, studylistFilteredItems.length=${studylistFilteredItems.length}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 97,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "if (studylistRenderedCount >= studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 97,
+      "column": 34,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (studylistRenderedCount >= studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 102,
+      "column": 30,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "const endIndex = Math.min(studylistRenderedCount + STUDYLIST_BATCH_SIZE, studylistFilteredItems.length);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 102,
+      "column": 77,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "const endIndex = Math.min(studylistRenderedCount + STUDYLIST_BATCH_SIZE, studylistFilteredItems.length);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 115,
+      "column": 22,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "const prevCount = studylistRenderedCount;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 116,
+      "column": 4,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "studylistRenderedCount = endIndex;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 118,
+      "column": 70,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "_log(`Studylist本次渲染完成: 本次渲染${endIndex - prevCount}条词汇, 最后渲染的词汇: ${studylistFilteredItems[endIndex - 1]?.vocab_prototype || studylistFilteredItems[endIndex - 1]?.surface || '未知'}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 118,
+      "column": 127,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "_log(`Studylist本次渲染完成: 本次渲染${endIndex - prevCount}条词汇, 最后渲染的词汇: ${studylistFilteredItems[endIndex - 1]?.vocab_prototype || studylistFilteredItems[endIndex - 1]?.surface || '未知'}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 121,
+      "column": 9,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "if (!isSearching && items.length > MAX_STUDYLIST_ITEMS + 100) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 131,
+      "column": 26,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "_log(`Studylist: 已渲染${studylistRenderedCount}/${studylistFilteredItems.length}条, 保留${currentItems.length}个DOM元素, 估计内存占用${(currentItems.length * 0.1).toFixed(1)}MB, 搜索模式=${isSearching}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 131,
+      "column": 52,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "_log(`Studylist: 已渲染${studylistRenderedCount}/${studylistFilteredItems.length}条, 保留${currentItems.length}个DOM元素, 估计内存占用${(currentItems.length * 0.1).toFixed(1)}MB, 搜索模式=${isSearching}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 131,
+      "column": 175,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "_log(`Studylist: 已渲染${studylistRenderedCount}/${studylistFilteredItems.length}条, 保留${currentItems.length}个DOM元素, 估计内存占用${(currentItems.length * 0.1).toFixed(1)}MB, 搜索模式=${isSearching}`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 133,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "if (studylistSentinel) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 137,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "if (studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 137,
+      "column": 33,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 150,
+      "column": 8,
+      "type": "debt1",
+      "name": "currentSearchQuery",
+      "original": "currentSearchQuery",
+      "replaced": "AppState.currentSearchQuery",
+      "context": "if (currentSearchQuery) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 104,
+      "column": 17,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "for (let i = studylistRenderedCount; i < endIndex; i++) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 106,
+      "column": 25,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "const item = studylistFilteredItems[i];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 111,
+      "column": 35,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "console.error('词汇数据:', studylistFilteredItems[i]);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 134,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel.remove();"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 138,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel = document.createElement('div');"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 139,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel.className = 'studylist-sentinel';"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 140,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel.style.height = '20px';"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 141,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel.style.width = '100%';"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 142,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistSentinel.style.marginTop = '10px';"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 143,
+      "column": 30,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "container.appendChild(studylistSentinel);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 145,
+      "column": 12,
+      "type": "debt1",
+      "name": "studylistObserver",
+      "original": "studylistObserver",
+      "replaced": "AppState.studylistObserver",
+      "context": "if (studylistObserver) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 146,
+      "column": 12,
+      "type": "debt1",
+      "name": "studylistObserver",
+      "original": "studylistObserver",
+      "replaced": "AppState.studylistObserver",
+      "context": "studylistObserver.observe(studylistSentinel);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 146,
+      "column": 38,
+      "type": "debt1",
+      "name": "studylistSentinel",
+      "original": "studylistSentinel",
+      "replaced": "AppState.studylistSentinel",
+      "context": "studylistObserver.observe(studylistSentinel);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 151,
+      "column": 37,
+      "type": "debt1",
+      "name": "currentSearchQuery",
+      "original": "currentSearchQuery",
+      "replaced": "AppState.currentSearchQuery",
+      "context": "applySearchFilter(container, currentSearchQuery);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 239,
+      "column": 16,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 240,
+      "column": 36,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 241,
+      "column": 46,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 270,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistObserver",
+      "original": "studylistObserver",
+      "replaced": "AppState.studylistObserver",
+      "context": "if (studylistObserver) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 271,
+      "column": 8,
+      "type": "debt1",
+      "name": "studylistObserver",
+      "original": "studylistObserver",
+      "replaced": "AppState.studylistObserver",
+      "context": "studylistObserver.disconnect();"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 365,
+      "column": 4,
+      "type": "debt1",
+      "name": "focusState",
+      "original": "focusState",
+      "replaced": "AppState.focusState",
+      "context": "focusState[tabName] = !focusState[tabName];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 365,
+      "column": 27,
+      "type": "debt1",
+      "name": "focusState",
+      "original": "focusState",
+      "replaced": "AppState.focusState",
+      "context": "focusState[tabName] = !focusState[tabName];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 366,
+      "column": 8,
+      "type": "debt1",
+      "name": "focusState",
+      "original": "focusState",
+      "replaced": "AppState.focusState",
+      "context": "if (focusState[tabName]) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 368,
+      "column": 8,
+      "type": "debt1",
+      "name": "userScrollingSidebar",
+      "original": "userScrollingSidebar",
+      "replaced": "AppState.userScrollingSidebar",
+      "context": "userScrollingSidebar = false;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 370,
+      "column": 35,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (tabName === 'study' && lastActiveLineIndex !== -1) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 372,
+      "column": 32,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "for (let i = 0; i < studylistFilteredItems.length; i++) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 373,
+      "column": 20,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (studylistFilteredItems[i].lineIdx === lastActiveLineIndex) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 373,
+      "column": 58,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (studylistFilteredItems[i].lineIdx === lastActiveLineIndex) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 383,
+      "column": 95,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "const studyItems = document.querySelectorAll(`.study-item[data-line-idx=\"${lastActiveLineIndex}\"]`);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 403,
+      "column": 11,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "while (studylistRenderedCount <= targetIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 403,
+      "column": 52,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "while (studylistRenderedCount <= targetIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 403,
+      "column": 77,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "while (studylistRenderedCount <= targetIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 411,
+      "column": 38,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const selectedLevels = Array.from(filterState.level);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 412,
+      "column": 37,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const selectedTypes = Array.from(filterState.type);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 576,
+      "column": 27,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "const isAllTypes = allTypes.every(t => filterState.type.has(t));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 586,
+      "column": 8,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "allTypes.forEach(t => {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 576,
+      "column": 47,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const isAllTypes = allTypes.every(t => filterState.type.has(t));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 588,
+      "column": 29,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const isActive = filterState.type.has(t);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 597,
+      "column": 28,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "const isAllLevels = allLevels.every(l => filterState.level.has(l));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 600,
+      "column": 8,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "allLevels.forEach((l, index) => {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 597,
+      "column": 49,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const isAllLevels = allLevels.every(l => filterState.level.has(l));"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 601,
+      "column": 29,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const isActive = filterState.level.has(l);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 616,
+      "column": 55,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const bookmarkChip = createFilterChip('☆ 已收藏', filterState.bookmarked, () => toggleBookmarkFilter());"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 617,
+      "column": 12,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.bookmarked) bookmarkChip.classList.add('bookmark-active');"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 636,
+      "column": 22,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const targetSet = filterState[category];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 637,
+      "column": 43,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "const allItems = category === 'type' ? allTypes : allLevels;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 637,
+      "column": 54,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "const allItems = category === 'type' ? allTypes : allLevels;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 650,
+      "column": 22,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "const targetSet = filterState[category];"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 660,
+      "column": 8,
+      "type": "debt1",
+      "name": "userScrollingSidebar",
+      "original": "userScrollingSidebar",
+      "replaced": "AppState.userScrollingSidebar",
+      "context": "if (userScrollingSidebar) return;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 666,
+      "column": 52,
+      "type": "debt1",
+      "name": "focusState",
+      "original": "focusState",
+      "replaced": "AppState.focusState",
+      "context": "if (activeTab.id === 'tab-outline') isEnabled = focusState.outline;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 667,
+      "column": 50,
+      "type": "debt1",
+      "name": "focusState",
+      "original": "focusState",
+      "replaced": "AppState.focusState",
+      "context": "if (activeTab.id === 'tab-study') isEnabled = focusState.study;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 699,
+      "column": 16,
+      "type": "debt1",
+      "name": "ignoreSidebarScroll",
+      "original": "ignoreSidebarScroll",
+      "replaced": "AppState.ignoreSidebarScroll",
+      "context": "ignoreSidebarScroll = true;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 704,
+      "column": 35,
+      "type": "debt1",
+      "name": "ignoreSidebarScroll",
+      "original": "ignoreSidebarScroll",
+      "replaced": "AppState.ignoreSidebarScroll",
+      "context": "setTimeout(() => { ignoreSidebarScroll = false; }, 500);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 763,
+      "column": 8,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.bookmarked) {"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 733,
+      "column": 21,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "const item = studylistFilteredItems.find(i => (i.vocab_prototype || i.surface) === word);"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 785,
+      "column": 4,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "filterState.bookmarked = !filterState.bookmarked;"
+    },
+    {
+      "file": "src\\shared\\study-list.js",
+      "line": 785,
+      "column": 30,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "filterState.bookmarked = !filterState.bookmarked;"
+    }
+  ],
+  "debt4Records": [],
+  "debt4ConsumerRecords": []
+}

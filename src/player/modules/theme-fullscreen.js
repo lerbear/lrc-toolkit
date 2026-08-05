@@ -85,12 +85,12 @@ document.addEventListener('fullscreenchange', () => {
         body.classList.add('fullscreen-mode');
         body.classList.add('show-controls'); // Show initially
         startControlsTimer();
-        setCCOverlayPosition(); // Update CC position on fullscreen enter
+        window.setCCOverlayPosition(); // Update CC position on fullscreen enter
     } else {
         body.classList.remove('fullscreen-mode');
         body.classList.remove('show-controls');
         clearControlsTimer();
-        setCCOverlayPosition(); // Update CC position on fullscreen exit
+        window.setCCOverlayPosition(); // Update CC position on fullscreen exit
     }
 });
 
@@ -98,11 +98,11 @@ document.addEventListener('fullscreenchange', () => {
 function startControlsTimer() {
     clearTimeout(controlsTimer);
     document.body.classList.add('show-controls');
-    updateCCPositionForControls(); // Update CC position when controls show
+    window.updateCCPositionForControls(); // Update CC position when controls show
     controlsTimer = setTimeout(() => {
         if (document.fullscreenElement) {
             document.body.classList.remove('show-controls');
-            updateCCPositionForControls(); // Update CC position when controls hide
+            window.updateCCPositionForControls(); // Update CC position when controls hide
         }
     }, 3000); // 3 seconds
 }

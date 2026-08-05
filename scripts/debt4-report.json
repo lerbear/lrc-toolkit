@@ -1,0 +1,896 @@
+{
+  "debt4Producer": [
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 15,
+      "key": "subtitlesContainer",
+      "code": "window.subtitlesContainer = null;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 186,
+      "key": "BATCH_SIZE",
+      "code": "window.BATCH_SIZE = BATCH_SIZE;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 187,
+      "key": "MAX_CARDS",
+      "code": "window.MAX_CARDS = MAX_CARDS;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 188,
+      "key": "filterState",
+      "code": "window.filterState = filterState;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 189,
+      "key": "COLOR_PALETTE",
+      "code": "window.COLOR_PALETTE = COLOR_PALETTE;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 190,
+      "key": "focusState",
+      "code": "window.focusState = focusState;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 191,
+      "key": "SCROLL_LOCK_TIME",
+      "code": "window.SCROLL_LOCK_TIME = SCROLL_LOCK_TIME;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 192,
+      "key": "SCROLL_THROTTLE",
+      "code": "window.SCROLL_THROTTLE = SCROLL_THROTTLE;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 193,
+      "key": "TIMING",
+      "code": "window.TIMING = TIMING;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 194,
+      "key": "RERENDER_COOLDOWN",
+      "code": "window.RERENDER_COOLDOWN = RERENDER_COOLDOWN;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 195,
+      "key": "stageElement",
+      "code": "window.stageElement = stageElement;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 196,
+      "key": "resizeHandle",
+      "code": "window.resizeHandle = resizeHandle;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 197,
+      "key": "posColors",
+      "code": "window.posColors = posColors;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 198,
+      "key": "updateResizeHandleVisibility",
+      "code": "window.updateResizeHandleVisibility = updateResizeHandleVisibility;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 199,
+      "key": "initApp",
+      "code": "window.initApp = initApp;"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 200,
+      "key": "setLayout",
+      "code": "window.setLayout = setLayout;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 735,
+      "key": "initCards",
+      "code": "window.initCards = initCards;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 736,
+      "key": "initSubtitles",
+      "code": "window.initSubtitles = initSubtitles;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 737,
+      "key": "updateCardDOM",
+      "code": "window.updateCardDOM = updateCardDOM;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 738,
+      "key": "formatTime",
+      "code": "window.formatTime = formatTime;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 739,
+      "key": "initGlobalScrollListeners",
+      "code": "window.initGlobalScrollListeners = initGlobalScrollListeners;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 740,
+      "key": "toggleRepeatMode",
+      "code": "window.toggleRepeatMode = toggleRepeatMode;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 741,
+      "key": "setRepeatInterval",
+      "code": "window.setRepeatInterval = setRepeatInterval;"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 14,
+      "key": "pipWindowLocal",
+      "code": "window.pipWindowLocal = null;"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 16,
+      "key": "toggleDocumentPiP",
+      "code": "window.toggleDocumentPiP = async function () {\r\n    // Check API support\r\n    if (!('documentPictureInPicture' in window)) {\r\n        alert(\"你的浏览器不支持文档画中画 (Document Picture-in-Picture API)。请使用最新版 Chrome 或 Edge (111+)。\");\r\n        return;\r\n    }\r\n\r\n    // If open, close it\r\n    if (window.pipWindowLocal) {\r\n        window.pipWindowLocal.close();\r\n        return;\r\n    }\r\n\r\n    try {\r\n        // Request PiP Window\r\n        const pipWindow = await documentPictureInPicture.requestWindow({\r\n            width: 600,  // 增加宽度以容纳更多内容\r\n            height: 300, // 增加高度以改善显示\r\n        });\r\n        window.pipWindowLocal = pipWindow;\r\n\r\n        // Copy Styles\r\n        [...document.styleSheets].forEach((styleSheet) => {\r\n            try {\r\n                if (styleSheet.href) {\r\n                    const link = document.createElement('link');\r\n                    link.rel = 'stylesheet';\r\n                    link.type = styleSheet.type;\r\n                    link.media = styleSheet.media;\r\n                    link.href = styleSheet.href;\r\n                    pipWindow.document.head.appendChild(link);\r\n                } else {\r\n                    const cssRules = [...styleSheet.cssRules].map((rule) => rule.cssText).join('');\r\n                    const style = document.createElement('style');\r\n                    style.textContent = cssRules;\r\n                    pipWindow.document.head.appendChild(style);\r\n                }\r\n            } catch (e) {\r\n                console.warn(\"Could not copy stylesheet:\", e);\r\n            }\r\n        });\r\n\r\n        // Add PiP-specific styles (Injected from main template logic)\r\n        // We already added CSS for body.pip-mode in the main style block.\r\n        // We just need to make sure the PiP body has that class.\r\n\r\n        pipWindow.document.body.classList.add('pip-mode');\r\n\r\n        // Sync Settings immediately\r\n        const pipBgColor = document.getElementById('pip-bg-color')?.value || '#ffffff';\r\n        // Background image feature removed\r\n        // const pipBgImage = document.getElementById('pip-bg-image')?.value || '';\r\n        pipWindow.document.body.style.setProperty('--pip-bg-color', pipBgColor);\r\n        // if (pipBgImage) {\r\n        //     pipWindow.document.body.style.setProperty('--pip-bg-image', `url('${pipBgImage}')`);\r\n        // }\r\n\r\n        // Sync Initial Display Classes\r\n        if (typeof syncPiPBodyClasses === 'function') syncPiPBodyClasses();\r\n\r\n        // Move Elements\r\n        const subtitlesContainer = document.getElementById('subtitles-container');\r\n        const playerFooter = document.querySelector('.player-footer');\r\n        const pipBtn = document.getElementById('pip-btn');\r\n\r\n        // We move them to the PiP body\r\n        pipWindow.document.body.appendChild(subtitlesContainer);\r\n        pipWindow.document.body.appendChild(playerFooter);\r\n\r\n        // Update Button State \r\n        if (pipBtn) pipBtn.classList.add('active');\r\n\r\n        // --- Event Forwarding (Keyboard) ---\r\n        // Forward keydown events from PiP to Main Window to support shortcuts (Space, Arrows)\r\n        pipWindow.addEventListener('keydown', (event) => {\r\n            // Dispatch event to main window\r\n            // Recreating the event is complex, so we manually trigger logic or dispatch a new event\r\n            // Simple approach: clone the custom event or just checks\r\n            // But our existing logic listens to 'document' on main.\r\n\r\n            const newEvent = new KeyboardEvent('keydown', {\r\n                key: event.key,\r\n                code: event.code,\r\n                keyCode: event.keyCode,\r\n                shiftKey: event.shiftKey,\r\n                ctrlKey: event.ctrlKey,\r\n                altKey: event.altKey,\r\n                metaKey: event.metaKey,\r\n                bubbles: true\r\n            });\r\n            document.dispatchEvent(newEvent);\r\n        });\r\n\r\n        // --- 监听窗口尺寸变化 ---\r\n        pipWindow.addEventListener('resize', () => {\r\n            // 确保字幕容器响应窗口尺寸变化\r\n            const subtitlesContainer = pipWindow.document.getElementById('subtitles-container');\r\n            if (subtitlesContainer) {\r\n                // 触发重新布局（浏览器会自动处理，这里确保引用正确）\r\n                subtitlesContainer.style.width = '100%';\r\n                subtitlesContainer.style.height = '100%';\r\n            }\r\n        });\r\n\r\n        // --- Restore on Close ---\r\n        pipWindow.addEventListener('pagehide', (event) => {\r\n            const container = document.querySelector('.container');\r\n            const header = document.querySelector('.header');\r\n\r\n            // Put Subtitles back\r\n            container.appendChild(subtitlesContainer);\r\n\r\n            // Put Footer back (at the end of body or container, depending on fixed positioning)\r\n            // Footer is usually fixed, so order in DOM matters less for visual, \r\n            // but let's put it back in .container implies relative flow issues?\r\n            // Original template had footer as direct child of BODY, not container?\r\n            // Let's check: Yes, player-footer is NOT inside .container in <body>, it is sibling.\r\n            document.body.appendChild(playerFooter);\r\n\r\n            if (pipBtn) pipBtn.classList.remove('active');\r\n            window.pipWindowLocal = null;\r\n        });\r\n\r\n    } catch (err) {\r\n        console.error(\"PiP Error:\", err);\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 450,
+      "key": "mediaEngine",
+      "code": "window.mediaEngine = mediaEngine;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 456,
+      "key": "setPlaybackRate",
+      "code": "window.setPlaybackRate = function (rate) {\r\n    mediaEngine.setPlaybackRate(rate);\r\n\r\n    // Update UI\r\n    const speedSlider = document.getElementById('speed-slider');\r\n    const speedVal = document.getElementById('speed-val');\r\n\r\n    if (speedSlider) speedSlider.value = rate;\r\n    if (speedVal) speedVal.textContent = rate.toFixed(1) + \"x\";\r\n\r\n    // Also update popup slider background if needed (optional)\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1013,
+      "key": "updateUI",
+      "code": "window.updateUI = updateUI;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1014,
+      "key": "updateVolumeIcon",
+      "code": "window.updateVolumeIcon = updateVolumeIcon;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1015,
+      "key": "setupSidebarScrollListeners",
+      "code": "window.setupSidebarScrollListeners = setupSidebarScrollListeners;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1016,
+      "key": "initPiPSettings",
+      "code": "window.initPiPSettings = initPiPSettings;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1017,
+      "key": "volumeSlider",
+      "code": "window.volumeSlider = volumeSlider;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 1018,
+      "key": "muteBtn",
+      "code": "window.muteBtn = muteBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 732,
+      "key": "updateChapterStatus",
+      "code": "window.updateChapterStatus = function (currentTime) {\r\n    if (!AppState.chaptersData || AppState.chaptersData.length === 0) return;\r\n\r\n    // Find current chapter\r\n    // We assume chapters are sorted by time.\r\n    // Find the last chapter where chapter.time <= currentTime\r\n    let currentIndex = -1;\r\n    for (let i = 0; i < AppState.chaptersData.length; i++) {\r\n        const time = AppState.chaptersData[i]._parsedTime;\r\n        if (currentTime >= time) {\r\n            currentIndex = i;\r\n        } else {\r\n            break;\r\n        }\r\n    }\r\n\r\n    // If before first chapter, maybe show 1? Or 0? \r\n    // Usually \"1\" if we consider pre-roll as part of ch1 or just waiting. \r\n    // Let's index 1-based.\r\n    // If currentIndex is -1 (before first chapter), we can say 1 (waiting for it) or -\r\n    // Request says \"1/3\".\r\n\r\n    const displayIndex = (currentIndex === -1) ? 1 : currentIndex + 1;\r\n    const total = AppState.chaptersData.length;\r\n\r\n    const statusText = document.getElementById('chapter-status-text');\r\n    if (statusText) {\r\n        statusText.textContent = `${displayIndex}/${total}`;\r\n    }\r\n\r\n    // Highlight Code\r\n    const chapterList = document.getElementById('chapter-list-container');\r\n    if (chapterList) {\r\n        const items = chapterList.querySelectorAll('.chapter-item');\r\n        items.forEach((item, idx) => {\r\n            if (idx === (currentIndex === -1 ? 0 : currentIndex)) { // Highlight first one if before start?\r\n                if (!item.classList.contains('active-chapter')) {\r\n                    item.classList.add('active-chapter');\r\n                    item.style.backgroundColor = '#e0f2fe'; // Light blue\r\n                    item.style.fontWeight = 'bold';\r\n                }\r\n            } else {\r\n                if (item.classList.contains('active-chapter')) {\r\n                    item.classList.remove('active-chapter');\r\n                    item.style.backgroundColor = 'transparent';\r\n                    item.style.fontWeight = 'normal';\r\n                }\r\n            }\r\n        });\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 787,
+      "key": "toggleChapterFilterMode",
+      "code": "window.toggleChapterFilterMode = function() {\r\n    AppState.isChapterFilterMode = !AppState.isChapterFilterMode;\r\n\r\n    const filterModeBtn = document.getElementById('chapter-filter-mode-btn');\r\n    if (filterModeBtn) {\r\n        if (AppState.isChapterFilterMode) {\r\n            filterModeBtn.classList.add('active');\r\n        } else {\r\n            filterModeBtn.classList.remove('active');\r\n        }\r\n    }\r\n\r\n    // If canceling filter mode, also cancel current filter\r\n    if (!AppState.isChapterFilterMode && AppState.filteredChapterIndex >= 0) {\r\n        AppState.filteredChapterIndex = -1;\r\n        AppState.chapterStartTime = 0;\r\n        AppState.chapterEndTime = 0;\r\n        \r\n        // Clear all highlights before re-rendering\r\n        clearAllHighlights();\r\n        \r\n        if (typeof initCards === 'function') initCards();\r\n        typeof updateUI === 'function' && updateUI();\r\n        updateMediaInfo();\r\n\r\n        // Optionally: Seek back to chapter start or keep current position\r\n        // Keeping current position is usually better for UX\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 818,
+      "key": "toggleChapterFilter",
+      "code": "window.toggleChapterFilter = function(chapterIndex) {\r\n    // If clicking the already filtered chapter, cancel filter\r\n    if (AppState.filteredChapterIndex === chapterIndex) {\r\n        AppState.filteredChapterIndex = -1;\r\n        AppState.chapterStartTime = 0;\r\n        AppState.chapterEndTime = 0;\r\n        \r\n        // Clear all highlights before re-rendering\r\n        clearAllHighlights();\r\n        \r\n        if (typeof initCards === 'function') initCards();\r\n        typeof updateUI === 'function' && updateUI();\r\n        updateMediaInfo();\r\n        return;\r\n    }\r\n\r\n    // Set filter\r\n    AppState.filteredChapterIndex = chapterIndex;\r\n    AppState.chapterStartTime = AppState.chaptersData[chapterIndex]._parsedTime;\r\n    AppState.chapterEndTime = AppState.chaptersData[chapterIndex].endTime;\r\n\r\n    // Seek to chapter start when entering filter mode\r\n    if (mediaEngine && mediaEngine.hasMedia()) {\r\n        mediaEngine.seekTo(AppState.chapterStartTime);\r\n    }\r\n\r\n    // Clear all highlights before re-rendering\r\n    clearAllHighlights();\r\n\r\n    // Re-render cards and UI\r\n    if (typeof initCards === 'function') initCards();\r\n    typeof updateUI === 'function' && updateUI();\r\n    updateMediaInfo();\r\n\r\n    // Reset scroll position to top after filtering\r\n    if (subtitlesContainer) {\r\n        AppState.ignoreNextScroll = true;\r\n        subtitlesContainer.scrollTo({\r\n            top: 0,\r\n            behavior: 'auto'  // Use auto instead of smooth for instant feedback\r\n        });\r\n        setTimeout(() => {\r\n            AppState.ignoreNextScroll = false;\r\n        }, 100);\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 866,
+      "key": "mapGlobalToFilteredProgress",
+      "code": "window.mapGlobalToFilteredProgress = function(globalTime) {\r\n    if (AppState.filteredChapterIndex === -1) {\r\n        const duration = mediaEngine ? mediaEngine.getDuration() : 1;\r\n        return (globalTime / duration) * 100;\r\n    } else {\r\n        // Add safety checks\r\n        if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {\r\n            const duration = mediaEngine ? mediaEngine.getDuration() : 1;\r\n            return (globalTime / duration) * 100;\r\n        }\r\n\r\n        const chapterDuration = AppState.chapterEndTime - AppState.chapterStartTime;\r\n        const offsetTime = globalTime - AppState.chapterStartTime;\r\n\r\n        // Clamp to valid range\r\n        let percent = (offsetTime / chapterDuration) * 100;\r\n        percent = Math.max(0, Math.min(100, percent));\r\n        return percent;\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 888,
+      "key": "mapFilteredToGlobalTime",
+      "code": "window.mapFilteredToGlobalTime = function(percent) {\r\n    percent = parseFloat(percent);\r\n    if (isNaN(percent)) return 0;\r\n\r\n    if (AppState.filteredChapterIndex === -1) {\r\n        const duration = mediaEngine ? mediaEngine.getDuration() : 0;\r\n        return (percent / 100) * duration;\r\n    } else {\r\n        // Add safety checks\r\n        if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {\r\n            const duration = mediaEngine ? mediaEngine.getDuration() : 0;\r\n            return (percent / 100) * duration;\r\n        }\r\n\r\n        const chapterDuration = AppState.chapterEndTime - AppState.chapterStartTime;\r\n        // Clamp percent to 0-100\r\n        percent = Math.max(0, Math.min(100, percent));\r\n        return AppState.chapterStartTime + (percent / 100) * chapterDuration;\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 910,
+      "key": "isInFilteredChapter",
+      "code": "window.isInFilteredChapter = function(cardStartTime, cardEndTime) {\r\n    if (AppState.filteredChapterIndex === -1) return true;\r\n    // Check if card time segment overlaps with chapter time segment\r\n    return cardStartTime < AppState.chapterEndTime && cardEndTime > AppState.chapterStartTime;\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 928,
+      "key": "applySearchFilter",
+      "code": "window.applySearchFilter = applySearchFilter;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 932,
+      "key": "generateOutline",
+      "code": "window.generateOutline = generateOutline;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 933,
+      "key": "updateMediaUrlDisplay",
+      "code": "window.updateMediaUrlDisplay = updateMediaUrlDisplay;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 934,
+      "key": "syncPiPBodyClasses",
+      "code": "window.syncPiPBodyClasses = syncPiPBodyClasses;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 935,
+      "key": "tooltip",
+      "code": "window.tooltip = tooltip;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 442,
+      "key": "initSpeakerFilter",
+      "code": "window.initSpeakerFilter = initSpeakerFilter;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 594,
+      "key": "toggleDrawer",
+      "code": "window.toggleDrawer = function (show) {\r\n    // Point 6: 重置用户滚动状态\r\n    if (show) {\r\n        AppState.userScrollingSidebar = false;\r\n    }\r\n\r\n    if (show) {\r\n        drawerPanel.classList.add(\"open\");\r\n        drawerOverlay.classList.add(\"open\");\r\n\r\n        // Scroll to current active item in outline\r\n        setTimeout(() => {\r\n            const activeItem = document.querySelector('#outline-container .outline-item.active');\r\n            if (activeItem) {\r\n                activeItem.scrollIntoView({ block: 'center', behavior: 'instant' });\r\n            }\r\n        }, 320); // Wait for transition (0.3s) to finish\r\n    } else {\r\n        drawerPanel.classList.remove(\"open\");\r\n        drawerOverlay.classList.remove(\"open\");\r\n    }\r\n}"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 620,
+      "key": "switchTab",
+      "code": "window.switchTab = function (tabName, btnElement) {\r\n    // Remove active from all tabs\r\n    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));\r\n    // Add active to clicked button\r\n    btnElement.classList.add('active');\r\n\r\n    // Hide all content\r\n    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));\r\n    // Show target content\r\n    document.getElementById('tab-' + tabName).classList.add('active');\r\n}"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 634,
+      "key": "setRepeatFromToolbar",
+      "code": "window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineIndex) {\r\n    if (!AppState.isRepeatMode) {\r\n        AppState.isRepeatMode = true;\r\n        if (repeatBtn) repeatBtn.classList.add('active');\r\n        const repeatBadge = document.getElementById('repeat-timer-badge');\r\n        if (repeatBadge) repeatBadge.style.display = 'block';\r\n    }\r\n\r\n    let endTime;\r\n    if (endTimestampMs != null) {\r\n        endTime = endTimestampMs;\r\n    } else {\r\n        const li = lineIndex || 0;\r\n        endTime = (li < AppState.subtitlesData.length - 1) ?\r\n            AppState.subtitlesData[li + 1].timestamp :\r\n            (mediaEngine.getDuration() || 0) * 1000;\r\n    }\r\n\r\n    setRepeatInterval(startTimestampMs, endTime, lineIndex || 0);\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 949,
+      "key": "clearAllHighlights",
+      "code": "window.clearAllHighlights = clearAllHighlights;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 950,
+      "key": "updateMediaInfo",
+      "code": "window.updateMediaInfo = updateMediaInfo;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 951,
+      "key": "handleMediaEnded",
+      "code": "window.handleMediaEnded = handleMediaEnded;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 952,
+      "key": "updateSubtitleHighlight",
+      "code": "window.updateSubtitleHighlight = updateSubtitleHighlight;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 953,
+      "key": "scrollToCard",
+      "code": "window.scrollToCard = scrollToCard;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 140,
+      "key": "_renderSubtitleCards",
+      "code": "window._renderSubtitleCards = _renderSubtitleCards;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 172,
+      "key": "_initAfterDataLoaded",
+      "code": "window._initAfterDataLoaded = _initAfterDataLoaded;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 173,
+      "key": "_setSubtitlesData",
+      "code": "window._setSubtitlesData = function(data) { AppState.subtitlesData = data; };"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 175,
+      "key": "loadSubtitlesFromAPI",
+      "code": "window.loadSubtitlesFromAPI = async function(content, format, language, extras) {\r\n    try {\r\n        const body = { content, format, language };\r\n        if (extras) {\r\n            if (extras.translation_content) body.translation_content = extras.translation_content;\r\n            if (extras.ruby_content) body.ruby_content = extras.ruby_content;\r\n            if (extras.speaker_content) body.speaker_content = extras.speaker_content;\r\n            if (extras.chapter_content) body.chapter_content = extras.chapter_content;\r\n            if (extras.vocab_content) body.vocab_content = extras.vocab_content;\r\n        }\r\n\r\n        _log(`loadSubtitlesFromAPI: sending request, content length=${content.length}`);\r\n        const response = await fetch('/api/subtitles/process', {\r\n            method: 'POST',\r\n            headers: { 'Content-Type': 'application/json' },\r\n            body: JSON.stringify(body),\r\n        });\r\n        if (!response.ok) {\r\n            const err = await response.json().catch(() => ({ detail: response.statusText }));\r\n            throw new Error(err.detail || `HTTP ${response.status}`);\r\n        }\r\n        const data = await response.json();\r\n        AppState.subtitlesData = data.lines || [];\r\n        AppState.chaptersData = data.chapters || [];\r\n        window.currentLanguage = data.detected_language || 'ja';\r\n\r\n        _log(`loadSubtitlesFromAPI: got ${AppState.subtitlesData.length} lines, ${AppState.chaptersData.length} chapters, lang=${window.currentLanguage}`);\r\n\r\n        document.querySelectorAll('.subtitle-card').forEach(c => c.remove());\r\n        _renderSubtitleCards();\r\n        _initAfterDataLoaded();\r\n        return data;\r\n    } catch (e) {\r\n        console.error('loadSubtitlesFromAPI failed:', e);\r\n        throw e;\r\n    }\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 667,
+      "key": "toggleEditMode",
+      "code": "window.toggleEditMode = toggleEditMode;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 668,
+      "key": "moreBtn",
+      "code": "window.moreBtn = moreBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 669,
+      "key": "drawerPanel",
+      "code": "window.drawerPanel = drawerPanel;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 670,
+      "key": "drawerOverlay",
+      "code": "window.drawerOverlay = drawerOverlay;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 671,
+      "key": "mediaFileInput",
+      "code": "window.mediaFileInput = mediaFileInput;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 672,
+      "key": "importFileBtn",
+      "code": "window.importFileBtn = importFileBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 673,
+      "key": "mediaUrlInput",
+      "code": "window.mediaUrlInput = mediaUrlInput;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 674,
+      "key": "resetMediaBtn",
+      "code": "window.resetMediaBtn = resetMediaBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 675,
+      "key": "saveDefaultMediaBtn",
+      "code": "window.saveDefaultMediaBtn = saveDefaultMediaBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 676,
+      "key": "repeatBtn",
+      "code": "window.repeatBtn = repeatBtn;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 677,
+      "key": "escapeRegExp",
+      "code": "window.escapeRegExp = escapeRegExp;"
+    },
+    {
+      "file": "src\\player\\modules\\theme-fullscreen.js",
+      "line": 59,
+      "key": "toggleTheme",
+      "code": "window.toggleTheme = toggleTheme;"
+    },
+    {
+      "file": "src\\player\\modules\\theme-fullscreen.js",
+      "line": 60,
+      "key": "initTheme",
+      "code": "window.initTheme = initTheme;"
+    },
+    {
+      "file": "src\\player\\modules\\theme-fullscreen.js",
+      "line": 79,
+      "key": "toggleFullscreen",
+      "code": "window.toggleFullscreen = toggleFullscreen;"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 128,
+      "key": "toggleTooltipBookmark",
+      "code": "window.toggleTooltipBookmark = async function() {\r\n    if (!window.Wordbook || !_tooltipVocabData) return;\r\n\r\n    const { prototype, origText, reading, meaning, level, pos, el } = _tooltipVocabData;\r\n    const displayWord = prototype || origText || '';\r\n    if (!displayWord) return;\r\n\r\n    const isBookmarked = Wordbook.isBookmarked(displayWord);\r\n    const btn = tooltip.querySelector('.tooltip-bookmark-btn');\r\n    const svg = btn?.querySelector('svg');\r\n\r\n    if (isBookmarked) {\r\n        await Wordbook.removeBookmark(displayWord);\r\n        if (btn) {\r\n            btn.classList.remove('bookmarked');\r\n            btn.title = '收藏到单词本';\r\n        }\r\n        if (svg) svg.setAttribute('fill', 'none');\r\n    } else {\r\n        // 获取来源信息\r\n        const mediaTitle = document.getElementById('media-title')?.textContent || '';\r\n        const mediaType = _detectMediaTypeForTooltip();\r\n\r\n        // 从 vocab 元素获取上下文\r\n        const card = el.closest('.subtitle-card');\r\n        let contextSentence = '';\r\n        let timestamp = null;\r\n        let subtitleIndex = null;\r\n        if (card) {\r\n            timestamp = parseInt(card.getAttribute('data-timestamp')) || null;\r\n            subtitleIndex = parseInt(card.getAttribute('data-line-index')) ?? null;\r\n            // 从 subtitlesData 取真实字幕文本（card 内没有 .text 元素）\r\n            if (subtitleIndex != null && window.subtitlesData && AppState.subtitlesData[subtitleIndex]) {\r\n                contextSentence = AppState.subtitlesData[subtitleIndex].text || '';\r\n            }\r\n        }\r\n\r\n        await Wordbook.addBookmark(\r\n            {\r\n                word: displayWord,\r\n                surface: origText || displayWord,\r\n                reading: reading || '',\r\n                meaning: meaning || '',\r\n                level: level || '',\r\n                type: pos === 'EN' ? 'word' : 'word',\r\n            },\r\n            {\r\n                mediaTitle,\r\n                mediaType,\r\n                timestamp,\r\n                contextSentence,\r\n                subtitleIndex,\r\n                screenshot: null,\r\n            }\r\n        );\r\n        if (btn) {\r\n            btn.classList.add('bookmarked');\r\n            btn.title = '取消收藏';\r\n        }\r\n        if (svg) svg.setAttribute('fill', 'currentColor');\r\n    }\r\n\r\n    // 同步更新知识点列表中的书签状态\r\n    _syncStudylistBookmarkState(displayWord);\r\n};"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 228,
+      "key": "_syncStudylistBookmarkState",
+      "code": "window._syncStudylistBookmarkState = _syncStudylistBookmarkState;"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 250,
+      "key": "showTooltip",
+      "code": "window.showTooltip = showTooltip;"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 251,
+      "key": "hideTooltip",
+      "code": "window.hideTooltip = hideTooltip;"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 252,
+      "key": "highlightSameWords",
+      "code": "window.highlightSameWords = highlightSameWords;"
+    }
+  ],
+  "debt4Consumer": [
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "imports": {
+        "src/player/modules/app-state.js": [
+          "initExportBindings"
+        ],
+        "src\\player\\modules\\subtitle-render.js": [
+          "_initAfterDataLoaded",
+          "mediaUrlInput"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "mediaEngine"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "imports": {
+        "src\\player\\modules\\subtitle-render.js": [
+          "drawerPanel",
+          "repeatBtn",
+          "toggleEditMode"
+        ],
+        "src/player/modules/app-state.js": [
+          "subtitlesContainer"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "mediaEngine"
+        ],
+        "src\\player\\modules\\subtitle-navigate.js": [
+          "scrollToCard"
+        ],
+        "src\\player\\modules\\tooltip-bookmark.js": [
+          "hideTooltip",
+          "highlightSameWords",
+          "showTooltip"
+        ],
+        "src/player/modules/search-outline.js": [
+          "activeOutline"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "imports": {
+        "src\\player\\modules\\search-outline.js": [
+          "syncPiPBodyClasses"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "mediaEngine"
+        ],
+        "src\\player\\modules\\app-state.js": [
+          "stageElement",
+          "updateResizeHandleVisibility"
+        ],
+        "src\\player\\modules\\tooltip-bookmark.js": [
+          "hideTooltip",
+          "highlightSameWords",
+          "showTooltip"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "imports": {
+        "src\\player\\modules\\search-outline.js": [
+          "updateMediaUrlDisplay"
+        ],
+        "src\\player\\modules\\subtitle-navigate.js": [
+          "handleMediaEnded",
+          "updateMediaInfo",
+          "updateSubtitleHighlight"
+        ],
+        "src\\player\\modules\\app-state.js": [
+          "updateResizeHandleVisibility"
+        ],
+        "src/shared/utils.js": [
+          "formatTime"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "imports": {
+        "src\\player\\modules\\subtitle-render.js": [
+          "importFileBtn",
+          "mediaFileInput",
+          "mediaUrlInput",
+          "repeatBtn",
+          "resetMediaBtn",
+          "saveDefaultMediaBtn"
+        ],
+        "src\\player\\modules\\app-state.js": [
+          "initApp"
+        ],
+        "src\\player\\modules\\subtitle-navigate.js": [
+          "clearAllHighlights",
+          "scrollToCard",
+          "updateMediaInfo"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "mediaEngine",
+          "updateUI"
+        ],
+        "src\\player\\modules\\card-management.js": [
+          "initCards",
+          "toggleRepeatMode"
+        ],
+        "src/shared/study-list.js": [
+          "renderStudyListBatch"
+        ],
+        "src/player/modules/app-state.js": [
+          "subtitlesContainer"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "imports": {
+        "src\\player\\modules\\subtitle-render.js": [
+          "drawerOverlay",
+          "drawerPanel",
+          "moreBtn",
+          "repeatBtn",
+          "toggleEditMode"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "mediaEngine",
+          "muteBtn",
+          "setupSidebarScrollListeners",
+          "updateVolumeIcon",
+          "volumeSlider"
+        ],
+        "src/player/modules/app-state.js": [
+          "subtitlesContainer"
+        ],
+        "src/player/modules/subtitle-navigate.js": [
+          "filteredActiveLineIndex"
+        ],
+        "src/shared/utils.js": [
+          "formatTime"
+        ],
+        "src\\player\\modules\\card-management.js": [
+          "initCards",
+          "setRepeatInterval"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "imports": {
+        "src\\player\\modules\\card-management.js": [
+          "initGlobalScrollListeners",
+          "initSubtitles",
+          "updateCardDOM"
+        ],
+        "src\\player\\modules\\search-outline.js": [
+          "generateOutline"
+        ],
+        "src/shared/study-list.js": [
+          "renderFilters"
+        ],
+        "src/player/modules/app-state.js": [
+          "subtitlesContainer"
+        ],
+        "src\\player\\modules\\speaker-filter.js": [
+          "initSpeakerFilter"
+        ],
+        "src\\player\\modules\\media-engine.js": [
+          "initPiPSettings",
+          "mediaEngine"
+        ],
+        "src/shared/constants.js": [
+          "TIMING"
+        ]
+      }
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "imports": {
+        "src\\player\\modules\\search-outline.js": [
+          "_tooltipHideTimer",
+          "_tooltipVocabData",
+          "tooltip"
+        ]
+      }
+    }
+  ],
+  "debt4WindowAccess": [
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 15,
+      "key": "subtitlesContainer"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 108,
+      "key": "subtitlesContainer"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 117,
+      "key": "subtitlesContainer"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 186,
+      "key": "BATCH_SIZE"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 187,
+      "key": "MAX_CARDS"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 188,
+      "key": "filterState"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 189,
+      "key": "COLOR_PALETTE"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 190,
+      "key": "focusState"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 191,
+      "key": "SCROLL_LOCK_TIME"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 192,
+      "key": "SCROLL_THROTTLE"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 193,
+      "key": "TIMING"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 194,
+      "key": "RERENDER_COOLDOWN"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 197,
+      "key": "posColors"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 18,
+      "key": "subtitlesContainer"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 26,
+      "key": "allOriginalCards"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 27,
+      "key": "allOriginalCards"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 30,
+      "key": "allOriginalCards"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 36,
+      "key": "allOriginalCards"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 738,
+      "key": "formatTime"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 14,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 24,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 25,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 35,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 136,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 798,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 799,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 800,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 659,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 659,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 660,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 367,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 367,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 375,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 377,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 529,
+      "key": "toggleSearchBox"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 702,
+      "key": "toggleSearchBox"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 709,
+      "key": "toggleSearchBox"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 368,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 369,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 370,
+      "key": "mediaEngine"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 208,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 208,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 209,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 211,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 322,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 322,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 323,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 325,
+      "key": "pipWindowLocal"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 677,
+      "key": "escapeRegExp"
+    }
+  ]
+}

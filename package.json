@@ -4,7 +4,9 @@
   "description": "LRC Toolkit Chrome Extension POC",
   "type": "module",
   "scripts": {
-    "build": "node build.js"
+    "build": "node build.js",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix"
   },
   "dependencies": {
     "@patdx/kuromoji": "^1.0.4",
@@ -13,6 +15,9 @@
   },
   "devDependencies": {
     "acorn": "^8.18.0",
-    "esbuild": "^0.28.0"
+    "esbuild": "^0.28.0",
+    "eslint": "^8.57.0",
+    "eslint-scope": "^7.2.2",
+    "magic-string": "^0.30.10"
   }
 }

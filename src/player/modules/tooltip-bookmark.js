@@ -1,3 +1,7 @@
+import { AppState } from '../../shared/state.js';
+
+let _tooltipVocabData = null;
+let _tooltipHideTimer = null;
 // ============================================================
 // tooltip-bookmark.js — tooltip / 词汇高亮 / 生词标注
 // ============================================================
@@ -83,41 +87,41 @@ function showTooltip(el) {
     }
 
     content += `</div>`;
-    tooltip.innerHTML = content;
-    tooltip.classList.add('visible');
+    window.tooltip.innerHTML = content;
+    window.tooltip.classList.add('visible');
 
     // CSP 兼容：addEventListener 替代 onclick
-    const tooltipBookmarkBtn = tooltip.querySelector('[data-tooltip-bookmark]');
+    const tooltipBookmarkBtn = window.tooltip.querySelector('[data-tooltip-bookmark]');
     if (tooltipBookmarkBtn) {
         tooltipBookmarkBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            toggleTooltipBookmark();
+            window.toggleTooltipBookmark();
         });
     }
 
     // Position
     const rect = el.getBoundingClientRect();
-    tooltip.style.left = (rect.left + rect.width / 2) + 'px';
-    tooltip.style.top = rect.top + 'px';
+    window.tooltip.style.left = (rect.left + rect.width / 2) + 'px';
+    window.tooltip.style.top = rect.top + 'px';
 }
 
 function hideTooltip() {
     // 延迟隐藏，给用户时间点击收藏按钮
     _tooltipHideTimer = setTimeout(() => {
-        tooltip.classList.remove('visible');
+        window.tooltip.classList.remove('visible');
         _tooltipVocabData = null;
     }, 200);
 }
 
 // 鼠标进入 tooltip 时取消隐藏
-tooltip.addEventListener('mouseenter', () => {
+window.tooltip.addEventListener('mouseenter', () => {
     if (_tooltipHideTimer) {
         clearTimeout(_tooltipHideTimer);
         _tooltipHideTimer = null;
     }
 });
 
-tooltip.addEventListener('mouseleave', () => {
+window.tooltip.addEventListener('mouseleave', () => {
     hideTooltip();
 });
 
@@ -132,7 +136,7 @@ window.toggleTooltipBookmark = async function() {
     if (!displayWord) return;
 
     const isBookmarked = Wordbook.isBookmarked(displayWord);
-    const btn = tooltip.querySelector('.tooltip-bookmark-btn');
+    const btn = window.tooltip.querySelector('.tooltip-bookmark-btn');
     const svg = btn?.querySelector('svg');
 
     if (isBookmarked) {
@@ -156,8 +160,8 @@ window.toggleTooltipBookmark = async function() {
             timestamp = parseInt(card.getAttribute('data-timestamp')) || null;
             subtitleIndex = parseInt(card.getAttribute('data-line-index')) ?? null;
             // 从 subtitlesData 取真实字幕文本（card 内没有 .text 元素）
-            if (subtitleIndex != null && window.subtitlesData && subtitlesData[subtitleIndex]) {
-                contextSentence = subtitlesData[subtitleIndex].text || '';
+            if (subtitleIndex != null && window.subtitlesData && AppState.subtitlesData[subtitleIndex]) {
+                contextSentence = AppState.subtitlesData[subtitleIndex].text || '';
             }
         }
 
@@ -232,7 +236,7 @@ function highlightSameWords(sourceEl, isActive) {
     if (!prototype) return;
 
     // Optimization: Use cached map instead of querySelectorAll
-    const elements = vocabPrototypeMap.get(prototype);
+    const elements = AppState.vocabPrototypeMap.get(prototype);
     if (elements) {
         if (isActive) {
             elements.forEach(el => el.classList.add('active-hover'));

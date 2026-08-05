@@ -1,3 +1,4 @@
+import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // card-management.js — 懒加载 / 卡片管理
 // ============================================================
@@ -8,18 +9,18 @@
 // ============================================================
 
 import { formatTime } from '../../shared/utils.js';
-import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../shared/constants.js';
-import { _log } from '../../shared/state.js';
+import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME, posColors } from '../../shared/constants.js';
+
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
 // ============================================================
 function initCards() {
     window.subtitlesContainer = document.getElementById('subtitles-container');
-    if (!subtitlesContainer) {
+    if (!window.subtitlesContainer) {
         return;
     }
 
-    let allCards = Array.from(subtitlesContainer.querySelectorAll(".subtitle-card"));
+    let allCards = Array.from(window.subtitlesContainer.querySelectorAll(".subtitle-card"));
 
     // Store the original unfiltered cards for reference (only store once)
     if (!window.allOriginalCards) {
@@ -30,7 +31,7 @@ function initCards() {
     }
 
     // Filter cards if in chapter filter mode
-    if (filteredChapterIndex >= 0 && allCards.length > 0) {
+    if (AppState.filteredChapterIndex >= 0 && allCards.length > 0) {
         // Use the stored original allCards array for end time calculation
         const originalAllCards = window.allOriginalCards;
 
@@ -44,39 +45,39 @@ function initCards() {
                 cardEndTime = parseInt(originalAllCards[originalIndex + 1].getAttribute('data-timestamp')) / 1000;
             } else {
                 // Last card: use chapter end time or total duration
-                const duration = mediaEngine ? mediaEngine.getDuration() : 0;
-                cardEndTime = chapterEndTime > 0 ? chapterEndTime : duration;
+                const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
+                cardEndTime = AppState.chapterEndTime > 0 ? AppState.chapterEndTime : duration;
             }
 
             // Check if card overlaps with filtered chapter
-            return isInFilteredChapter(cardStartTime, cardEndTime);
+            return window.isInFilteredChapter(cardStartTime, cardEndTime);
         });
     }
 
-    allCardElements = allCards;
+    AppState.allCardElements = allCards;
 
     // cachedCards must reference the filtered dataset for display
-    cachedCards = allCardElements;
+    AppState.cachedCards = AppState.allCardElements;
 
     // 2. Optimization: Populate vocabPrototypeMap from existing elements
     // (Must do this BEFORE detaching, or iterate the array, because querySelectorAll won't find detached nodes)
-    vocabPrototypeMap.clear();
-    allCardElements.forEach(card => {
+    AppState.vocabPrototypeMap.clear();
+    AppState.allCardElements.forEach(card => {
         const vocabs = card.querySelectorAll('.word.ai-vocab');
         vocabs.forEach(el => {
             const proto = el.getAttribute('data-prototype');
             if (proto) {
-                if (!vocabPrototypeMap.has(proto)) vocabPrototypeMap.set(proto, []);
-                vocabPrototypeMap.get(proto).push(el);
+                if (!AppState.vocabPrototypeMap.has(proto)) AppState.vocabPrototypeMap.set(proto, []);
+                AppState.vocabPrototypeMap.get(proto).push(el);
             }
         });
     });
 
     // 3. Clear Container for Progressive Rendering
-    if (allCardElements.length > 0) {
+    if (AppState.allCardElements.length > 0) {
         // Keep the container height for a moment? No, we want to rebuild.
-        subtitlesContainer.innerHTML = '';
-        renderedEndIndex = 0;
+        window.subtitlesContainer.innerHTML = '';
+        AppState.renderedEndIndex = 0;
 
         // 4. Initial Render
         renderNextBatch();
@@ -89,25 +90,25 @@ function initCards() {
 // --- Lazy Loading Helper Functions ---
 
 function renderNextBatch() {
-    if (renderedEndIndex >= allCardElements.length) return;
+    if (AppState.renderedEndIndex >= AppState.allCardElements.length) return;
 
     const fragment = document.createDocumentFragment();
-    const endIndex = Math.min(renderedEndIndex + BATCH_SIZE, allCardElements.length);
+    const endIndex = Math.min(AppState.renderedEndIndex + BATCH_SIZE, AppState.allCardElements.length);
 
-    for (let i = renderedEndIndex; i < endIndex; i++) {
-        fragment.appendChild(allCardElements[i]);
+    for (let i = AppState.renderedEndIndex; i < endIndex; i++) {
+        fragment.appendChild(AppState.allCardElements[i]);
     }
-    renderedEndIndex = endIndex;
+    AppState.renderedEndIndex = endIndex;
 
     // Remove old sentinel if it exists inside container (though we usually append it at end)
-    if (scrollSentinel) scrollSentinel.remove();
+    if (AppState.scrollSentinel) AppState.scrollSentinel.remove();
 
     // Append new items
-    subtitlesContainer.appendChild(fragment);
+    window.subtitlesContainer.appendChild(fragment);
 
     // DOM回收：只在元素数量远超过MAX_CARDS时才回收
     // 并且确保不会删除当前播放的卡片
-    const currentCards = subtitlesContainer.querySelectorAll('.subtitle-card');
+    const currentCards = window.subtitlesContainer.querySelectorAll('.subtitle-card');
     if (currentCards.length > MAX_CARDS + 50) {
         const toRemove = currentCards.length - MAX_CARDS;
         let removedCount = 0;
@@ -124,39 +125,39 @@ function renderNextBatch() {
     }
 
     // Add sentinel if more items exist
-    if (renderedEndIndex < allCardElements.length) {
-        scrollSentinel = document.createElement('div');
-        scrollSentinel.className = 'scroll-sentinel';
-        scrollSentinel.style.height = '20px'; // Give it some height to hit intersection
-        scrollSentinel.style.width = '100%';
-        subtitlesContainer.appendChild(scrollSentinel);
+    if (AppState.renderedEndIndex < AppState.allCardElements.length) {
+        AppState.scrollSentinel = document.createElement('div');
+        AppState.scrollSentinel.className = 'scroll-sentinel';
+        AppState.scrollSentinel.style.height = '20px'; // Give it some height to hit intersection
+        AppState.scrollSentinel.style.width = '100%';
+        window.subtitlesContainer.appendChild(AppState.scrollSentinel);
 
-        if (observer) observer.observe(scrollSentinel);
+        if (AppState.observer) AppState.observer.observe(AppState.scrollSentinel);
     }
 }
 
 function setupIntersectionObserver() {
-    if (observer) {
-        observer.disconnect();
+    if (AppState.observer) {
+        AppState.observer.disconnect();
     }
 
-    observer = new IntersectionObserver((entries) => {
+    AppState.observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 renderNextBatch();
             }
         });
     }, {
-        root: subtitlesContainer,
+        root: window.subtitlesContainer,
         rootMargin: '400px' // Preload well in advance
     });
 
-    if (scrollSentinel) observer.observe(scrollSentinel);
+    if (AppState.scrollSentinel) AppState.observer.observe(AppState.scrollSentinel);
 }
 
 function renderUntilIndex(index) {
     // Synchronously render until the index is covered
-    while (renderedEndIndex <= index && renderedEndIndex < allCardElements.length) {
+    while (AppState.renderedEndIndex <= index && AppState.renderedEndIndex < AppState.allCardElements.length) {
         renderNextBatch();
     }
 }
@@ -192,17 +193,17 @@ function initSubtitles() {
             const timestamp = parseInt(wordEl.dataset.timestamp);
             const lineIndex = parseInt(wordEl.dataset.lineIndex);
 
-            if (isRepeatMode) {
-                const endTime = (lineIndex < subtitlesData.length - 1) ?
-                    subtitlesData[lineIndex + 1].timestamp :
-                    (mediaEngine.getDuration() || 0) * 1000;
+            if (AppState.isRepeatMode) {
+                const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
+                    AppState.subtitlesData[lineIndex + 1].timestamp :
+                    (window.mediaEngine.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
-                autoScrollEnabled = true;
-                userScrolling = false;
-                if (mediaEngine && mediaEngine.hasMedia()) {
-                    mediaEngine.setCurrentTime(timestamp / 1000);
-                    mediaEngine.play();
+                AppState.autoScrollEnabled = true;
+                AppState.userScrolling = false;
+                if (window.mediaEngine && window.mediaEngine.hasMedia()) {
+                    window.mediaEngine.setCurrentTime(timestamp / 1000);
+                    window.mediaEngine.play();
                 }
             }
             return;
@@ -215,24 +216,24 @@ function initSubtitles() {
             if (sel2 && sel2.toString().trim().length > 0) return;
             const lineIndex = parseInt(cardEl.dataset.lineIndex);
             const timestamp = parseInt(cardEl.dataset.timestamp);
-            const line = subtitlesData[lineIndex];
+            const line = AppState.subtitlesData[lineIndex];
             const speaker = line.speaker || '-';
 
-            if (isRepeatMode) {
-                const endTime = (lineIndex < subtitlesData.length - 1) ?
-                    subtitlesData[lineIndex + 1].timestamp :
-                    (mediaEngine.getDuration() || 0) * 1000;
+            if (AppState.isRepeatMode) {
+                const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
+                    AppState.subtitlesData[lineIndex + 1].timestamp :
+                    (window.mediaEngine.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
                 // Check if this card's speaker is filtered out
-                if (filterState.selectedSpeakers && !filterState.selectedSpeakers.has(speaker) && !isSpeakerMaskMode) {
+                if (AppState.filterState.selectedSpeakers && !AppState.filterState.selectedSpeakers.has(speaker) && !AppState.isSpeakerMaskMode) {
                     // Find next visible card in cachedCards (important for chapter filter mode)
                     let foundInCached = false;
                     let currentCardIndex = -1;
 
                     // First, find the current card's index in cachedCards
-                    for (let i = 0; i < cachedCards.length; i++) {
-                        if (parseInt(cachedCards[i].getAttribute('data-timestamp')) === timestamp) {
+                    for (let i = 0; i < AppState.cachedCards.length; i++) {
+                        if (parseInt(AppState.cachedCards[i].getAttribute('data-timestamp')) === timestamp) {
                             currentCardIndex = i;
                             foundInCached = true;
                             break;
@@ -244,8 +245,8 @@ function initSubtitles() {
                         console.warn('[说话人筛选] 当前卡片不在筛选范围内，无法跳转:', {
                             cardTimestamp: timestamp,
                             cardTime: (timestamp / 1000).toFixed(2),
-                            chapterRange: `${chapterStartTime.toFixed(2)}s - ${chapterEndTime.toFixed(2)}s`,
-                            cachedCardsTimestamps: Array.from(cachedCards).map(c => {
+                            chapterRange: `${AppState.chapterStartTime.toFixed(2)}s - ${AppState.chapterEndTime.toFixed(2)}s`,
+                            cachedCardsTimestamps: Array.from(AppState.cachedCards).map(c => {
                                 return {
                                     timestamp: parseInt(c.getAttribute('data-timestamp')),
                                     timeSec: (parseInt(c.getAttribute('data-timestamp')) / 1000).toFixed(2)
@@ -257,19 +258,19 @@ function initSubtitles() {
 
                     // Find next visible card in cachedCards
                     let nextCardIndex = currentCardIndex + 1;
-                    while (nextCardIndex < cachedCards.length) {
-                        const nextCard = cachedCards[nextCardIndex];
+                    while (nextCardIndex < AppState.cachedCards.length) {
+                        const nextCard = AppState.cachedCards[nextCardIndex];
                         const nextCardTime = parseInt(nextCard.getAttribute('data-timestamp'));
 
                         // Find the corresponding line in subtitlesData to get speaker info
-                        const nextLine = subtitlesData.find(line => line.timestamp === nextCardTime);
+                        const nextLine = AppState.subtitlesData.find(line => line.timestamp === nextCardTime);
                         if (nextLine) {
                             const nextSpk = nextLine.speaker || '-';
-                            if (filterState.selectedSpeakers.has(nextSpk)) {
+                            if (AppState.filterState.selectedSpeakers.has(nextSpk)) {
                                 // Found visible card in cachedCards
                                 _log(`[说话人筛选] 跳过被筛选的卡片，跳转到cachedCards索引 ${nextCardIndex}`);
-                                mediaEngine.setCurrentTime(nextCardTime / 1000);
-                                mediaEngine.play();
+                                window.mediaEngine.setCurrentTime(nextCardTime / 1000);
+                                window.mediaEngine.play();
                                 return;
                             }
                         }
@@ -280,15 +281,15 @@ function initSubtitles() {
                     _log('[说话人筛选] 没有找到可见的卡片', {
                         currentCardIndex: currentCardIndex,
                         foundInCached: foundInCached,
-                        cachedCardsLength: cachedCards.length,
-                        allCachedCards: Array.from(cachedCards).map(c => {
+                        cachedCardsLength: AppState.cachedCards.length,
+                        allCachedCards: Array.from(AppState.cachedCards).map(c => {
                             const cardTime = parseInt(c.getAttribute('data-timestamp'));
-                            const cardLine = subtitlesData.find(line => line.timestamp === cardTime);
+                            const cardLine = AppState.subtitlesData.find(line => line.timestamp === cardTime);
                             return {
                                 timestamp: cardTime,
                                 timeSec: (cardTime / 1000).toFixed(2),
                                 speaker: cardLine ? cardLine.speaker : 'N/A',
-                                isVisible: cardLine && filterState.selectedSpeakers ? filterState.selectedSpeakers.has(cardLine.speaker) : 'N/A'
+                                isVisible: cardLine && AppState.filterState.selectedSpeakers ? AppState.filterState.selectedSpeakers.has(cardLine.speaker) : 'N/A'
                             };
                         })
                     });
@@ -296,15 +297,15 @@ function initSubtitles() {
                 }
 
                 // Ordinary mode: scroll and play
-                autoScrollEnabled = true;
-                userScrolling = false;
+                AppState.autoScrollEnabled = true;
+                AppState.userScrolling = false;
 
                 // In filter mode, find the correct index in filtered cards
                 let scrollIndex = lineIndex;
-                if (filteredChapterIndex >= 0) {
+                if (AppState.filteredChapterIndex >= 0) {
                     // Find the card in cachedCards that matches the timestamp
-                    for (let i = 0; i < cachedCards.length; i++) {
-                        const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));
+                    for (let i = 0; i < AppState.cachedCards.length; i++) {
+                        const cardTime = parseInt(AppState.cachedCards[i].getAttribute('data-timestamp'));
                         if (cardTime === timestamp) {
                             scrollIndex = i;
                             break;
@@ -312,10 +313,10 @@ function initSubtitles() {
                     }
                 }
 
-                scrollToCard(scrollIndex, true);
-                if (mediaEngine && mediaEngine.hasMedia()) {
-                    mediaEngine.setCurrentTime(timestamp / 1000);
-                    mediaEngine.play();
+                window.scrollToCard(scrollIndex, true);
+                if (window.mediaEngine && window.mediaEngine.hasMedia()) {
+                    window.mediaEngine.setCurrentTime(timestamp / 1000);
+                    window.mediaEngine.play();
                 }
             }
         }
@@ -325,16 +326,16 @@ function initSubtitles() {
     container.addEventListener('mouseover', function (e) {
         const vocabEl = e.target.closest('.ai-vocab');
         if (vocabEl) {
-            showTooltip(vocabEl);
-            highlightSameWords(vocabEl, true);
+            window.showTooltip(vocabEl);
+            window.highlightSameWords(vocabEl, true);
         }
     });
 
     container.addEventListener('mouseout', function (e) {
         const vocabEl = e.target.closest('.ai-vocab');
         if (vocabEl) {
-            hideTooltip();
-            highlightSameWords(vocabEl, false);
+            window.hideTooltip();
+            window.highlightSameWords(vocabEl, false);
         }
     });
 
@@ -342,7 +343,7 @@ function initSubtitles() {
     container.addEventListener('dblclick', function (e) {
         const cardEl = e.target.closest('.subtitle-card');
         if (cardEl) {
-            toggleEditMode(cardEl);
+            window.toggleEditMode(cardEl);
         }
     });
 
@@ -368,7 +369,7 @@ function updateCardDOM(lineIndex) {
     const card = document.querySelector(`.subtitle-card[data-line-index="${lineIndex}"]`);
     if (!card) return;
 
-    const line = subtitlesData[lineIndex];
+    const line = AppState.subtitlesData[lineIndex];
 
     // 1. Update Subtitle Words (Re-render words)
     let wordsEl = card.querySelector('.subtitle-words');
@@ -386,13 +387,6 @@ function updateCardDOM(lineIndex) {
         textEl.style.padding = "2px 4px";
         wordsEl.appendChild(textEl);
     } else {
-        const posColors = {
-            "名詞": "#D1F2EB", "動詞": "#D6EAF8", "形容詞": "#FCF3CF",
-            "形容動詞": "#EBDEF0", "助詞": "#FAE5D3", "助動詞": "#D6EAF8",
-            "副詞": "#E6D6D0", "連体詞": "#EBEDEF", "接続詞": "#FFF0D0",
-            "感動詞": "#E8F8F5", "補助記号": "#F2F3F4", "記号": "#F2F3F4",
-            "接頭詞": "#E8DAEF", "接尾詞": "#D2B4DE", "その他": "#FAFAFA"
-        };
 
         line.words.forEach((word, wordIndex) => {
             const wordEl = document.createElement("span");
@@ -586,80 +580,80 @@ function updateCardDOM(lineIndex) {
 
 // 检测用户滚动
 const handleUserScroll = () => {
-    if (ignoreNextScroll) return; // 如果是程序触发的滚动，忽略
+    if (AppState.ignoreNextScroll) return; // 如果是程序触发的滚动，忽略
 
-    if (autoScrollEnabled) {
-        autoScrollEnabled = false;
-        userScrolling = true;
+    if (AppState.autoScrollEnabled) {
+        AppState.autoScrollEnabled = false;
+        AppState.userScrolling = true;
 
         // 清除之前的超时
-        clearTimeout(scrollTimeout);
+        clearTimeout(AppState.scrollTimeout);
 
         // 1秒后恢复自动滚动
-        scrollTimeout = setTimeout(() => {
-            autoScrollEnabled = true;
-            userScrolling = false;
+        AppState.scrollTimeout = setTimeout(() => {
+            AppState.autoScrollEnabled = true;
+            AppState.userScrolling = false;
         }, SCROLL_LOCK_TIME);
     }
 };
 
 // 各种滚动事件监听
 function initGlobalScrollListeners() {
-    if (!subtitlesContainer) return;
+    if (!window.subtitlesContainer) return;
 
-    subtitlesContainer.addEventListener("scroll", () => {
+    window.subtitlesContainer.addEventListener("scroll", () => {
         handleUserScroll();
     }, { passive: true });
 
-    subtitlesContainer.addEventListener("wheel", () => {
+    window.subtitlesContainer.addEventListener("wheel", () => {
         handleUserScroll();
     }, { passive: true });
 
-    subtitlesContainer.addEventListener("touchmove", () => {
+    window.subtitlesContainer.addEventListener("touchmove", () => {
         handleUserScroll();
     }, { passive: true });
 
-    subtitlesContainer.addEventListener("touchend", () => {
+    window.subtitlesContainer.addEventListener("touchend", () => {
         handleUserScroll();
     }, { passive: true });
 }
 
 // Sidebar Scroll Listener - Manual Resume Logic
-if (drawerPanel) {
-    drawerPanel.addEventListener('scroll', () => {
-        if (activeOutline) {
-            userScrollingSidebar = true;
+if (window.drawerPanel) {
+    window.drawerPanel.addEventListener('scroll', () => {
+        if (window.activeOutline) {
+            AppState.userScrollingSidebar = true;
         }
     }, { passive: true });
 }
 
 // Toggle Focus Mode (Resume Auto-scroll)
 function updateCachedCards() {
-    cachedCards = Array.from(document.querySelectorAll(".subtitle-card"));
+    AppState.cachedCards = Array.from(document.querySelectorAll(".subtitle-card"));
 }
 
 // 切换复读模式
 function toggleRepeatMode() {
-    isRepeatMode = !isRepeatMode;
-    repeatBtn.classList.toggle('active', isRepeatMode);
+    AppState.isRepeatMode = !AppState.isRepeatMode;
+    window.repeatBtn.classList.toggle('active', AppState.isRepeatMode);
 
     const repeatBadge = document.getElementById('repeat-timer-badge');
 
-    if (isRepeatMode) {
+    if (AppState.isRepeatMode) {
         // 开启复读模式
         if (repeatBadge) repeatBadge.style.display = 'block';
 
         // 默认将当前播放时间设置为开始点
-        const hasMedia = mediaEngine.hasMedia();
-        repeatStart = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
-        repeatEnd = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
+        const hasMedia = window.mediaEngine.hasMedia();
+        AppState.repeatStart = hasMedia ? window.mediaEngine.getCurrentTime() * 1000 : 0;
+        AppState.repeatEnd = hasMedia ? window.mediaEngine.getDuration() * 1000 : 0;
         updateRepeatInfo();
     } else {
         // 关闭复读模式
         if (repeatBadge) repeatBadge.style.display = 'none';
 
         // 清除所有卡片的repeat-mode类
-        cachedCards.forEach(card => card.classList.remove('repeat-mode'));
+        AppState.cachedCards.forEach(card => card.classList.remove('repeat-mode'));
     }
 }
 
@@ -679,17 +673,17 @@ function updateRepeatInfo() {
             return mins.toString().padStart(2, "0") + ":" + secs.toString().padStart(2, "0");
         };
 
-        repeatStartEl.textContent = formatTime(repeatStart / 1000);
-        repeatEndEl.textContent = formatTime(repeatEnd / 1000);
+        repeatStartEl.textContent = formatTime(AppState.repeatStart / 1000);
+        repeatEndEl.textContent = formatTime(AppState.repeatEnd / 1000);
     }
 }
 
 // 设置复读区间
 function setRepeatInterval(start, end, cardIndex) {
     // 1. 设定区间
-    repeatStart = start;
-    repeatEnd = end;
-    repeatCardIndex = cardIndex;
+    AppState.repeatStart = start;
+    AppState.repeatEnd = end;
+    AppState.repeatCardIndex = cardIndex;
 
     _log(`[复读模式] 设置AB点: A=${(start/1000).toFixed(2)}s, B=${(end/1000).toFixed(2)}s, 卡片索引=${cardIndex}`);
     _log(`[复读模式] 时长: ${((end-start)/1000).toFixed(2)}s`);
@@ -697,17 +691,17 @@ function setRepeatInterval(start, end, cardIndex) {
     updateRepeatInfo();
 
     // 2.【关键】立即改变当前媒体的进度 (不要等待！)
-    if (mediaEngine.hasMedia()) {
+    if (window.mediaEngine.hasMedia()) {
         // 转换为秒
-        mediaEngine.setCurrentTime(start / 1000);
+        window.mediaEngine.setCurrentTime(start / 1000);
 
         // 3.【关键】立即强制开始播放 (接管播放状态)
-        mediaEngine.play();
+        window.mediaEngine.play();
 
         // 4.【关键】清除之前的高亮状态
-        if (lastActiveLineIndex !== -1 && cachedCards[lastActiveLineIndex]) {
-            cachedCards[lastActiveLineIndex].classList.remove("active");
-            const activeWords = cachedCards[lastActiveLineIndex].querySelectorAll(".word.active");
+        if (AppState.lastActiveLineIndex !== -1 && AppState.cachedCards[AppState.lastActiveLineIndex]) {
+            AppState.cachedCards[AppState.lastActiveLineIndex].classList.remove("active");
+            const activeWords = AppState.cachedCards[AppState.lastActiveLineIndex].querySelectorAll(".word.active");
             activeWords.forEach(w => w.classList.remove("active"));
         }
 
@@ -717,7 +711,7 @@ function setRepeatInterval(start, end, cardIndex) {
     }
 
     // 6. 添加repeat-mode类到对应卡片
-    cachedCards.forEach((card, index) => {
+    AppState.cachedCards.forEach((card, index) => {
         if (index === cardIndex) {
             card.classList.add('repeat-mode');
         } else {

@@ -88,17 +88,3 @@ export const AppConstants = {
 export const DEBUG = false;
 export function _log(...args) { if (DEBUG) console.log('[LRC]', ...args); }
 export function _warn(...args) { console.warn('[LRC]', ...args); }
-
-// === window 挂载（player bundle IIFE format 下裸引用代理）===
-// player/modules/ 中的代码裸引用 AppState 属性（如 isSearching, subtitlesData），
-// 在 IIFE format 下通过此 window 代理访问。
-// sidepanel bundle（ESM format）不 import state.js，app.js 内联了这些变量，不受影响。
-const _proxiedKeys = Object.keys(AppState);
-for (const key of _proxiedKeys) {
-    Object.defineProperty(window, key, {
-        get() { return AppState[key]; },
-        set(v) { AppState[key] = v; },
-        configurable: true,
-        enumerable: true,
-    });
-}

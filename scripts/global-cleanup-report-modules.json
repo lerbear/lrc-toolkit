@@ -1,0 +1,3952 @@
+{
+  "version": "1.0.0",
+  "timestamp": "2026-08-05T16:14:11.048Z",
+  "targetDir": "src/player/modules",
+  "dryRun": false,
+  "debtTypes": [
+    "debt1"
+  ],
+  "statistics": {
+    "files": 10,
+    "totalDebt1": 385,
+    "totalDebt4": 0,
+    "totalDebt4Consumer": 0,
+    "total": 385
+  },
+  "fileStats": [
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "debt1": 3,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "debt1": 103,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "debt1": 10,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "debt1": 8,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "debt1": 60,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "debt1": 21,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "debt1": 149,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "debt1": 28,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    },
+    {
+      "file": "src\\player\\modules\\theme-fullscreen.js",
+      "debt1": 0,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": false,
+      "changed": false
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "debt1": 3,
+      "debt4": 0,
+      "debt4Consumer": 0,
+      "importInjected": true,
+      "changed": true
+    }
+  ],
+  "debt1Records": [
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 114,
+      "column": 12,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData = JSON.parse(subtitlesDataElement.textContent);"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 150,
+      "column": 12,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData = JSON.parse(chaptersDataElement.textContent);"
+    },
+    {
+      "file": "src\\player\\modules\\app-state.js",
+      "line": 152,
+      "column": 12,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData = [];"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 33,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0 && allCards.length > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 56,
+      "column": 4,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "allCardElements = allCards;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 59,
+      "column": 4,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards = allCardElements;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 59,
+      "column": 18,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "cachedCards = allCardElements;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 63,
+      "column": 4,
+      "type": "debt1",
+      "name": "vocabPrototypeMap",
+      "original": "vocabPrototypeMap",
+      "replaced": "AppState.vocabPrototypeMap",
+      "context": "vocabPrototypeMap.clear();"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 64,
+      "column": 4,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "allCardElements.forEach(card => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 76,
+      "column": 8,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "if (allCardElements.length > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 48,
+      "column": 30,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "cardEndTime = chapterEndTime > 0 ? chapterEndTime : duration;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 48,
+      "column": 51,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "cardEndTime = chapterEndTime > 0 ? chapterEndTime : duration;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 69,
+      "column": 21,
+      "type": "debt1",
+      "name": "vocabPrototypeMap",
+      "original": "vocabPrototypeMap",
+      "replaced": "AppState.vocabPrototypeMap",
+      "context": "if (!vocabPrototypeMap.has(proto)) vocabPrototypeMap.set(proto, []);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 69,
+      "column": 51,
+      "type": "debt1",
+      "name": "vocabPrototypeMap",
+      "original": "vocabPrototypeMap",
+      "replaced": "AppState.vocabPrototypeMap",
+      "context": "if (!vocabPrototypeMap.has(proto)) vocabPrototypeMap.set(proto, []);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 70,
+      "column": 16,
+      "type": "debt1",
+      "name": "vocabPrototypeMap",
+      "original": "vocabPrototypeMap",
+      "replaced": "AppState.vocabPrototypeMap",
+      "context": "vocabPrototypeMap.get(proto).push(el);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 79,
+      "column": 8,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "renderedEndIndex = 0;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 92,
+      "column": 8,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "if (renderedEndIndex >= allCardElements.length) return;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 92,
+      "column": 28,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "if (renderedEndIndex >= allCardElements.length) return;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 95,
+      "column": 30,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "const endIndex = Math.min(renderedEndIndex + BATCH_SIZE, allCardElements.length);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 95,
+      "column": 61,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "const endIndex = Math.min(renderedEndIndex + BATCH_SIZE, allCardElements.length);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 100,
+      "column": 4,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "renderedEndIndex = endIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 103,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) scrollSentinel.remove();"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 103,
+      "column": 24,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) scrollSentinel.remove();"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 127,
+      "column": 8,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "if (renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 127,
+      "column": 27,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "if (renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 97,
+      "column": 17,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "for (let i = renderedEndIndex; i < endIndex; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 98,
+      "column": 29,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "fragment.appendChild(allCardElements[i]);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 128,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel = document.createElement('div');"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 129,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.className = 'scroll-sentinel';"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 130,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.style.height = '20px'; // Give it some height to hit intersection"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 131,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.style.width = '100%';"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 132,
+      "column": 39,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "subtitlesContainer.appendChild(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 134,
+      "column": 12,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 134,
+      "column": 22,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 134,
+      "column": 39,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 139,
+      "column": 8,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (observer) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 143,
+      "column": 4,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "observer = new IntersectionObserver((entries) => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 154,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 154,
+      "column": 24,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (scrollSentinel) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 154,
+      "column": 41,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 140,
+      "column": 8,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "observer.disconnect();"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 159,
+      "column": 11,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "while (renderedEndIndex <= index && renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 159,
+      "column": 40,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "while (renderedEndIndex <= index && renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 159,
+      "column": 59,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "while (renderedEndIndex <= index && renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 195,
+      "column": 16,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (isRepeatMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 196,
+      "column": 45,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const endTime = (lineIndex < subtitlesData.length - 1) ?"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 197,
+      "column": 20,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData[lineIndex + 1].timestamp :"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 201,
+      "column": 16,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 202,
+      "column": 16,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 218,
+      "column": 25,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[lineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 221,
+      "column": 16,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (isRepeatMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 222,
+      "column": 45,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const endTime = (lineIndex < subtitlesData.length - 1) ?"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 223,
+      "column": 20,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData[lineIndex + 1].timestamp :"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 228,
+      "column": 20,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.selectedSpeakers && !filterState.selectedSpeakers.has(speaker) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 228,
+      "column": 53,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.selectedSpeakers && !filterState.selectedSpeakers.has(speaker) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 228,
+      "column": 99,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "if (filterState.selectedSpeakers && !filterState.selectedSpeakers.has(speaker) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 299,
+      "column": 16,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 300,
+      "column": 16,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 304,
+      "column": 20,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 260,
+      "column": 43,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "while (nextCardIndex < cachedCards.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 283,
+      "column": 43,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCardsLength: cachedCards.length,"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 284,
+      "column": 51,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "allCachedCards: Array.from(cachedCards).map(c => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 234,
+      "column": 40,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 235,
+      "column": 37,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (parseInt(cachedCards[i].getAttribute('data-timestamp')) === timestamp) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 247,
+      "column": 45,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "chapterRange: `${chapterStartTime.toFixed(2)}s - ${chapterEndTime.toFixed(2)}s`,"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 247,
+      "column": 79,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterRange: `${chapterStartTime.toFixed(2)}s - ${chapterEndTime.toFixed(2)}s`,"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 248,
+      "column": 62,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCardsTimestamps: Array.from(cachedCards).map(c => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 261,
+      "column": 41,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const nextCard = cachedCards[nextCardIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 265,
+      "column": 41,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const nextLine = subtitlesData.find(line => line.timestamp === nextCardTime);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 268,
+      "column": 32,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.selectedSpeakers.has(nextSpk)) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 286,
+      "column": 45,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const cardLine = subtitlesData.find(line => line.timestamp === cardTime);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 291,
+      "column": 55,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "isVisible: cardLine && filterState.selectedSpeakers ? filterState.selectedSpeakers.has(cardLine.speaker) : 'N/A'"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 291,
+      "column": 86,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "isVisible: cardLine && filterState.selectedSpeakers ? filterState.selectedSpeakers.has(cardLine.speaker) : 'N/A'"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 306,
+      "column": 40,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 307,
+      "column": 50,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 371,
+      "column": 17,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[lineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 589,
+      "column": 8,
+      "type": "debt1",
+      "name": "ignoreNextScroll",
+      "original": "ignoreNextScroll",
+      "replaced": "AppState.ignoreNextScroll",
+      "context": "if (ignoreNextScroll) return; // 如果是程序触发的滚动，忽略"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 591,
+      "column": 8,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "if (autoScrollEnabled) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 592,
+      "column": 8,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = false;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 593,
+      "column": 8,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = true;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 596,
+      "column": 21,
+      "type": "debt1",
+      "name": "scrollTimeout",
+      "original": "scrollTimeout",
+      "replaced": "AppState.scrollTimeout",
+      "context": "clearTimeout(scrollTimeout);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 599,
+      "column": 8,
+      "type": "debt1",
+      "name": "scrollTimeout",
+      "original": "scrollTimeout",
+      "replaced": "AppState.scrollTimeout",
+      "context": "scrollTimeout = setTimeout(() => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 600,
+      "column": 12,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 601,
+      "column": 12,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 631,
+      "column": 12,
+      "type": "debt1",
+      "name": "userScrollingSidebar",
+      "original": "userScrollingSidebar",
+      "replaced": "AppState.userScrollingSidebar",
+      "context": "userScrollingSidebar = true;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 638,
+      "column": 4,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards = Array.from(document.querySelectorAll(\".subtitle-card\"));"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 643,
+      "column": 4,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "isRepeatMode = !isRepeatMode;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 643,
+      "column": 20,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "isRepeatMode = !isRepeatMode;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 644,
+      "column": 41,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "repeatBtn.classList.toggle('active', isRepeatMode);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 648,
+      "column": 8,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (isRepeatMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 654,
+      "column": 8,
+      "type": "debt1",
+      "name": "repeatStart",
+      "original": "repeatStart",
+      "replaced": "AppState.repeatStart",
+      "context": "repeatStart = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 655,
+      "column": 8,
+      "type": "debt1",
+      "name": "repeatEnd",
+      "original": "repeatEnd",
+      "replaced": "AppState.repeatEnd",
+      "context": "repeatEnd = hasMedia ? mediaEngine.getDuration() * 1000 : 0;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 662,
+      "column": 8,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards.forEach(card => card.classList.remove('repeat-mode'));"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 682,
+      "column": 47,
+      "type": "debt1",
+      "name": "repeatStart",
+      "original": "repeatStart",
+      "replaced": "AppState.repeatStart",
+      "context": "repeatStartEl.textContent = formatTime(repeatStart / 1000);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 683,
+      "column": 45,
+      "type": "debt1",
+      "name": "repeatEnd",
+      "original": "repeatEnd",
+      "replaced": "AppState.repeatEnd",
+      "context": "repeatEndEl.textContent = formatTime(repeatEnd / 1000);"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 690,
+      "column": 4,
+      "type": "debt1",
+      "name": "repeatStart",
+      "original": "repeatStart",
+      "replaced": "AppState.repeatStart",
+      "context": "repeatStart = start;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 691,
+      "column": 4,
+      "type": "debt1",
+      "name": "repeatEnd",
+      "original": "repeatEnd",
+      "replaced": "AppState.repeatEnd",
+      "context": "repeatEnd = end;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 692,
+      "column": 4,
+      "type": "debt1",
+      "name": "repeatCardIndex",
+      "original": "repeatCardIndex",
+      "replaced": "AppState.repeatCardIndex",
+      "context": "repeatCardIndex = cardIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 720,
+      "column": 4,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards.forEach((card, index) => {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 708,
+      "column": 12,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (lastActiveLineIndex !== -1 && cachedCards[lastActiveLineIndex]) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 708,
+      "column": 42,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (lastActiveLineIndex !== -1 && cachedCards[lastActiveLineIndex]) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 708,
+      "column": 54,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (lastActiveLineIndex !== -1 && cachedCards[lastActiveLineIndex]) {"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 709,
+      "column": 12,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards[lastActiveLineIndex].classList.remove(\"active\");"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 709,
+      "column": 24,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "cachedCards[lastActiveLineIndex].classList.remove(\"active\");"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 710,
+      "column": 32,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const activeWords = cachedCards[lastActiveLineIndex].querySelectorAll(\".word.active\");"
+    },
+    {
+      "file": "src\\player\\modules\\card-management.js",
+      "line": 710,
+      "column": 44,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "const activeWords = cachedCards[lastActiveLineIndex].querySelectorAll(\".word.active\");"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 703,
+      "column": 13,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData) return;"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 714,
+      "column": 20,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const idx = subtitlesData.findIndex((line, i) => {"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 727,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[idx];"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 715,
+      "column": 29,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const nextLine = subtitlesData[i + 1];"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 857,
+      "column": 12,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 857,
+      "column": 54,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 858,
+      "column": 8,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "horizontalResizeRAF = requestAnimationFrame(() => {"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 890,
+      "column": 12,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 890,
+      "column": 54,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);"
+    },
+    {
+      "file": "src\\player\\modules\\cc-overlay.js",
+      "line": 891,
+      "column": 8,
+      "type": "debt1",
+      "name": "horizontalResizeRAF",
+      "original": "horizontalResizeRAF",
+      "replaced": "AppState.horizontalResizeRAF",
+      "context": "horizontalResizeRAF = requestAnimationFrame(() => {"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 497,
+      "column": 16,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 498,
+      "column": 16,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 499,
+      "column": 20,
+      "type": "debt1",
+      "name": "scrollTimeout",
+      "original": "scrollTimeout",
+      "replaced": "AppState.scrollTimeout",
+      "context": "if (scrollTimeout) clearTimeout(scrollTimeout);"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 499,
+      "column": 48,
+      "type": "debt1",
+      "name": "scrollTimeout",
+      "original": "scrollTimeout",
+      "replaced": "AppState.scrollTimeout",
+      "context": "if (scrollTimeout) clearTimeout(scrollTimeout);"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 515,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0 && chapterEndTime > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 515,
+      "column": 37,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (filteredChapterIndex >= 0 && chapterEndTime > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 516,
+      "column": 27,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (currentTime >= chapterEndTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\media-engine.js",
+      "line": 519,
+      "column": 39,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "mediaEngine.setCurrentTime(chapterEndTime);"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 17,
+      "column": 4,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach((line, index) => {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 28,
+      "column": 16,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 46,
+      "column": 16,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (cachedCards[scrollIndex]) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 30,
+      "column": 29,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[index];"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 32,
+      "column": 40,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 33,
+      "column": 50,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp'));"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 47,
+      "column": 29,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const card = cachedCards[scrollIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 558,
+      "column": 8,
+      "type": "debt1",
+      "name": "currentSearchQuery",
+      "original": "currentSearchQuery",
+      "replaced": "AppState.currentSearchQuery",
+      "context": "currentSearchQuery = query;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 575,
+      "column": 8,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "isSearching = true;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 566,
+      "column": 12,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "isSearching = false;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 582,
+      "column": 28,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "for (let i = 0; i < studylistFilteredItems.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 583,
+      "column": 25,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "const item = studylistFilteredItems[i];"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 598,
+      "column": 12,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "isSearching = false;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 612,
+      "column": 16,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "if (studylistRenderedCount <= lastMatchIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 612,
+      "column": 60,
+      "type": "debt1",
+      "name": "studylistRenderedCount",
+      "original": "studylistRenderedCount",
+      "replaced": "AppState.studylistRenderedCount",
+      "context": "if (studylistRenderedCount <= lastMatchIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 612,
+      "column": 85,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "if (studylistRenderedCount <= lastMatchIndex && studylistRenderedCount < studylistFilteredItems.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 685,
+      "column": 4,
+      "type": "debt1",
+      "name": "isSearching",
+      "original": "isSearching",
+      "replaced": "AppState.isSearching",
+      "context": "isSearching = false;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 637,
+      "column": 25,
+      "type": "debt1",
+      "name": "studylistFilteredItems",
+      "original": "studylistFilteredItems",
+      "replaced": "AppState.studylistFilteredItems",
+      "context": "const item = studylistFilteredItems[idx];"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 732,
+      "column": 9,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "if (!chaptersData || chaptersData.length === 0) return;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 732,
+      "column": 25,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "if (!chaptersData || chaptersData.length === 0) return;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 754,
+      "column": 18,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "const total = chaptersData.length;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 738,
+      "column": 24,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "for (let i = 0; i < chaptersData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 739,
+      "column": 21,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "const time = chaptersData[i]._parsedTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 787,
+      "column": 4,
+      "type": "debt1",
+      "name": "isChapterFilterMode",
+      "original": "isChapterFilterMode",
+      "replaced": "AppState.isChapterFilterMode",
+      "context": "isChapterFilterMode = !isChapterFilterMode;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 787,
+      "column": 27,
+      "type": "debt1",
+      "name": "isChapterFilterMode",
+      "original": "isChapterFilterMode",
+      "replaced": "AppState.isChapterFilterMode",
+      "context": "isChapterFilterMode = !isChapterFilterMode;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 799,
+      "column": 9,
+      "type": "debt1",
+      "name": "isChapterFilterMode",
+      "original": "isChapterFilterMode",
+      "replaced": "AppState.isChapterFilterMode",
+      "context": "if (!isChapterFilterMode && filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 799,
+      "column": 32,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (!isChapterFilterMode && filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 791,
+      "column": 12,
+      "type": "debt1",
+      "name": "isChapterFilterMode",
+      "original": "isChapterFilterMode",
+      "replaced": "AppState.isChapterFilterMode",
+      "context": "if (isChapterFilterMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 800,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "filteredChapterIndex = -1;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 801,
+      "column": 8,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "chapterStartTime = 0;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 802,
+      "column": 8,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterEndTime = 0;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 819,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex === chapterIndex) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 834,
+      "column": 4,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "filteredChapterIndex = chapterIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 835,
+      "column": 4,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "chapterStartTime = chaptersData[chapterIndex]._parsedTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 835,
+      "column": 23,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chapterStartTime = chaptersData[chapterIndex]._parsedTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 836,
+      "column": 4,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterEndTime = chaptersData[chapterIndex].endTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 836,
+      "column": 21,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chapterEndTime = chaptersData[chapterIndex].endTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 820,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "filteredChapterIndex = -1;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 821,
+      "column": 8,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "chapterStartTime = 0;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 822,
+      "column": 8,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterEndTime = 0;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 840,
+      "column": 27,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "mediaEngine.seekTo(chapterStartTime);"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 853,
+      "column": 8,
+      "type": "debt1",
+      "name": "ignoreNextScroll",
+      "original": "ignoreNextScroll",
+      "replaced": "AppState.ignoreNextScroll",
+      "context": "ignoreNextScroll = true;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 859,
+      "column": 12,
+      "type": "debt1",
+      "name": "ignoreNextScroll",
+      "original": "ignoreNextScroll",
+      "replaced": "AppState.ignoreNextScroll",
+      "context": "ignoreNextScroll = false;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 866,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex === -1) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 871,
+      "column": 13,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 871,
+      "column": 31,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 871,
+      "column": 49,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 876,
+      "column": 32,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "const chapterDuration = chapterEndTime - chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 876,
+      "column": 49,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "const chapterDuration = chapterEndTime - chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 877,
+      "column": 40,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "const offsetTime = globalTime - chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 891,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex === -1) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 896,
+      "column": 13,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 896,
+      "column": 31,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 896,
+      "column": 49,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "if (!chapterEndTime || chapterEndTime <= chapterStartTime) {"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 901,
+      "column": 32,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "const chapterDuration = chapterEndTime - chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 901,
+      "column": 49,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "const chapterDuration = chapterEndTime - chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 904,
+      "column": 15,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "return chapterStartTime + (percent / 100) * chapterDuration;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 910,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex === -1) return true;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 912,
+      "column": 27,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "return cardStartTime < chapterEndTime && cardEndTime > chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\search-outline.js",
+      "line": 912,
+      "column": 59,
+      "type": "debt1",
+      "name": "chapterStartTime",
+      "original": "chapterStartTime",
+      "replaced": "AppState.chapterStartTime",
+      "context": "return cardStartTime < chapterEndTime && cardEndTime > chapterStartTime;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 66,
+      "column": 4,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach(line => {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 31,
+      "column": 8,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach(line => {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 115,
+      "column": 4,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach(line => {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 176,
+      "column": 8,
+      "type": "debt1",
+      "name": "showSpeakerTags",
+      "original": "showSpeakerTags",
+      "replaced": "AppState.showSpeakerTags",
+      "context": "showSpeakerTags = showSpeakerCheckbox.checked;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 179,
+      "column": 12,
+      "type": "debt1",
+      "name": "showSpeakerTags",
+      "original": "showSpeakerTags",
+      "replaced": "AppState.showSpeakerTags",
+      "context": "showSpeakerTags = e.target.checked;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 190,
+      "column": 12,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "isSpeakerMaskMode = e.target.checked;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 197,
+      "column": 12,
+      "type": "debt1",
+      "name": "isMuteOnSpeakerMask",
+      "original": "isMuteOnSpeakerMask",
+      "replaced": "AppState.isMuteOnSpeakerMask",
+      "context": "isMuteOnSpeakerMask = e.target.checked;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 219,
+      "column": 9,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData || !cachedCards.length) return;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 219,
+      "column": 27,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (!subtitlesData || !cachedCards.length) return;"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 223,
+      "column": 4,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards.forEach((card, index) => {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 227,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData.find(line => line.timestamp === cardTimestamp);"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 254,
+      "column": 16,
+      "type": "debt1",
+      "name": "showSpeakerTags",
+      "original": "showSpeakerTags",
+      "replaced": "AppState.showSpeakerTags",
+      "context": "if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 269,
+      "column": 16,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "if (isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 282,
+      "column": 20,
+      "type": "debt1",
+      "name": "showSpeakerTags",
+      "original": "showSpeakerTags",
+      "replaced": "AppState.showSpeakerTags",
+      "context": "if (showSpeakerTags && spk !== '-' && spk !== lastSpeaker) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 329,
+      "column": 8,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "if (chaptersData && chaptersData.length > 0 && chapterList) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 329,
+      "column": 24,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "if (chaptersData && chaptersData.length > 0 && chapterList) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 315,
+      "column": 16,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData = JSON.parse(rawData);"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 320,
+      "column": 8,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData = [];"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 331,
+      "column": 8,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData.forEach((chapter, index) => {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 363,
+      "column": 20,
+      "type": "debt1",
+      "name": "isChapterFilterMode",
+      "original": "isChapterFilterMode",
+      "replaced": "AppState.isChapterFilterMode",
+      "context": "if (isChapterFilterMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\speaker-filter.js",
+      "line": 391,
+      "column": 49,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chapterStatusText.textContent = `1/${chaptersData.length}`;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 17,
+      "column": 9,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "if (!autoScrollEnabled || userScrolling) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 17,
+      "column": 30,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "if (!autoScrollEnabled || userScrolling) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 20,
+      "column": 14,
+      "type": "debt1",
+      "name": "lastScrollTime",
+      "original": "lastScrollTime",
+      "replaced": "AppState.lastScrollTime",
+      "context": "if (now - lastScrollTime < SCROLL_THROTTLE) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 21,
+      "column": 4,
+      "type": "debt1",
+      "name": "lastScrollTime",
+      "original": "lastScrollTime",
+      "replaced": "AppState.lastScrollTime",
+      "context": "lastScrollTime = now;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 40,
+      "column": 30,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (index < 0 || index >= cachedCards.length) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 43,
+      "column": 23,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const targetCard = cachedCards[index];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 50,
+      "column": 31,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "const shouldSkipReRender = filteredChapterIndex >= 0;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 54,
+      "column": 22,
+      "type": "debt1",
+      "name": "lastReRenderTime",
+      "original": "lastReRenderTime",
+      "replaced": "AppState.lastReRenderTime",
+      "context": "if (reRenderNow - lastReRenderTime < RERENDER_COOLDOWN) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 87,
+      "column": 36,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "const isJump = Math.abs(index - lastActiveLineIndex) > 5;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 99,
+      "column": 20,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "if (!force && (!autoScrollEnabled || userScrolling)) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 99,
+      "column": 41,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "if (!force && (!autoScrollEnabled || userScrolling)) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 103,
+      "column": 24,
+      "type": "debt1",
+      "name": "lastScrollTime",
+      "original": "lastScrollTime",
+      "replaced": "AppState.lastScrollTime",
+      "context": "if (!force && now - lastScrollTime < SCROLL_THROTTLE) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 105,
+      "column": 4,
+      "type": "debt1",
+      "name": "lastScrollTime",
+      "original": "lastScrollTime",
+      "replaced": "AppState.lastScrollTime",
+      "context": "lastScrollTime = now;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 109,
+      "column": 8,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (isRepeatMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 175,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 184,
+      "column": 4,
+      "type": "debt1",
+      "name": "ignoreNextScroll",
+      "original": "ignoreNextScroll",
+      "replaced": "AppState.ignoreNextScroll",
+      "context": "ignoreNextScroll = true; // 标记防止触发用户滚动检测"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 58,
+      "column": 8,
+      "type": "debt1",
+      "name": "lastReRenderTime",
+      "original": "lastReRenderTime",
+      "replaced": "AppState.lastReRenderTime",
+      "context": "lastReRenderTime = reRenderNow;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 60,
+      "column": 34,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "const endIndex = Math.min(allCardElements.length, index + 30);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 70,
+      "column": 8,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "renderedEndIndex = endIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 73,
+      "column": 12,
+      "type": "debt1",
+      "name": "renderedEndIndex",
+      "original": "renderedEndIndex",
+      "replaced": "AppState.renderedEndIndex",
+      "context": "if (renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 73,
+      "column": 31,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "if (renderedEndIndex < allCardElements.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 67,
+      "column": 33,
+      "type": "debt1",
+      "name": "allCardElements",
+      "original": "allCardElements",
+      "replaced": "AppState.allCardElements",
+      "context": "fragment.appendChild(allCardElements[i]);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 74,
+      "column": 16,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) scrollSentinel.remove();"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 74,
+      "column": 32,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (scrollSentinel) scrollSentinel.remove();"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 75,
+      "column": 12,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel = document.createElement('div');"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 76,
+      "column": 12,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.className = 'scroll-sentinel';"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 77,
+      "column": 12,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.style.height = '20px';"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 78,
+      "column": 12,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "scrollSentinel.style.width = '100%';"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 79,
+      "column": 43,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "subtitlesContainer.appendChild(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 80,
+      "column": 16,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 80,
+      "column": 26,
+      "type": "debt1",
+      "name": "observer",
+      "original": "observer",
+      "replaced": "AppState.observer",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 80,
+      "column": 43,
+      "type": "debt1",
+      "name": "scrollSentinel",
+      "original": "scrollSentinel",
+      "replaced": "AppState.scrollSentinel",
+      "context": "if (observer) observer.observe(scrollSentinel);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 94,
+      "column": 8,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 95,
+      "column": 8,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 133,
+      "column": 23,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (const card of cachedCards) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 159,
+      "column": 26,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "else if (index >= cachedCards.length - 2) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 192,
+      "column": 8,
+      "type": "debt1",
+      "name": "ignoreNextScroll",
+      "original": "ignoreNextScroll",
+      "replaced": "AppState.ignoreNextScroll",
+      "context": "ignoreNextScroll = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 215,
+      "column": 4,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "lastActiveLineIndex = -1;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 246,
+      "column": 30,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (foundActive !== -1 && filterState.selectedSpeakers) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 377,
+      "column": 27,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "const cardIndexToUse = filteredChapterIndex >= 0 ? filteredActiveLineIndex : activeLineIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 380,
+      "column": 4,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "cachedCards.forEach(card => {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 535,
+      "column": 8,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (isRepeatMode && currentTime >= repeatEnd) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 535,
+      "column": 39,
+      "type": "debt1",
+      "name": "repeatEnd",
+      "original": "repeatEnd",
+      "replaced": "AppState.repeatEnd",
+      "context": "if (isRepeatMode && currentTime >= repeatEnd) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 226,
+      "column": 93,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "_log(`[Highlight] first call: currentTime=${currentTime.toFixed(0)}ms, cachedCards=${cachedCards.length}, subtitlesData=${subtitlesData.length}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 226,
+      "column": 130,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "_log(`[Highlight] first call: currentTime=${currentTime.toFixed(0)}ms, cachedCards=${cachedCards.length}, subtitlesData=${subtitlesData.length}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 240,
+      "column": 24,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = 0; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 241,
+      "column": 27,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (currentTime >= subtitlesData[i].timestamp) foundActive = i;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 247,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[foundActive];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 251,
+      "column": 13,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 251,
+      "column": 55,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 284,
+      "column": 43,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "while (nextCardIndex < cachedCards.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 258,
+      "column": 40,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 259,
+      "column": 37,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (parseInt(cachedCards[i].getAttribute('data-timestamp')) === line.timestamp) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 269,
+      "column": 44,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let i = 0; i < cachedCards.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 270,
+      "column": 54,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardTime = parseInt(cachedCards[i].getAttribute('data-timestamp')) / 1000;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 285,
+      "column": 41,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const nextCard = cachedCards[nextCardIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 289,
+      "column": 41,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const nextLine = subtitlesData.find(line => line.timestamp === nextCardTime);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 292,
+      "column": 32,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.selectedSpeakers.has(nextSpk)) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 331,
+      "column": 24,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = 0; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 332,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[i];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 335,
+      "column": 12,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 337,
+      "column": 36,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const lineEndTime = i < subtitlesData.length - 1 ?"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 338,
+      "column": 16,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData[i + 1].timestamp / 1000 :"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 339,
+      "column": 16,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterEndTime;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 350,
+      "column": 32,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "for (let j = 0; j < cachedCards.length; j++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 351,
+      "column": 42,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardTime = parseInt(cachedCards[j].getAttribute('data-timestamp'));"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 391,
+      "column": 25,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "activeCard = cachedCards.find(c => parseInt(c.getAttribute('data-line-index')) === activeLineIndex);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 405,
+      "column": 31,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (cardIndexToUse !== lastActiveLineIndex) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 500,
+      "column": 47,
+      "type": "debt1",
+      "name": "userScrollingSidebar",
+      "original": "userScrollingSidebar",
+      "replaced": "AppState.userScrollingSidebar",
+      "context": "if (isDrawerOpen && !isSettingsTab && !userScrollingSidebar) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 513,
+      "column": 8,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "lastActiveLineIndex = activeLineIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 397,
+      "column": 115,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "_log(`[Highlight] card found: lineIndex=${activeLineIndex}, wordIndex=${activeWordIndex}, autoScroll=${autoScrollEnabled}, userScrolling=${userScrolling}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 397,
+      "column": 151,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "_log(`[Highlight] card found: lineIndex=${activeLineIndex}, wordIndex=${activeWordIndex}, autoScroll=${autoScrollEnabled}, userScrolling=${userScrolling}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 411,
+      "column": 35,
+      "type": "debt1",
+      "name": "isMuteOnSpeakerMask",
+      "original": "isMuteOnSpeakerMask",
+      "replaced": "AppState.isMuteOnSpeakerMask",
+      "context": "const shouldMute = isMuteOnSpeakerMask && (isSpeakerMasked || (isRecitationMode && hasVocabWords));"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 422,
+      "column": 24,
+      "type": "debt1",
+      "name": "isMutedByMask",
+      "original": "isMutedByMask",
+      "replaced": "AppState.isMutedByMask",
+      "context": "isMutedByMask = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 449,
+      "column": 24,
+      "type": "debt1",
+      "name": "isMutedByMask",
+      "original": "isMutedByMask",
+      "replaced": "AppState.isMutedByMask",
+      "context": "if (isMutedByMask) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 451,
+      "column": 24,
+      "type": "debt1",
+      "name": "isMutedByMask",
+      "original": "isMutedByMask",
+      "replaced": "AppState.isMutedByMask",
+      "context": "isMutedByMask = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 454,
+      "column": 28,
+      "type": "debt1",
+      "name": "lastVolume",
+      "original": "lastVolume",
+      "replaced": "AppState.lastVolume",
+      "context": "if (lastVolume > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 455,
+      "column": 50,
+      "type": "debt1",
+      "name": "lastVolume",
+      "original": "lastVolume",
+      "replaced": "AppState.lastVolume",
+      "context": "mediaEngine.setVolume(lastVolume);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 456,
+      "column": 67,
+      "type": "debt1",
+      "name": "lastVolume",
+      "original": "lastVolume",
+      "replaced": "AppState.lastVolume",
+      "context": "if (volumeSlider) volumeSlider.value = lastVolume;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 457,
+      "column": 87,
+      "type": "debt1",
+      "name": "lastVolume",
+      "original": "lastVolume",
+      "replaced": "AppState.lastVolume",
+      "context": "typeof updateVolumeIcon === 'function' && updateVolumeIcon(lastVolume, false);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 487,
+      "column": 28,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const cardIdx = cachedCards.indexOf(activeCard);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 536,
+      "column": 91,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "let lastCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index=\"${lastActiveLineIndex}\"]`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 537,
+      "column": 25,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (!lastCard && lastActiveLineIndex >= 0 && lastActiveLineIndex < cachedCards.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 537,
+      "column": 53,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "if (!lastCard && lastActiveLineIndex >= 0 && lastActiveLineIndex < cachedCards.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 537,
+      "column": 75,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "if (!lastCard && lastActiveLineIndex >= 0 && lastActiveLineIndex < cachedCards.length) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 546,
+      "column": 65,
+      "type": "debt1",
+      "name": "repeatStart",
+      "original": "repeatStart",
+      "replaced": "AppState.repeatStart",
+      "context": "_log(`[复读模式] 跳转: ${(currentTime/1000).toFixed(2)}s -> ${(repeatStart/1000).toFixed(2)}s (结束点: ${(repeatEnd/1000).toFixed(2)}s)`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 546,
+      "column": 105,
+      "type": "debt1",
+      "name": "repeatEnd",
+      "original": "repeatEnd",
+      "replaced": "AppState.repeatEnd",
+      "context": "_log(`[复读模式] 跳转: ${(currentTime/1000).toFixed(2)}s -> ${(repeatStart/1000).toFixed(2)}s (结束点: ${(repeatEnd/1000).toFixed(2)}s)`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 548,
+      "column": 35,
+      "type": "debt1",
+      "name": "repeatStart",
+      "original": "repeatStart",
+      "replaced": "AppState.repeatStart",
+      "context": "mediaEngine.setCurrentTime(repeatStart / 1000);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 538,
+      "column": 23,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "lastCard = cachedCards[lastActiveLineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 538,
+      "column": 35,
+      "type": "debt1",
+      "name": "lastActiveLineIndex",
+      "original": "lastActiveLineIndex",
+      "replaced": "AppState.lastActiveLineIndex",
+      "context": "lastCard = cachedCards[lastActiveLineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 567,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0 && chapterEndTime > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 567,
+      "column": 37,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "if (filteredChapterIndex >= 0 && chapterEndTime > 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 568,
+      "column": 71,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "document.getElementById('total-time').textContent = formatTime(chapterEndTime);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 596,
+      "column": 8,
+      "type": "debt1",
+      "name": "userScrollingSidebar",
+      "original": "userScrollingSidebar",
+      "replaced": "AppState.userScrollingSidebar",
+      "context": "userScrollingSidebar = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 634,
+      "column": 9,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "if (!isRepeatMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 635,
+      "column": 8,
+      "type": "debt1",
+      "name": "isRepeatMode",
+      "original": "isRepeatMode",
+      "replaced": "AppState.isRepeatMode",
+      "context": "isRepeatMode = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 646,
+      "column": 24,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "endTime = (li < subtitlesData.length - 1) ?"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 647,
+      "column": 12,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData[li + 1].timestamp :"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 664,
+      "column": 22,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!duration || !subtitlesData) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 680,
+      "column": 8,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0 || (filterState.selectedSpeakers && !isSpeakerMaskMode)) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 680,
+      "column": 38,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filteredChapterIndex >= 0 || (filterState.selectedSpeakers && !isSpeakerMaskMode)) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 680,
+      "column": 71,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "if (filteredChapterIndex >= 0 || (filterState.selectedSpeakers && !isSpeakerMaskMode)) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 670,
+      "column": 24,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = 0; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 671,
+      "column": 27,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (currentTime >= subtitlesData[i].timestamp) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 672,
+      "column": 22,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (i === subtitlesData.length - 1 || currentTime < subtitlesData[i + 1].timestamp) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 672,
+      "column": 64,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (i === subtitlesData.length - 1 || currentTime < subtitlesData[i + 1].timestamp) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 748,
+      "column": 27,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const targetTime = subtitlesData[targetIndex].timestamp / 1000;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 752,
+      "column": 31,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "const cardIndexToUse = filteredChapterIndex >= 0 ? targetPosition : targetIndex;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 683,
+      "column": 28,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = 0; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 684,
+      "column": 25,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[i];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 687,
+      "column": 16,
+      "type": "debt1",
+      "name": "filteredChapterIndex",
+      "original": "filteredChapterIndex",
+      "replaced": "AppState.filteredChapterIndex",
+      "context": "if (filteredChapterIndex >= 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 699,
+      "column": 16,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (filterState.selectedSpeakers) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 689,
+      "column": 40,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const lineEndTime = i < subtitlesData.length - 1 ?"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 690,
+      "column": 20,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData[i + 1].timestamp / 1000 :"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 691,
+      "column": 20,
+      "type": "debt1",
+      "name": "chapterEndTime",
+      "original": "chapterEndTime",
+      "replaced": "AppState.chapterEndTime",
+      "context": "chapterEndTime;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 701,
+      "column": 21,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 701,
+      "column": 63,
+      "type": "debt1",
+      "name": "isSpeakerMaskMode",
+      "original": "isSpeakerMaskMode",
+      "replaced": "AppState.isSpeakerMaskMode",
+      "context": "if (!filterState.selectedSpeakers.has(spk) && !isSpeakerMaskMode) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 730,
+      "column": 51,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = currentIndex + 1; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 762,
+      "column": 27,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (targetIndex >= subtitlesData.length) targetIndex = subtitlesData.length - 1;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 762,
+      "column": 63,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (targetIndex >= subtitlesData.length) targetIndex = subtitlesData.length - 1;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 765,
+      "column": 27,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const targetTime = subtitlesData[targetIndex].timestamp / 1000;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 801,
+      "column": 4,
+      "type": "debt1",
+      "name": "keyboardControlActive",
+      "original": "keyboardControlActive",
+      "replaced": "AppState.keyboardControlActive",
+      "context": "keyboardControlActive = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 805,
+      "column": 8,
+      "type": "debt1",
+      "name": "keyboardIndicatorTimeout",
+      "original": "keyboardIndicatorTimeout",
+      "replaced": "AppState.keyboardIndicatorTimeout",
+      "context": "if (keyboardIndicatorTimeout) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 810,
+      "column": 4,
+      "type": "debt1",
+      "name": "keyboardIndicatorTimeout",
+      "original": "keyboardIndicatorTimeout",
+      "replaced": "AppState.keyboardIndicatorTimeout",
+      "context": "keyboardIndicatorTimeout = setTimeout(() => {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 806,
+      "column": 21,
+      "type": "debt1",
+      "name": "keyboardIndicatorTimeout",
+      "original": "keyboardIndicatorTimeout",
+      "replaced": "AppState.keyboardIndicatorTimeout",
+      "context": "clearTimeout(keyboardIndicatorTimeout);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 819,
+      "column": 24,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const targetCards = cachedCards && cachedCards.length > 0 ? cachedCards : cards;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 819,
+      "column": 39,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const targetCards = cachedCards && cachedCards.length > 0 ? cachedCards : cards;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 819,
+      "column": 64,
+      "type": "debt1",
+      "name": "cachedCards",
+      "original": "cachedCards",
+      "replaced": "AppState.cachedCards",
+      "context": "const targetCards = cachedCards && cachedCards.length > 0 ? cachedCards : cards;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 819,
+      "column": 78,
+      "type": "debt1",
+      "name": "cards",
+      "original": "cards",
+      "replaced": "AppState.cards",
+      "context": "const targetCards = cachedCards && cachedCards.length > 0 ? cachedCards : cards;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 822,
+      "column": 4,
+      "type": "debt1",
+      "name": "currentCardIndex",
+      "original": "currentCardIndex",
+      "replaced": "AppState.currentCardIndex",
+      "context": "currentCardIndex = index;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 823,
+      "column": 36,
+      "type": "debt1",
+      "name": "currentCardIndex",
+      "original": "currentCardIndex",
+      "replaced": "AppState.currentCardIndex",
+      "context": "const currentCard = targetCards[currentCardIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 861,
+      "column": 8,
+      "type": "debt1",
+      "name": "cards",
+      "original": "cards",
+      "replaced": "AppState.cards",
+      "context": "if (cards.length === 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 863,
+      "column": 12,
+      "type": "debt1",
+      "name": "cards",
+      "original": "cards",
+      "replaced": "AppState.cards",
+      "context": "if (cards.length === 0) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 922,
+      "column": 12,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 923,
+      "column": 12,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 933,
+      "column": 12,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 934,
+      "column": 12,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 879,
+      "column": 16,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 880,
+      "column": 16,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 883,
+      "column": 33,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = subtitlesData.length - 1; i >= 0; i--) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 884,
+      "column": 28,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (subtitlesData[i].timestamp < currentTime - 1000) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 885,
+      "column": 55,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "mediaEngine.setCurrentTime(subtitlesData[i].timestamp / 1000);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 893,
+      "column": 35,
+      "type": "debt1",
+      "name": "currentCardIndex",
+      "original": "currentCardIndex",
+      "replaced": "AppState.currentCardIndex",
+      "context": "updateSelectedCard(currentCardIndex - 1);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 901,
+      "column": 16,
+      "type": "debt1",
+      "name": "autoScrollEnabled",
+      "original": "autoScrollEnabled",
+      "replaced": "AppState.autoScrollEnabled",
+      "context": "autoScrollEnabled = true;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 902,
+      "column": 16,
+      "type": "debt1",
+      "name": "userScrolling",
+      "original": "userScrolling",
+      "replaced": "AppState.userScrolling",
+      "context": "userScrolling = false;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 905,
+      "column": 40,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let i = 0; i < subtitlesData.length; i++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 906,
+      "column": 28,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (subtitlesData[i].timestamp > currentTime + 1000) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 907,
+      "column": 55,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "mediaEngine.setCurrentTime(subtitlesData[i].timestamp / 1000);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-navigate.js",
+      "line": 915,
+      "column": 35,
+      "type": "debt1",
+      "name": "currentCardIndex",
+      "original": "currentCardIndex",
+      "replaced": "AppState.currentCardIndex",
+      "context": "updateSelectedCard(currentCardIndex + 1);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 17,
+      "column": 9,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData || subtitlesData.length === 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 17,
+      "column": 26,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData || subtitlesData.length === 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 27,
+      "column": 36,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "for (let lineIdx = 0; lineIdx < subtitlesData.length; lineIdx++) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 28,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const line = subtitlesData[lineIdx];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 50,
+      "column": 126,
+      "type": "debt1",
+      "name": "currentLanguage",
+      "original": "currentLanguage",
+      "replaced": "AppState.currentLanguage",
+      "context": "htmlParts.push(`<div class=\"${cardClass}\" data-timestamp=\"${lineTimestamp}\" data-line-index=\"${lineIdx}\" data-lang=\"${currentLanguage || 'ja'}\">`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 142,
+      "column": 9,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData || subtitlesData.length === 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 142,
+      "column": 26,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData || subtitlesData.length === 0) {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 172,
+      "column": 44,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "window._setSubtitlesData = function(data) { subtitlesData = data; };"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 196,
+      "column": 8,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData = data.lines || [];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 197,
+      "column": 8,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "chaptersData = data.chapters || [];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 200,
+      "column": 42,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "_log(`loadSubtitlesFromAPI: got ${subtitlesData.length} lines, ${chaptersData.length} chapters, lang=${window.currentLanguage}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 200,
+      "column": 73,
+      "type": "debt1",
+      "name": "chaptersData",
+      "original": "chaptersData",
+      "replaced": "AppState.chaptersData",
+      "context": "_log(`loadSubtitlesFromAPI: got ${subtitlesData.length} lines, ${chaptersData.length} chapters, lang=${window.currentLanguage}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 215,
+      "column": 9,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (!subtitlesData) return;"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 220,
+      "column": 4,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "subtitlesData.forEach(line => {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 235,
+      "column": 4,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "allTypes = Array.from(typeSet).sort();"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 236,
+      "column": 4,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "allLevels = Array.from(levelSet).sort();"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 239,
+      "column": 4,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "filterState.type = new Set(allTypes);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 239,
+      "column": 31,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "filterState.type = new Set(allTypes);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 240,
+      "column": 4,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "filterState.level = new Set(allLevels);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 240,
+      "column": 32,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "filterState.level = new Set(allLevels);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 242,
+      "column": 55,
+      "type": "debt1",
+      "name": "allTypes",
+      "original": "allTypes",
+      "replaced": "AppState.allTypes",
+      "context": "_log(`initDynamicTags完成: allTypes=${JSON.stringify(allTypes)}, allLevels=${JSON.stringify(allLevels)}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 242,
+      "column": 94,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "_log(`initDynamicTags完成: allTypes=${JSON.stringify(allTypes)}, allLevels=${JSON.stringify(allLevels)}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 243,
+      "column": 55,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "_log(`filterState.type=${JSON.stringify(Array.from(filterState.type))}, filterState.level=${JSON.stringify(Array.from(filterState.level))}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 243,
+      "column": 122,
+      "type": "debt1",
+      "name": "filterState",
+      "original": "filterState",
+      "replaced": "AppState.filterState",
+      "context": "_log(`filterState.type=${JSON.stringify(Array.from(filterState.type))}, filterState.level=${JSON.stringify(Array.from(filterState.level))}`);"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 255,
+      "column": 4,
+      "type": "debt1",
+      "name": "allLevels",
+      "original": "allLevels",
+      "replaced": "AppState.allLevels",
+      "context": "allLevels.forEach((tag, index) => {"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 357,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const lineData = subtitlesData[lineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 562,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const lineData = subtitlesData[lineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\subtitle-render.js",
+      "line": 594,
+      "column": 21,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "const lineData = subtitlesData[lineIndex];"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 159,
+      "column": 65,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "if (subtitleIndex != null && window.subtitlesData && subtitlesData[subtitleIndex]) {"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 160,
+      "column": 34,
+      "type": "debt1",
+      "name": "subtitlesData",
+      "original": "subtitlesData",
+      "replaced": "AppState.subtitlesData",
+      "context": "contextSentence = subtitlesData[subtitleIndex].text || '';"
+    },
+    {
+      "file": "src\\player\\modules\\tooltip-bookmark.js",
+      "line": 235,
+      "column": 21,
+      "type": "debt1",
+      "name": "vocabPrototypeMap",
+      "original": "vocabPrototypeMap",
+      "replaced": "AppState.vocabPrototypeMap",
+      "context": "const elements = vocabPrototypeMap.get(prototype);"
+    }
+  ],
+  "debt4Records": [],
+  "debt4ConsumerRecords": []
+}

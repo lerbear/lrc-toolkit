@@ -1,3 +1,4 @@
+import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // subtitle-render.js — 字幕渲染 / 编辑模式
 // ============================================================
@@ -9,12 +10,12 @@
 
 import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../shared/utils.js';
 import { posColors, COLOR_PALETTE } from '../../shared/constants.js';
-import { _log } from '../../shared/state.js';
+
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
 // ============================================================
 function _renderSubtitleCards() {
-    if (!subtitlesData || subtitlesData.length === 0) {
+    if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         return;
     }
     const container = document.getElementById('subtitles-container');
@@ -24,8 +25,8 @@ function _renderSubtitleCards() {
     const htmlParts = [];
     let lastSpeaker = null;
 
-    for (let lineIdx = 0; lineIdx < subtitlesData.length; lineIdx++) {
-        const line = subtitlesData[lineIdx];
+    for (let lineIdx = 0; lineIdx < AppState.subtitlesData.length; lineIdx++) {
+        const line = AppState.subtitlesData[lineIdx];
         const lineTimestamp = line.timestamp || 0;
         const speaker = line.speaker;
 
@@ -47,7 +48,7 @@ function _renderSubtitleCards() {
         if (hasTag) cardClass += ' has-tag';
         if (displaySpeaker === '-') cardClass += ' narrator-card';
 
-        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}" data-lang="${currentLanguage || 'ja'}">`);
+        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}" data-lang="${AppState.currentLanguage || 'ja'}">`);
 
         if (hasTag && displaySpeaker) {
             htmlParts.push(`<div class="speaker-tag">${displaySpeaker}</div>`);
@@ -139,37 +140,37 @@ function _renderSubtitleCards() {
 window._renderSubtitleCards = _renderSubtitleCards;
 
 function _initAfterDataLoaded() {
-    if (!subtitlesData || subtitlesData.length === 0) {
+    if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         return;
     }
 
     try {
         initDynamicTags();
-        initGlobalScrollListeners();
-        generateOutline();
-        renderFilters();
+        window.initGlobalScrollListeners();
+        window.generateOutline();
+        window.renderFilters();
     } catch (e) {
-        subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
+        window.subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
         return;
     }
 
     try {
-        initSubtitles();
-        initSpeakerFilter();
+        window.initSubtitles();
+        window.initSpeakerFilter();
     } catch (e) {
         console.error("Init subtitles error:", e);
-        subtitlesContainer.innerHTML += `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}</div>`;
+        window.subtitlesContainer.innerHTML += `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}</div>`;
     }
 
     try {
-        bindGlobalCCSettings();
-        typeof initPiPSettings === 'function' && initPiPSettings();
+        window.bindGlobalCCSettings();
+        typeof window.initPiPSettings === 'function' && window.initPiPSettings();
     } catch (e) {
         console.error("Init settings error:", e);
     }
 }
 window._initAfterDataLoaded = _initAfterDataLoaded;
-window._setSubtitlesData = function(data) { subtitlesData = data; };
+window._setSubtitlesData = function(data) { AppState.subtitlesData = data; };
 
 window.loadSubtitlesFromAPI = async function(content, format, language, extras) {
     try {
@@ -193,11 +194,11 @@ window.loadSubtitlesFromAPI = async function(content, format, language, extras) 
             throw new Error(err.detail || `HTTP ${response.status}`);
         }
         const data = await response.json();
-        subtitlesData = data.lines || [];
-        chaptersData = data.chapters || [];
+        AppState.subtitlesData = data.lines || [];
+        AppState.chaptersData = data.chapters || [];
         window.currentLanguage = data.detected_language || 'ja';
 
-        _log(`loadSubtitlesFromAPI: got ${subtitlesData.length} lines, ${chaptersData.length} chapters, lang=${window.currentLanguage}`);
+        _log(`loadSubtitlesFromAPI: got ${AppState.subtitlesData.length} lines, ${AppState.chaptersData.length} chapters, lang=${window.currentLanguage}`);
 
         document.querySelectorAll('.subtitle-card').forEach(c => c.remove());
         _renderSubtitleCards();
@@ -212,12 +213,12 @@ window.loadSubtitlesFromAPI = async function(content, format, language, extras) 
 // initApp(); // Moved to the end of file to prevent ReferenceError
 
 function initDynamicTags() {
-    if (!subtitlesData) return;
+    if (!AppState.subtitlesData) return;
 
     // 1. Scan data for tags (types and levels)
     const typeSet = new Set();
     const levelSet = new Set();
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         if (line.words) {
             line.words.forEach(w => {
                 if (w.is_vocab) {
@@ -232,15 +233,15 @@ function initDynamicTags() {
         }
     });
     // Sort
-    allTypes = Array.from(typeSet).sort();
-    allLevels = Array.from(levelSet).sort();
+    AppState.allTypes = Array.from(typeSet).sort();
+    AppState.allLevels = Array.from(levelSet).sort();
 
     // Initialize filterState (Select all by default)
-    filterState.type = new Set(allTypes);
-    filterState.level = new Set(allLevels);
+    AppState.filterState.type = new Set(AppState.allTypes);
+    AppState.filterState.level = new Set(AppState.allLevels);
 
-    _log(`initDynamicTags完成: allTypes=${JSON.stringify(allTypes)}, allLevels=${JSON.stringify(allLevels)}`);
-    _log(`filterState.type=${JSON.stringify(Array.from(filterState.type))}, filterState.level=${JSON.stringify(Array.from(filterState.level))}`);
+    _log(`initDynamicTags完成: allTypes=${JSON.stringify(AppState.allTypes)}, allLevels=${JSON.stringify(AppState.allLevels)}`);
+    _log(`filterState.type=${JSON.stringify(Array.from(AppState.filterState.type))}, filterState.level=${JSON.stringify(Array.from(AppState.filterState.level))}`);
 
     // 2. Dynamic CSS Generation
     const styleId = 'dynamic-tag-styles';
@@ -252,7 +253,7 @@ function initDynamicTags() {
     }
 
     let cssRules = '';
-    allLevels.forEach((tag, index) => {
+    AppState.allLevels.forEach((tag, index) => {
         const color = COLOR_PALETTE[index % COLOR_PALETTE.length];
         // Safe CSS string for attribute selector (escape quotes)
         const safeTag = tag.replace(/"/g, '\\"');
@@ -276,7 +277,7 @@ function initDynamicTags() {
     styleEl.textContent = cssRules;
 
     // 3. Render Filters
-    renderFilters();
+    window.renderFilters();
 }
 
 // 右侧面板相关元素
@@ -320,7 +321,7 @@ function toggleEditMode(card = null) {
 
     // 如果没有提供卡片，检查当前是否有编辑框
     if (!targetCard) {
-        const existingEditor = subtitlesContainer.querySelector('.line-editor');
+        const existingEditor = window.subtitlesContainer.querySelector('.line-editor');
         if (existingEditor) {
             // 移除编辑器
             existingEditor.remove();
@@ -328,7 +329,7 @@ function toggleEditMode(card = null) {
         }
 
         // 如果没有编辑框，选择第一个卡片
-        targetCard = subtitlesContainer.querySelector('.subtitle-card:first-child');
+        targetCard = window.subtitlesContainer.querySelector('.subtitle-card:first-child');
     }
 
     // 如果还是没有卡片，直接返回
@@ -345,8 +346,8 @@ function toggleEditMode(card = null) {
     }
 
     // 自动暂停播放（如果有媒体的话）
-    if (mediaEngine.hasMedia()) {
-        mediaEngine.pause();
+    if (window.mediaEngine.hasMedia()) {
+        window.mediaEngine.pause();
     }
 
     // 移除其他卡片上的编辑器
@@ -354,7 +355,7 @@ function toggleEditMode(card = null) {
 
     // 获取当前行索引
     const lineIndex = parseInt(targetCard.dataset.lineIndex);
-    const lineData = subtitlesData[lineIndex];
+    const lineData = AppState.subtitlesData[lineIndex];
 
     // 生成当前行的ruby格式文本
     let rubyText = '';
@@ -431,7 +432,7 @@ function toggleEditMode(card = null) {
         textarea.addEventListener('keydown', function (e) {
             // 回车和换行时也触发自动扩展
             if (e.code === 'Enter') {
-                setTimeout(autoExpand.bind(this), TIMING.IMMEDIATE);
+                setTimeout(autoExpand.bind(this), window.TIMING.IMMEDIATE);
             }
         });
 
@@ -559,7 +560,7 @@ function toggleEditMode(card = null) {
 
 // 保存编辑内容
 function saveEdit(lineIndex, rubyText, noteText) {
-    const lineData = subtitlesData[lineIndex];
+    const lineData = AppState.subtitlesData[lineIndex];
 
     // 更新假名/原文
     parseAndSaveRubyText(lineIndex, rubyText);
@@ -586,12 +587,12 @@ function saveEdit(lineIndex, rubyText, noteText) {
     }
     
     // 重新生成当前卡片 DOM
-    updateCardDOM(lineIndex);
+    window.updateCardDOM(lineIndex);
 }
 
 // 解析并保存ruby文本 - 实现"有即战队"的原则 (Sequential Consumption Fix)
 function parseAndSaveRubyText(lineIndex, rubyText) {
-    const lineData = subtitlesData[lineIndex];
+    const lineData = AppState.subtitlesData[lineIndex];
 
     // 1. 重置所有词语的reading
     lineData.words.forEach(word => {

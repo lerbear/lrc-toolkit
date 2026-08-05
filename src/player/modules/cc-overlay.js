@@ -1,3 +1,4 @@
+import { AppState } from '../../shared/state.js';
 // ============================================================
 // cc-overlay.js — Document PiP / CC 覆盖
 // ============================================================
@@ -70,7 +71,7 @@ window.toggleDocumentPiP = async function () {
         // }
 
         // Sync Initial Display Classes
-        if (typeof syncPiPBodyClasses === 'function') syncPiPBodyClasses();
+        if (typeof window.syncPiPBodyClasses === 'function') window.syncPiPBodyClasses();
 
         // Move Elements
         const subtitlesContainer = document.getElementById('subtitles-container');
@@ -441,16 +442,16 @@ window.toggleDocumentPiP = async function () {
                 if (stage) stage.classList.add('cc-active');
 
                 // Render
-                renderCCOverlay();
+                window.renderCCOverlay();
                 // Initial Content Update
-                if (mediaEngine) updateCCOverlayContent(mediaEngine.getCurrentTime());
-                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
+                if (window.mediaEngine) window.updateCCOverlayContent(window.mediaEngine.getCurrentTime());
+                typeof window.updateResizeHandleVisibility === 'function' && window.updateResizeHandleVisibility();
             } else {
                 const el = document.getElementById('cc-overlay');
                 if (el) el.style.display = 'none';
                 const stage = document.getElementById('stage');
                 if (stage) stage.classList.remove('cc-active');
-                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
+                typeof window.updateResizeHandleVisibility === 'function' && window.updateResizeHandleVisibility();
             }
         });
     }
@@ -700,7 +701,7 @@ window.toggleDocumentPiP = async function () {
         const textArea = document.querySelector('#cc-text-area');
         if (!textArea) return;
 
-        if (!subtitlesData) return;
+        if (!AppState.subtitlesData) return;
 
         // Data is in ms, time is in seconds.
         // But we likely navigate by index or timestamps.
@@ -711,8 +712,8 @@ window.toggleDocumentPiP = async function () {
         // We need to convert player time (seconds) to ms for comparison with data
         const timeMs = time * 1000;
 
-        const idx = subtitlesData.findIndex((line, i) => {
-            const nextLine = subtitlesData[i + 1];
+        const idx = AppState.subtitlesData.findIndex((line, i) => {
+            const nextLine = AppState.subtitlesData[i + 1];
             const start = line.timestamp || 0; // ms
             const end = nextLine ? nextLine.timestamp : (start + 5000); // ms, fallback duration
             return timeMs >= start && timeMs < end;
@@ -724,7 +725,7 @@ window.toggleDocumentPiP = async function () {
             return;
         }
 
-        const line = subtitlesData[idx];
+        const line = AppState.subtitlesData[idx];
         const currentLineIdx = textArea.dataset.lineIndex;
 
         if (currentLineIdx != idx) {
@@ -805,12 +806,12 @@ window.toggleDocumentPiP = async function () {
                 // Only for knowledge points or words with meaning
                 if (el.classList.contains('knowledge-point') || el.getAttribute('data-meaning')) {
                     el.addEventListener('mouseenter', () => {
-                        showTooltip(el);
-                        highlightSameWords(el, true);
+                        window.showTooltip(el);
+                        window.highlightSameWords(el, true);
                     });
                     el.addEventListener('mouseleave', () => {
-                        hideTooltip();
-                        highlightSameWords(el, false);
+                        window.hideTooltip();
+                        window.highlightSameWords(el, false);
                     });
                 }
             });
@@ -854,8 +855,8 @@ if (horizontalHandle && stageEl) {
     document.addEventListener('mousemove', (e) => {
         if (!isResizingHorizontal) return;
 
-        if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);
-        horizontalResizeRAF = requestAnimationFrame(() => {
+        if (AppState.horizontalResizeRAF) cancelAnimationFrame(AppState.horizontalResizeRAF);
+        AppState.horizontalResizeRAF = requestAnimationFrame(() => {
             const containerWidth = document.body.clientWidth;
             let newWidthPercentage = (e.clientX / containerWidth) * 100;
 
@@ -887,14 +888,14 @@ if (horizontalHandle && stageEl) {
         // Prevent default scroll
         e.preventDefault();
 
-        if (horizontalResizeRAF) cancelAnimationFrame(horizontalResizeRAF);
-        horizontalResizeRAF = requestAnimationFrame(() => {
+        if (AppState.horizontalResizeRAF) cancelAnimationFrame(AppState.horizontalResizeRAF);
+        AppState.horizontalResizeRAF = requestAnimationFrame(() => {
             const touch = e.touches[0];
             const containerWidth = document.body.clientWidth;
             let newWidthPercentage = (touch.clientX / containerWidth) * 100;
 
             newWidthPercentage = Math.max(20, Math.min(80, newWidthPercentage));
-            stageElement.style.setProperty('--stage-width', `${newWidthPercentage}%`);
+            window.stageElement.style.setProperty('--stage-width', `${newWidthPercentage}%`);
         });
     }, { passive: false });
 

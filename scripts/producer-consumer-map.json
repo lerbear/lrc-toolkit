@@ -1,0 +1,1178 @@
+{
+  "version": "1.0.0",
+  "timestamp": "2026-08-05T14:53:02.799Z",
+  "targetDir": "src/player/modules",
+  "mountKeys": [
+    "BATCH_SIZE",
+    "COLOR_PALETTE",
+    "MAX_CARDS",
+    "RERENDER_COOLDOWN",
+    "SCROLL_LOCK_TIME",
+    "SCROLL_THROTTLE",
+    "TIMING",
+    "_highlightCardFound",
+    "_highlightDebugLogged",
+    "_initAfterDataLoaded",
+    "_renderSubtitleCards",
+    "_setSubtitlesData",
+    "_syncStudylistBookmarkState",
+    "allOriginalCards",
+    "applySearchFilter",
+    "bindGlobalCCSettings",
+    "clearAllHighlights",
+    "currentLanguage",
+    "drawerOverlay",
+    "drawerPanel",
+    "escapeRegExp",
+    "filterState",
+    "focusState",
+    "formatTime",
+    "generateOutline",
+    "handleMediaEnded",
+    "hideTooltip",
+    "highlightSameWords",
+    "importFileBtn",
+    "initApp",
+    "initCards",
+    "initGlobalScrollListeners",
+    "initPiPSettings",
+    "initSpeakerFilter",
+    "initSubtitles",
+    "initTheme",
+    "isInFilteredChapter",
+    "loadSubtitlesFromAPI",
+    "mapFilteredToGlobalTime",
+    "mapGlobalToFilteredProgress",
+    "mediaEngine",
+    "mediaFileInput",
+    "mediaUrlInput",
+    "moreBtn",
+    "muteBtn",
+    "onYouTubeIframeAPIReady",
+    "pipWindowLocal",
+    "posColors",
+    "renderCCOverlay",
+    "repeatBtn",
+    "resetMediaBtn",
+    "resizeHandle",
+    "saveDefaultMediaBtn",
+    "scrollToCard",
+    "setCCOverlayPosition",
+    "setLayout",
+    "setPlaybackRate",
+    "setRepeatFromToolbar",
+    "setRepeatInterval",
+    "setupSidebarScrollListeners",
+    "showTooltip",
+    "speakerFilterSkipTime",
+    "stageElement",
+    "subtitlesContainer",
+    "switchTab",
+    "syncPiPBodyClasses",
+    "toggleChapterFilter",
+    "toggleChapterFilterMode",
+    "toggleDocumentPiP",
+    "toggleDrawer",
+    "toggleEditMode",
+    "toggleFullscreen",
+    "toggleRepeatMode",
+    "toggleTheme",
+    "toggleTooltipBookmark",
+    "tooltip",
+    "updateCCOverlayContent",
+    "updateCCPositionForControls",
+    "updateCardDOM",
+    "updateChapterStatus",
+    "updateMediaInfo",
+    "updateMediaUrlDisplay",
+    "updateResizeHandleVisibility",
+    "updateSubtitleHighlight",
+    "updateUI",
+    "updateVolumeIcon",
+    "volumeSlider"
+  ],
+  "producers": {
+    "subtitlesContainer": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 14,
+        "code": "window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesContainer），通过 window 挂载"
+      },
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 107,
+        "code": "window.subtitlesContainer = document.getElementById(\"subtitles-container\");"
+      },
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 17,
+        "code": "window.subtitlesContainer = document.getElementById('subtitles-container');"
+      }
+    ],
+    "BATCH_SIZE": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 185,
+        "code": "window.BATCH_SIZE = BATCH_SIZE;"
+      }
+    ],
+    "MAX_CARDS": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 186,
+        "code": "window.MAX_CARDS = MAX_CARDS;"
+      }
+    ],
+    "filterState": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 187,
+        "code": "window.filterState = filterState;"
+      }
+    ],
+    "COLOR_PALETTE": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 188,
+        "code": "window.COLOR_PALETTE = COLOR_PALETTE;"
+      }
+    ],
+    "focusState": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 189,
+        "code": "window.focusState = focusState;"
+      }
+    ],
+    "SCROLL_LOCK_TIME": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 190,
+        "code": "window.SCROLL_LOCK_TIME = SCROLL_LOCK_TIME;"
+      }
+    ],
+    "SCROLL_THROTTLE": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 191,
+        "code": "window.SCROLL_THROTTLE = SCROLL_THROTTLE;"
+      }
+    ],
+    "TIMING": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 192,
+        "code": "window.TIMING = TIMING;"
+      }
+    ],
+    "RERENDER_COOLDOWN": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 193,
+        "code": "window.RERENDER_COOLDOWN = RERENDER_COOLDOWN;"
+      }
+    ],
+    "stageElement": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 194,
+        "code": "window.stageElement = stageElement;"
+      }
+    ],
+    "resizeHandle": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 195,
+        "code": "window.resizeHandle = resizeHandle;"
+      }
+    ],
+    "posColors": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 196,
+        "code": "window.posColors = posColors;"
+      }
+    ],
+    "updateResizeHandleVisibility": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 197,
+        "code": "window.updateResizeHandleVisibility = updateResizeHandleVisibility;"
+      }
+    ],
+    "initApp": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 198,
+        "code": "window.initApp = initApp;"
+      }
+    ],
+    "setLayout": [
+      {
+        "file": "src\\player\\modules\\app-state.js",
+        "line": 199,
+        "code": "window.setLayout = setLayout;"
+      }
+    ],
+    "allOriginalCards": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 26,
+        "code": "window.allOriginalCards = allCards;"
+      }
+    ],
+    "currentLanguage": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 418,
+        "code": "if (word.reading && (window.currentLanguage === 'ja' || window.currentLanguage === undefined)) {"
+      },
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 428,
+        "code": "if (window.currentLanguage === 'en' || word.pos === 'EN' || word.pos === 'Punctuation') {"
+      },
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 151,
+        "code": "let showRuby = window.currentLanguage === 'en' ? false : true; // 英文默认关闭注音"
+      },
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 198,
+        "code": "window.currentLanguage = data.detected_language || 'ja';"
+      }
+    ],
+    "initCards": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 734,
+        "code": "window.initCards = initCards;"
+      }
+    ],
+    "initSubtitles": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 735,
+        "code": "window.initSubtitles = initSubtitles;"
+      }
+    ],
+    "updateCardDOM": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 736,
+        "code": "window.updateCardDOM = updateCardDOM;"
+      }
+    ],
+    "formatTime": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 737,
+        "code": "window.formatTime = formatTime;"
+      }
+    ],
+    "initGlobalScrollListeners": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 738,
+        "code": "window.initGlobalScrollListeners = initGlobalScrollListeners;"
+      }
+    ],
+    "toggleRepeatMode": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 739,
+        "code": "window.toggleRepeatMode = toggleRepeatMode;"
+      }
+    ],
+    "setRepeatInterval": [
+      {
+        "file": "src\\player\\modules\\card-management.js",
+        "line": 740,
+        "code": "window.setRepeatInterval = setRepeatInterval;"
+      }
+    ],
+    "pipWindowLocal": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 13,
+        "code": "window.pipWindowLocal = null; // Use global accessible name for settings sync"
+      },
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 34,
+        "code": "window.pipWindowLocal = pipWindow;"
+      },
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 135,
+        "code": "window.pipWindowLocal = null;"
+      }
+    ],
+    "toggleDocumentPiP": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 15,
+        "code": "window.toggleDocumentPiP = async function () {"
+      }
+    ],
+    "renderCCOverlay": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 156,
+        "code": "window.renderCCOverlay = function () {"
+      }
+    ],
+    "setCCOverlayPosition": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 425,
+        "code": "window.setCCOverlayPosition = setCCOverlayPosition;"
+      }
+    ],
+    "updateCCPositionForControls": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 426,
+        "code": "window.updateCCPositionForControls = updateCCPositionForControls;"
+      }
+    ],
+    "bindGlobalCCSettings": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 459,
+        "code": "window.bindGlobalCCSettings = function () {"
+      }
+    ],
+    "updateCCOverlayContent": [
+      {
+        "file": "src\\player\\modules\\cc-overlay.js",
+        "line": 698,
+        "code": "window.updateCCOverlayContent = function (time) {"
+      }
+    ],
+    "onYouTubeIframeAPIReady": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 36,
+        "code": "window.onYouTubeIframeAPIReady = function () {"
+      }
+    ],
+    "mediaEngine": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 449,
+        "code": "window.mediaEngine = mediaEngine;"
+      }
+    ],
+    "setPlaybackRate": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 455,
+        "code": "window.setPlaybackRate = function (rate) {"
+      }
+    ],
+    "updateUI": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1012,
+        "code": "window.updateUI = updateUI;"
+      }
+    ],
+    "updateVolumeIcon": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1013,
+        "code": "window.updateVolumeIcon = updateVolumeIcon;"
+      }
+    ],
+    "setupSidebarScrollListeners": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1014,
+        "code": "window.setupSidebarScrollListeners = setupSidebarScrollListeners;"
+      }
+    ],
+    "initPiPSettings": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1015,
+        "code": "window.initPiPSettings = initPiPSettings;"
+      }
+    ],
+    "volumeSlider": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1016,
+        "code": "window.volumeSlider = volumeSlider;"
+      }
+    ],
+    "muteBtn": [
+      {
+        "file": "src\\player\\modules\\media-engine.js",
+        "line": 1017,
+        "code": "window.muteBtn = muteBtn;"
+      }
+    ],
+    "updateChapterStatus": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 731,
+        "code": "window.updateChapterStatus = function (currentTime) {"
+      }
+    ],
+    "toggleChapterFilterMode": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 786,
+        "code": "window.toggleChapterFilterMode = function() {"
+      }
+    ],
+    "toggleChapterFilter": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 817,
+        "code": "window.toggleChapterFilter = function(chapterIndex) {"
+      }
+    ],
+    "mapGlobalToFilteredProgress": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 865,
+        "code": "window.mapGlobalToFilteredProgress = function(globalTime) {"
+      }
+    ],
+    "mapFilteredToGlobalTime": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 887,
+        "code": "window.mapFilteredToGlobalTime = function(percent) {"
+      }
+    ],
+    "isInFilteredChapter": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 909,
+        "code": "window.isInFilteredChapter = function(cardStartTime, cardEndTime) {"
+      }
+    ],
+    "applySearchFilter": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 927,
+        "code": "window.applySearchFilter = applySearchFilter;"
+      }
+    ],
+    "generateOutline": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 931,
+        "code": "window.generateOutline = generateOutline;"
+      }
+    ],
+    "updateMediaUrlDisplay": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 932,
+        "code": "window.updateMediaUrlDisplay = updateMediaUrlDisplay;"
+      }
+    ],
+    "syncPiPBodyClasses": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 933,
+        "code": "window.syncPiPBodyClasses = syncPiPBodyClasses;"
+      }
+    ],
+    "tooltip": [
+      {
+        "file": "src\\player\\modules\\search-outline.js",
+        "line": 934,
+        "code": "window.tooltip = tooltip;"
+      }
+    ],
+    "initSpeakerFilter": [
+      {
+        "file": "src\\player\\modules\\speaker-filter.js",
+        "line": 441,
+        "code": "window.initSpeakerFilter = initSpeakerFilter;"
+      }
+    ],
+    "_highlightDebugLogged": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 227,
+        "code": "window._highlightDebugLogged = true;"
+      }
+    ],
+    "speakerFilterSkipTime": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 295,
+        "code": "window.speakerFilterSkipTime = currentTime; // Set cooldown"
+      }
+    ],
+    "_highlightCardFound": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 398,
+        "code": "window._highlightCardFound = true;"
+      }
+    ],
+    "toggleDrawer": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 593,
+        "code": "window.toggleDrawer = function (show) {"
+      }
+    ],
+    "switchTab": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 619,
+        "code": "window.switchTab = function (tabName, btnElement) {"
+      }
+    ],
+    "setRepeatFromToolbar": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 633,
+        "code": "window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineIndex) {"
+      }
+    ],
+    "clearAllHighlights": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 948,
+        "code": "window.clearAllHighlights = clearAllHighlights;"
+      }
+    ],
+    "updateMediaInfo": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 949,
+        "code": "window.updateMediaInfo = updateMediaInfo;"
+      }
+    ],
+    "handleMediaEnded": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 950,
+        "code": "window.handleMediaEnded = handleMediaEnded;"
+      }
+    ],
+    "updateSubtitleHighlight": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 951,
+        "code": "window.updateSubtitleHighlight = updateSubtitleHighlight;"
+      }
+    ],
+    "scrollToCard": [
+      {
+        "file": "src\\player\\modules\\subtitle-navigate.js",
+        "line": 952,
+        "code": "window.scrollToCard = scrollToCard;"
+      }
+    ],
+    "_renderSubtitleCards": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 139,
+        "code": "window._renderSubtitleCards = _renderSubtitleCards;"
+      }
+    ],
+    "_initAfterDataLoaded": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 171,
+        "code": "window._initAfterDataLoaded = _initAfterDataLoaded;"
+      }
+    ],
+    "_setSubtitlesData": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 172,
+        "code": "window._setSubtitlesData = function(data) { subtitlesData = data; };"
+      }
+    ],
+    "loadSubtitlesFromAPI": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 174,
+        "code": "window.loadSubtitlesFromAPI = async function(content, format, language, extras) {"
+      }
+    ],
+    "toggleEditMode": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 666,
+        "code": "window.toggleEditMode = toggleEditMode;"
+      }
+    ],
+    "moreBtn": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 667,
+        "code": "window.moreBtn = moreBtn;"
+      }
+    ],
+    "drawerPanel": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 668,
+        "code": "window.drawerPanel = drawerPanel;"
+      }
+    ],
+    "drawerOverlay": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 669,
+        "code": "window.drawerOverlay = drawerOverlay;"
+      }
+    ],
+    "mediaFileInput": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 670,
+        "code": "window.mediaFileInput = mediaFileInput;"
+      }
+    ],
+    "importFileBtn": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 671,
+        "code": "window.importFileBtn = importFileBtn;"
+      }
+    ],
+    "mediaUrlInput": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 672,
+        "code": "window.mediaUrlInput = mediaUrlInput;"
+      }
+    ],
+    "resetMediaBtn": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 673,
+        "code": "window.resetMediaBtn = resetMediaBtn;"
+      }
+    ],
+    "saveDefaultMediaBtn": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 674,
+        "code": "window.saveDefaultMediaBtn = saveDefaultMediaBtn;"
+      }
+    ],
+    "repeatBtn": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 675,
+        "code": "window.repeatBtn = repeatBtn;"
+      }
+    ],
+    "escapeRegExp": [
+      {
+        "file": "src\\player\\modules\\subtitle-render.js",
+        "line": 676,
+        "code": "window.escapeRegExp = escapeRegExp;"
+      }
+    ],
+    "toggleTheme": [
+      {
+        "file": "src\\player\\modules\\theme-fullscreen.js",
+        "line": 59,
+        "code": "window.toggleTheme = toggleTheme;"
+      }
+    ],
+    "initTheme": [
+      {
+        "file": "src\\player\\modules\\theme-fullscreen.js",
+        "line": 60,
+        "code": "window.initTheme = initTheme;"
+      }
+    ],
+    "toggleFullscreen": [
+      {
+        "file": "src\\player\\modules\\theme-fullscreen.js",
+        "line": 79,
+        "code": "window.toggleFullscreen = toggleFullscreen;"
+      }
+    ],
+    "toggleTooltipBookmark": [
+      {
+        "file": "src\\player\\modules\\tooltip-bookmark.js",
+        "line": 127,
+        "code": "window.toggleTooltipBookmark = async function() {"
+      }
+    ],
+    "_syncStudylistBookmarkState": [
+      {
+        "file": "src\\player\\modules\\tooltip-bookmark.js",
+        "line": 227,
+        "code": "window._syncStudylistBookmarkState = _syncStudylistBookmarkState;"
+      }
+    ],
+    "showTooltip": [
+      {
+        "file": "src\\player\\modules\\tooltip-bookmark.js",
+        "line": 249,
+        "code": "window.showTooltip = showTooltip;"
+      }
+    ],
+    "hideTooltip": [
+      {
+        "file": "src\\player\\modules\\tooltip-bookmark.js",
+        "line": 250,
+        "code": "window.hideTooltip = hideTooltip;"
+      }
+    ],
+    "highlightSameWords": [
+      {
+        "file": "src\\player\\modules\\tooltip-bookmark.js",
+        "line": 251,
+        "code": "window.highlightSameWords = highlightSameWords;"
+      }
+    ]
+  },
+  "consumers": {},
+  "summary": [
+    {
+      "key": "BATCH_SIZE",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "COLOR_PALETTE",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "MAX_CARDS",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "RERENDER_COOLDOWN",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "SCROLL_LOCK_TIME",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "SCROLL_THROTTLE",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "TIMING",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_highlightCardFound",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_highlightDebugLogged",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_initAfterDataLoaded",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_renderSubtitleCards",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_setSubtitlesData",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "_syncStudylistBookmarkState",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "allOriginalCards",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "applySearchFilter",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "bindGlobalCCSettings",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "clearAllHighlights",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "currentLanguage",
+      "producerCount": 4,
+      "consumerCount": 0
+    },
+    {
+      "key": "drawerOverlay",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "drawerPanel",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "escapeRegExp",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "filterState",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "focusState",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "formatTime",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "generateOutline",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "handleMediaEnded",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "hideTooltip",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "highlightSameWords",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "importFileBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initApp",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initCards",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initGlobalScrollListeners",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initPiPSettings",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initSpeakerFilter",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initSubtitles",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "initTheme",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "isInFilteredChapter",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "loadSubtitlesFromAPI",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "mapFilteredToGlobalTime",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "mapGlobalToFilteredProgress",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "mediaEngine",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "mediaFileInput",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "mediaUrlInput",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "moreBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "muteBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "onYouTubeIframeAPIReady",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "pipWindowLocal",
+      "producerCount": 3,
+      "consumerCount": 0
+    },
+    {
+      "key": "posColors",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "renderCCOverlay",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "repeatBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "resetMediaBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "resizeHandle",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "saveDefaultMediaBtn",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "scrollToCard",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setCCOverlayPosition",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setLayout",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setPlaybackRate",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setRepeatFromToolbar",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setRepeatInterval",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "setupSidebarScrollListeners",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "showTooltip",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "speakerFilterSkipTime",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "stageElement",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "subtitlesContainer",
+      "producerCount": 3,
+      "consumerCount": 0
+    },
+    {
+      "key": "switchTab",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "syncPiPBodyClasses",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleChapterFilter",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleChapterFilterMode",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleDocumentPiP",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleDrawer",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleEditMode",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleFullscreen",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleRepeatMode",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleTheme",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "toggleTooltipBookmark",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "tooltip",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateCCOverlayContent",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateCCPositionForControls",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateCardDOM",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateChapterStatus",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateMediaInfo",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateMediaUrlDisplay",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateResizeHandleVisibility",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateSubtitleHighlight",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateUI",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "updateVolumeIcon",
+      "producerCount": 1,
+      "consumerCount": 0
+    },
+    {
+      "key": "volumeSlider",
+      "producerCount": 1,
+      "consumerCount": 0
+    }
+  ]
+}

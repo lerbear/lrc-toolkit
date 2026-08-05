@@ -9,32 +9,13 @@ import * as QQMusicAPI from './modules/qqmusic-api.js';
 import * as KugouAPI from './modules/kugou-api.js';
 import './shared/wordbook.js';
 import { initSelectionToolbar } from './modules/selection-toolbar.js';
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from './shared/constants.js';
 
 // ============================================================
 // Constants (inlined from state.js)
 // ============================================================
 const DEBUG = false;
 function _log(...args) { if (DEBUG) console.log('[LRC]', ...args); }
-
-const BATCH_SIZE = 50;
-const MAX_CARDS = 200;
-const SCROLL_LOCK_TIME = 2000;
-const SCROLL_THROTTLE = 100;
-const RERENDER_COOLDOWN = 500;
-const TIMING = { IMMEDIATE: 0 };
-const COLOR_PALETTE = [
-    '#ffccd5', '#ffe0b2', '#fff9c4', '#bbdefb', '#b2ebf2',
-    '#d1c4e9', '#f8bbd0', '#c8e6c9', '#ffecb3', '#cfd8dc',
-    '#d7ccc8', '#f0f4c3',
-];
-const posColors = {
-    '名詞': '#D1F2EB', '動詞': '#D6EAF8', '形容詞': '#FCF3CF',
-    '形容動詞': '#EBDEF0', '助詞': '#FAE5D3', '助動詞': '#D6EAF8',
-    '副詞': '#E6D6D0', '連体詞': '#EBEDEF', '接続詞': '#FFF0D0',
-    '感動詞': '#E8F8F5', '補助記号': '#F2F3F4', '記号': '#F2F3F4',
-    '接頭詞': '#E8DAEF', '接尾詞': '#D2B4DE', 'その他': '#FAFAFA',
-    'EN': 'transparent', 'Punctuation': 'transparent', 'Unknown': 'transparent',
-};
 
 // ============================================================
 // State (inlined from state.js, converted to module-level vars)
@@ -57,12 +38,7 @@ let cards = [];
 
 let allTypes = [];
 let allLevels = [];
-const filterState = {
-    type: new Set(),
-    level: new Set(),
-    selectedSpeakers: null,
-    bookmarked: false,
-};
+
 
 let isRubyVisible = true;
 let isTranslationVisible = true;

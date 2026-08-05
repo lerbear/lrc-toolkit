@@ -4,8 +4,10 @@
 // 源自: src/shared/player-app.js
 // DOMAIN: State/Data(178-183) + Display Settings(184-187) + Speaker Filter 声明(188-195) + Focus/Repeat(196-200) + Scroll(201-209) + Layout(210-277) + App Init(1299-1352) + setLayout(4815-4854)
 // 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppState / AppConstants 裸变量)
+// 依赖: shared/constants.js (BATCH_SIZE 等常量)
 // ============================================================
+
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState } from '../shared/constants.js';
 
 var isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
 window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesContainer），通过 window 挂载
@@ -13,8 +15,6 @@ window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesCo
 // ============================================================
 // DOMAIN: State / Data (状态 / 数据)
 // ============================================================
-const BATCH_SIZE = AppConstants.BATCH_SIZE;
-const MAX_CARDS = AppConstants.MAX_CARDS;
 
 // ============================================================
 // DOMAIN: Display Settings (显示设置)
@@ -24,23 +24,13 @@ const MAX_CARDS = AppConstants.MAX_CARDS;
 // DOMAIN: Speaker Filter (说话人筛选) — 常量声明部分
 // ============================================================
 
-const filterState = AppState.filterState;
-
-const COLOR_PALETTE = AppConstants.COLOR_PALETTE;
-
 // ============================================================
 // DOMAIN: Focus / Repeat (聚焦 / 复读)
 // ============================================================
-const focusState = AppState.focusState;
 
 // ============================================================
 // DOMAIN: Scroll (滚动)
 // ============================================================
-const SCROLL_LOCK_TIME = AppConstants.SCROLL_LOCK_TIME;
-const SCROLL_THROTTLE = AppConstants.SCROLL_THROTTLE;
-
-const TIMING = AppConstants.TIMING;
-const RERENDER_COOLDOWN = AppConstants.RERENDER_COOLDOWN;
 
 // ============================================================
 // DOMAIN: Layout (布局)

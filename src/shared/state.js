@@ -1,3 +1,5 @@
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from './constants.js';
+
 export const AppState = {
     subtitlesData: [],
     chaptersData: [],
@@ -14,12 +16,7 @@ export const AppState = {
 
     allTypes: [],
     allLevels: [],
-    filterState: {
-        type: new Set(),
-        level: new Set(),
-        selectedSpeakers: null,
-        bookmarked: false,
-    },
+    filterState,
 
     isRubyVisible: true,
     isTranslationVisible: true,
@@ -44,7 +41,7 @@ export const AppState = {
     lastReRenderTime: 0,
     ignoreSidebarScroll: false,
 
-    focusState: { outline: false, study: false },
+    focusState,
 
     isChapterFilterMode: false,
     filteredChapterIndex: -1,
@@ -76,33 +73,16 @@ export const AppState = {
 };
 
 export const AppConstants = {
-    BATCH_SIZE: 50,
-    MAX_CARDS: 200,
-    SCROLL_LOCK_TIME: 2000,
-    SCROLL_THROTTLE: 100,
-    RERENDER_COOLDOWN: 500,
+    BATCH_SIZE,
+    MAX_CARDS,
+    SCROLL_LOCK_TIME,
+    SCROLL_THROTTLE,
+    RERENDER_COOLDOWN,
     MAX_STUDYLIST_ITEMS: 500,
     STUDYLIST_BATCH_SIZE: 50,
-    TIMING: {
-        YT_POLL_INTERVAL: 50,
-        IMMEDIATE: 0,
-        FOCUS_DELAY: 150,
-        AUTO_EXPAND_DELAY: 0,
-        FULLSCREEN_HIDE: 3000,
-    },
-    posColors: {
-        '名詞': '#D1F2EB', '動詞': '#D6EAF8', '形容詞': '#FCF3CF',
-        '形容動詞': '#EBDEF0', '助詞': '#FAE5D3', '助動詞': '#D6EAF8',
-        '副詞': '#E6D6D0', '連体詞': '#EBEDEF', '接続詞': '#FFF0D0',
-        '感動詞': '#E8F8F5', '補助記号': '#F2F3F4', '記号': '#F2F3F4',
-        '接頭詞': '#E8DAEF', '接尾詞': '#D2B4DE', 'その他': '#FAFAFA',
-        'EN': 'transparent', 'Punctuation': 'transparent',
-    },
-    COLOR_PALETTE: [
-        '#ffccd5', '#ffe0b2', '#fff9c4', '#bbdefb', '#b2ebf2',
-        '#d1c4e9', '#f8bbd0', '#c8e6c9', '#ffecb3', '#cfd8dc',
-        '#d7ccc8', '#f0f4c3',
-    ],
+    TIMING,
+    posColors,
+    COLOR_PALETTE,
 };
 
 export const DEBUG = false;

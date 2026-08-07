@@ -7,13 +7,19 @@ let _tooltipHideTimer = null;
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Tooltip/Vocab Highlight(4443-4678)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
+
 // 依赖: wordbook.js (window.Wordbook), state.js (AppConstants 裸变量)
 // ============================================================
 
 // DOMAIN: Tooltip / Vocab Highlight (提示框 / 词汇高亮)
 // ============================================================
-function showTooltip(el) {
+
+// Tooltip Logic
+const tooltip = document.createElement('div');
+tooltip.className = 'vocab-tooltip';
+document.body.appendChild(tooltip);
+
+export function showTooltip(el) {
     const meaning = el.getAttribute('data-meaning');
     const level = el.getAttribute('data-level');
     const reading = el.getAttribute('data-reading');
@@ -87,48 +93,48 @@ function showTooltip(el) {
     }
 
     content += `</div>`;
-    window.tooltip.innerHTML = content;
-    window.tooltip.classList.add('visible');
+    tooltip.innerHTML = content;
+    tooltip.classList.add('visible');
 
     // CSP 兼容：addEventListener 替代 onclick
-    const tooltipBookmarkBtn = window.tooltip.querySelector('[data-tooltip-bookmark]');
+    const tooltipBookmarkBtn = tooltip.querySelector('[data-tooltip-bookmark]');
     if (tooltipBookmarkBtn) {
         tooltipBookmarkBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            window.toggleTooltipBookmark();
+            toggleTooltipBookmark();
         });
     }
 
     // Position
     const rect = el.getBoundingClientRect();
-    window.tooltip.style.left = (rect.left + rect.width / 2) + 'px';
-    window.tooltip.style.top = rect.top + 'px';
+    tooltip.style.left = (rect.left + rect.width / 2) + 'px';
+    tooltip.style.top = rect.top + 'px';
 }
 
-function hideTooltip() {
+export function hideTooltip() {
     // 延迟隐藏，给用户时间点击收藏按钮
     _tooltipHideTimer = setTimeout(() => {
-        window.tooltip.classList.remove('visible');
+        tooltip.classList.remove('visible');
         _tooltipVocabData = null;
     }, 200);
 }
 
 // 鼠标进入 tooltip 时取消隐藏
-window.tooltip.addEventListener('mouseenter', () => {
+tooltip.addEventListener('mouseenter', () => {
     if (_tooltipHideTimer) {
         clearTimeout(_tooltipHideTimer);
         _tooltipHideTimer = null;
     }
 });
 
-window.tooltip.addEventListener('mouseleave', () => {
+tooltip.addEventListener('mouseleave', () => {
     hideTooltip();
 });
 
 /**
  * 切换 tooltip 中的收藏状态
  */
-window.toggleTooltipBookmark = async function() {
+export async function toggleTooltipBookmark() {
     if (!window.Wordbook || !_tooltipVocabData) return;
 
     const { prototype, origText, reading, meaning, level, pos, el } = _tooltipVocabData;
@@ -136,7 +142,7 @@ window.toggleTooltipBookmark = async function() {
     if (!displayWord) return;
 
     const isBookmarked = Wordbook.isBookmarked(displayWord);
-    const btn = window.tooltip.querySelector('.tooltip-bookmark-btn');
+    const btn = tooltip.querySelector('.tooltip-bookmark-btn');
     const svg = btn?.querySelector('svg');
 
     if (isBookmarked) {
@@ -212,7 +218,7 @@ function _detectMediaTypeForTooltip() {
 /**
  * 同步知识点列表中某个词的书签状态
  */
-function _syncStudylistBookmarkState(word) {
+export function _syncStudylistBookmarkState(word) {
     const btns = document.querySelectorAll(`.study-bookmark-btn[data-word="${word}"]`);
     const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
     btns.forEach(btn => {
@@ -228,10 +234,9 @@ function _syncStudylistBookmarkState(word) {
         }
     });
 }
-window._syncStudylistBookmarkState = _syncStudylistBookmarkState;
 
 // Shared Hover Logic (Optimized O(1))
-function highlightSameWords(sourceEl, isActive) {
+export function highlightSameWords(sourceEl, isActive) {
     const prototype = sourceEl.getAttribute('data-prototype');
     if (!prototype) return;
 
@@ -246,10 +251,4 @@ function highlightSameWords(sourceEl, isActive) {
     }
 }
 
-// ============================================================
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.toggleTooltipBookmark / window._syncStudylistBookmarkState 已在上方声明处挂载
-window.showTooltip = showTooltip;
-window.hideTooltip = hideTooltip;
-window.highlightSameWords = highlightSameWords;

@@ -30,13 +30,13 @@ import * as LearningDB from '../modules/learning-db.js';
 // ============================================================
 function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, seekTo = null) {
     // Call original loadMedia first (synchronous, creates nativeEl)
-    window.mediaEngine.loadMedia(url, title, file, autoplay);
+    mediaEngine.loadMedia(url, title, file, autoplay);
 
     if (!sourceInfo) return;
 
     // Sync-set sourceId for immediate access (subtitle save in setupLoadButton needs it before async pairing resolves)
     if (sourceInfo.source_id) {
-        window.mediaEngine._currentSourceId = sourceInfo.source_id;
+        mediaEngine._currentSourceId = sourceInfo.source_id;
     }
 
     // Async: resolve source_id and attach listeners
@@ -46,7 +46,7 @@ function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, se
             await LearningDB.init();
             const pairing = await LearningDB.findOrCreatePairing(sourceInfo);
             sourceId = pairing.source_id;
-            window.mediaEngine._currentSourceId = sourceId;
+            mediaEngine._currentSourceId = sourceId;
         } catch (e) {
             console.warn('[LearningDB] findOrCreatePairing failed:', e);
             return;
@@ -64,7 +64,7 @@ function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, se
             }
         }
 
-        const el = window.mediaEngine.nativeEl;
+        const el = mediaEngine.nativeEl;
         if (!el || !sourceId) return;
 
         let lastFlush = 0;
@@ -76,8 +76,8 @@ function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, se
             }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
 
             // Auto-seek to last position (or explicit seekTo)
-            if (actualSeekTo > 0 && typeof window.mediaEngine.seekTo === 'function') {
-                try { window.mediaEngine.seekTo(actualSeekTo); }
+            if (actualSeekTo > 0 && typeof mediaEngine.seekTo === 'function') {
+                try { mediaEngine.seekTo(actualSeekTo); }
                 catch (e) { console.warn('[LearningDB] seekTo restore failed:', e); }
             }
 
@@ -109,12 +109,12 @@ async function restoreCachedSubtitles(pairing) {
         if (!subRef?.cue_cache_id) return false;
         const cached = await LearningDB.getParsedCues(subRef.cue_cache_id);
         if (!cached?.cues?.lines?.length) return false;
-        if (typeof window._setSubtitlesData === 'function') {
-            window._setSubtitlesData(cached.cues.lines);
+        if (typeof _setSubtitlesData === 'function') {
+            _setSubtitlesData(cached.cues.lines);
         }
         if (cached.cues.language) window.currentLanguage = cached.cues.language;
-        if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
-        if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+        if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
+        if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
         const ws = document.getElementById('welcome-screen');
         if (ws) ws.style.display = 'none';
         console.log('[Restore] Subtitles restored from cache:', cached.cues.lines.length, 'lines');
@@ -128,8 +128,8 @@ window.restoreCachedSubtitles = restoreCachedSubtitles;
 
 // Flush final position when page is hidden/closed
 window.addEventListener('pagehide', () => {
-    const sid = window.mediaEngine?._currentSourceId;
-    const el = window.mediaEngine?.nativeEl;
+    const sid = mediaEngine?._currentSourceId;
+    const el = mediaEngine?.nativeEl;
     if (sid && el && el.currentTime > 0) {
         LearningDB.putRecord({
             source_id: sid,
@@ -921,16 +921,29 @@ import '../shared/state.js';
 import '../shared/wordbook.js';
 import '../shared/subtitle-export.js';
 import '../shared/study-list.js';
-import './modules/theme-fullscreen.js';
-import './modules/app-state.js';
-import './modules/speaker-filter.js';
-import './modules/media-engine.js';
-import './modules/subtitle-render.js';
-import './modules/card-management.js';
-import './modules/subtitle-navigate.js';
-import './modules/search-outline.js';
-import './modules/cc-overlay.js';
-import './modules/tooltip-bookmark.js';
+import { escapeRegExp } from '../shared/utils.js';
+import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
+import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
+import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn } from './modules/subtitle-render.js';
+import { initSpeakerFilter } from './modules/speaker-filter.js';
+import { initApp, setLayout, updateResizeHandleVisibility, stageElement, subtitlesContainer } from './modules/app-state.js';
+import { initCards, initSubtitles, updateCardDOM, initGlobalScrollListeners, toggleRepeatMode, setRepeatInterval, initCardManagement } from './modules/card-management.js';
+import { toggleDrawer, switchTab, setRepeatFromToolbar, clearAllHighlights, updateMediaInfo, handleMediaEnded, updateSubtitleHighlight, scrollToCard, initSubtitleNavigate } from './modules/subtitle-navigate.js';
+import { applySearchFilter, generateOutline, updateMediaUrlDisplay, syncPiPBodyClasses, toggleChapterFilterMode, toggleChapterFilter, initSearchOutline } from './modules/search-outline.js';
+import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent } from './modules/cc-overlay.js';
+import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullscreen.js';
+
+// shared/study-list.js 兼容挂载（study-list.js 通过 window 访问这些接口）
+window.escapeRegExp = escapeRegExp;
+window.applySearchFilter = applySearchFilter;
+window.scrollToCard = scrollToCard;
+Object.defineProperty(window, 'mediaEngine', { get: () => mediaEngine, configurable: true });
+
+// 应用初始化（所有模块已求值完毕，DOM 已就绪）
+initApp();
+initSubtitleNavigate();
+initSearchOutline();
+initCardManagement();
 
 // ============================================================
 // 5. Extension-specific: Settings, OpenList, File Import
@@ -1281,7 +1294,7 @@ async function loadFilesFromUrlParams() {
             if (fileInfo.type === 'media') {
                 const objectUrl = URL.createObjectURL(file);
                 const mediaType = isVideoFile(file.name) ? 'video' : 'audio';
-                if (window.mediaEngine) {
+                if (mediaEngine) {
                     let sourceInfo = null;
                     try {
                         const fileHash = await LearningDB.computeFileHash(file);
@@ -1301,8 +1314,8 @@ async function loadFilesFromUrlParams() {
                 const text = await file.text();
                 const ext = '.' + file.name.split('.').pop().toLowerCase();
                 const format = { srt: 'srt', vtt: 'vtt', ass: 'ass', lrc: 'lrc', json3: 'json3', json: 'json3' }[ext.replace('.', '')] || 'srt';
-                if (window.loadSubtitlesFromAPI) {
-                    await window.loadSubtitlesFromAPI(text, format, 'auto', {});
+                if (loadSubtitlesFromAPI) {
+                    await loadSubtitlesFromAPI(text, format, 'auto', {});
                 }
             }
 
@@ -1319,7 +1332,7 @@ async function loadFilesFromUrlParams() {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'LOAD_MEDIA') {
         const { mediaUrl, mediaType, fileName, sourceInfo, seekTo } = message.data;
-        if (mediaUrl && window.mediaEngine) {
+        if (mediaUrl && mediaEngine) {
             loadMediaWithLearning(mediaUrl, fileName || 'Media', null, sourceInfo, false, seekTo);
             // 更新 #media-title
             if (fileName) {
@@ -1443,12 +1456,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true; // async sendResponse
     }
     if (message.action === 'LOAD_SUBTITLE') {
-        if (message.data && window.loadSubtitlesFromAPI) {
+        if (message.data && loadSubtitlesFromAPI) {
             const data = message.data;
             // 兼容 startTime 和 timestamp 两种属性名
             if (Array.isArray(data) && data.length > 0 && (data[0].startTime !== undefined || data[0].timestamp !== undefined)) {
                 const text = data.map(d => d.text).join('\n');
-                window.loadSubtitlesFromAPI(text, 'srt', 'auto', {});
+                loadSubtitlesFromAPI(text, 'srt', 'auto', {});
             }
         }
         sendResponse({ success: true });
@@ -1464,32 +1477,32 @@ function bindDataActions() {
         const action = el.dataset.action;
         switch (action) {
             case 'toggle-theme':
-                el.addEventListener('click', () => { if (window.toggleTheme) window.toggleTheme(); });
+                el.addEventListener('click', () => { if (toggleTheme) toggleTheme(); });
                 break;
             case 'layout-top-bottom':
-                el.addEventListener('click', () => { if (window.setLayout) window.setLayout('top-bottom'); });
+                el.addEventListener('click', () => { if (setLayout) setLayout('top-bottom'); });
                 break;
             case 'layout-left-right':
-                el.addEventListener('click', () => { if (window.setLayout) window.setLayout('left-right'); });
+                el.addEventListener('click', () => { if (setLayout) setLayout('left-right'); });
                 break;
             case 'toggle-pip':
-                el.addEventListener('click', () => { if (window.toggleDocumentPiP) window.toggleDocumentPiP(); });
+                el.addEventListener('click', () => { if (toggleDocumentPiP) toggleDocumentPiP(); });
                 break;
             case 'toggle-drawer':
-                el.addEventListener('click', () => { if (window.toggleDrawer) window.toggleDrawer(false); });
+                el.addEventListener('click', () => { if (toggleDrawer) toggleDrawer(false); });
                 break;
             case 'toggle-fullscreen':
-                el.addEventListener('click', () => { if (window.toggleFullscreen) window.toggleFullscreen(); });
+                el.addEventListener('click', () => { if (toggleFullscreen) toggleFullscreen(); });
                 break;
             case 'toggle-chapter-filter':
-                el.addEventListener('click', () => { if (window.toggleChapterFilterMode) window.toggleChapterFilterMode(); });
+                el.addEventListener('click', () => { if (toggleChapterFilterMode) toggleChapterFilterMode(); });
                 break;
             case 'toggle-filter':
                 el.addEventListener('click', () => { if (window.toggleFilterSection) window.toggleFilterSection(); });
                 break;
             case 'switch-tab': {
                 const tab = el.dataset.tab;
-                el.addEventListener('click', () => { if (window.switchTab) window.switchTab(tab, el); });
+                el.addEventListener('click', () => { if (switchTab) switchTab(tab, el); });
                 break;
             }
             case 'toggle-focus': {
@@ -1853,7 +1866,7 @@ async function loadMusicSong(song) {
         if (audioUrl) {
             window._mediaUrlValue = audioUrl;
             // Load media
-            if (window.mediaEngine) {
+            if (mediaEngine) {
                 const sourceType = song.source === 'qq' ? LearningDB.SOURCE_TYPES.QQMUSIC
                     : song.source === 'kugou' ? LearningDB.SOURCE_TYPES.KUGOU
                     : LearningDB.SOURCE_TYPES.NETEASE;
@@ -1890,7 +1903,7 @@ async function loadMusicSong(song) {
             if (lyricData.transliteration) {
                 extras.ruby_content = lyricData.transliteration;
             }
-            await window.loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
+            await loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
 
             // 拼拼乐: 网易云缺逐字时，LRC 渲染完成后提示从其他平台获取逐字歌词
             if (_pendingCrossLyricSong) {
@@ -1966,12 +1979,12 @@ async function applyVerbatimLines(verbatimLines, translation) {
         applyTranslationContent(lines, translation);
     }
 
-    if (typeof window._setSubtitlesData === 'function') {
-        window._setSubtitlesData(lines);
+    if (typeof _setSubtitlesData === 'function') {
+        _setSubtitlesData(lines);
     }
     window.subtitlesData = lines;
-    if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
-    if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+    if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
+    if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
 }
 
 // ============================================================
@@ -2414,7 +2427,7 @@ function setupLoadButton() {
             const fileMedia = document.getElementById('file-media')?.files?.[0];
             if (fileMedia) {
                 const mediaUrl = URL.createObjectURL(fileMedia);
-                if (window.mediaEngine) {
+                if (mediaEngine) {
                     let sourceInfo = null;
                     try {
                         const fileHash = await LearningDB.computeFileHash(fileMedia);
@@ -2466,7 +2479,7 @@ function setupLoadButton() {
                         }
                     }
 
-                    if (rawUrl && window.mediaEngine) {
+                    if (rawUrl && mediaEngine) {
                         const sourceInfo = {
                             source_type: LearningDB.SOURCE_TYPES.OPENLIST,
                             source_id: LearningDB.makeSourceId(LearningDB.SOURCE_TYPES.OPENLIST, mediaPath),
@@ -2477,7 +2490,7 @@ function setupLoadButton() {
                     }
                 }
             } else if (_mediaUrlValue) {
-                if (window.mediaEngine) {
+                if (mediaEngine) {
                     const sourceInfo = {
                         source_type: LearningDB.SOURCE_TYPES.OPENLIST,
                         source_id: LearningDB.makeSourceId(LearningDB.SOURCE_TYPES.OPENLIST, _mediaUrlValue),
@@ -2546,10 +2559,10 @@ function setupLoadButton() {
                     if (f) extras[key] = await f.text();
                 }
 
-                await window.loadSubtitlesFromAPI(lrcContent, lrcFormat, language, extras);
+                await loadSubtitlesFromAPI(lrcContent, lrcFormat, language, extras);
 
                 // Persist parsed cues for future restore
-                const _sid = window.mediaEngine?._currentSourceId;
+                const _sid = mediaEngine?._currentSourceId;
                 if (_sid && window.subtitlesData?.length > 0) {
                     try {
                         await LearningDB.init();
@@ -2719,12 +2732,12 @@ function setupPlayerPopups() {
     // Speed slider
     const speedSlider = document.getElementById('speed-slider');
     const speedVal = document.getElementById('speed-val');
-    if (speedSlider && window.mediaEngine) {
+    if (speedSlider && mediaEngine) {
         speedSlider.addEventListener('input', () => {
             const speed = parseFloat(speedSlider.value);
             if (speedVal) speedVal.textContent = speed.toFixed(1) + 'x';
-            if (window.mediaEngine && window.mediaEngine.setPlaybackRate) {
-                window.mediaEngine.setPlaybackRate(speed);
+            if (mediaEngine && mediaEngine.setPlaybackRate) {
+                mediaEngine.setPlaybackRate(speed);
             }
         });
     }
@@ -2735,8 +2748,8 @@ function setupPlayerPopups() {
         resetSpeedBtn.addEventListener('click', () => {
             speedSlider.value = 1;
             if (speedVal) speedVal.textContent = '1.0x';
-            if (window.mediaEngine && window.mediaEngine.setPlaybackRate) {
-                window.mediaEngine.setPlaybackRate(1);
+            if (mediaEngine && mediaEngine.setPlaybackRate) {
+                mediaEngine.setPlaybackRate(1);
             }
         });
     }
@@ -2874,15 +2887,15 @@ async function initYouTubeMode() {
             },
         };
 
-        // Replace window.mediaEngine with YouTube engine
-        window.mediaEngine = ytMediaEngine;
+        // Replace mediaEngine with YouTube engine via setter (ESM live binding)
+        setMediaEngine(ytMediaEngine);
         // 标记 YouTube 模式，供 _detectMediaTypeForTooltip 识别
         document.body.classList.add('youtube-mode');
 
         // Apply migrated subtitle data
         window.subtitlesData = migratedState.subtitlesData;
-        if (typeof window._setSubtitlesData === 'function') {
-            window._setSubtitlesData(migratedState.subtitlesData);
+        if (typeof _setSubtitlesData === 'function') {
+            _setSubtitlesData(migratedState.subtitlesData);
         }
 
         // Hide welcome screen, show subtitles
@@ -2890,8 +2903,8 @@ async function initYouTubeMode() {
         if (welcomeScreen) welcomeScreen.style.display = 'none';
 
         // Render subtitles
-        if (typeof window._renderSubtitleCards === 'function') window._renderSubtitleCards();
-        if (typeof window._initAfterDataLoaded === 'function') window._initAfterDataLoaded();
+        if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
+        if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
 
         // Update title
         const mediaTitle = document.getElementById('media-title');
@@ -3097,8 +3110,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 currentLanguage: window.currentLanguage || 'ja',
                 videoId: window._ytVideoId || '',
                 videoTitle: document.getElementById('media-title')?.textContent || '',
-                ytTabId: window.mediaEngine?._tabId || null,
-                currentTime: window.mediaEngine?.getCurrentTime?.() || 0,
+                ytTabId: mediaEngine?._tabId || null,
+                currentTime: mediaEngine?.getCurrentTime?.() || 0,
                 translationSettings: window.translationSettings || {},
                 ccActive: document.body.classList.contains('cc-active') || false,
                 chaptersData: window.chaptersData || [],
@@ -3113,7 +3126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Open sidepanel
             try {
                 // Get the YouTube tab to open its sidepanel
-                const ytTabId = window.mediaEngine?._tabId;
+                const ytTabId = mediaEngine?._tabId;
                 if (ytTabId) {
                     await chrome.sidePanel.open({ tabId: ytTabId });
                 }

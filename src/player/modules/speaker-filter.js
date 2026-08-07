@@ -4,11 +4,12 @@ import { AppState } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Speaker Filter(5610-6035)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: shared/constants.js (filterState), media-engine.js (window.mediaEngine)
+// 依赖: shared/constants.js (filterState), media-engine.js (mediaEngine)
 // ============================================================
 
 import { filterState } from '../../shared/constants.js';
+import { mediaEngine } from './media-engine.js';
+import { toggleChapterFilter } from './search-outline.js';
 
 // DOMAIN: Speaker Filter (说话人筛选)
 // ============================================================
@@ -110,7 +111,7 @@ function toggleSpeakerFilter(speaker) {
     updateSpeakerVisibility();
 }
 
-function initSpeakerFilter() {
+export function initSpeakerFilter() {
     // 1. Extract speakers
     const speakers = new Set();
     AppState.subtitlesData.forEach(line => {
@@ -362,12 +363,12 @@ function updateSpeakerVisibility() {
 
                 // If in filter mode, toggle filter for this chapter
                 if (AppState.isChapterFilterMode) {
-                    window.toggleChapterFilter(index);
+                    toggleChapterFilter(index);
                 } else {
                     // Normal mode: seek to chapter
-                    if (window.mediaEngine) {
-                        window.mediaEngine.seekTo(timeSec);
-                        window.mediaEngine.play();
+                    if (mediaEngine) {
+                        mediaEngine.seekTo(timeSec);
+                        mediaEngine.play();
                     }
                 }
                 chapterPopup.classList.remove('show');
@@ -437,6 +438,4 @@ function updateSpeakerVisibility() {
 // Global Chapter Update Function
 // ============================================================
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.speakerFilterSkipTime 已在上方声明处挂载（对应原行 3078）
-window.initSpeakerFilter = initSpeakerFilter;
+

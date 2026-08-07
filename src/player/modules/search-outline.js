@@ -4,13 +4,18 @@ import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: generateOutline(3416-3644) + updateMediaUrlDisplay(3645-3919) + Search Logic(4232-4442) + Chapter(6036-6235)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: shared/state.js (_log), media-engine.js (window.mediaEngine), subtitle-render.js (window._renderSubtitleCards)
+// 依赖: shared/state.js (_log), media-engine.js (mediaEngine/setPlaybackRate/updateUI), subtitle-render.js (_renderSubtitleCards/repeatBtn/mediaUrlInput/mediaFileInput/importFileBtn/resetMediaBtn/saveDefaultMediaBtn)
 // ============================================================
 
+import { mediaEngine, setPlaybackRate, updateUI } from './media-engine.js';
+import { _renderSubtitleCards, mediaUrlInput, mediaFileInput, importFileBtn, resetMediaBtn, saveDefaultMediaBtn } from './subtitle-render.js';
+import { scrollToCard, toggleDrawer, switchTab, clearAllHighlights, updateMediaInfo } from './subtitle-navigate.js';
+import { toggleRepeatMode, initCards } from './card-management.js';
+import { subtitlesContainer, initApp } from './app-state.js';
 
 
-function generateOutline() {
+
+export function generateOutline() {
     const container = document.getElementById('outline-container');
     if (!container) return;
     container.innerHTML = '';
@@ -41,7 +46,7 @@ function generateOutline() {
             }
 
             // 1. Always scroll to card (Feedback)
-            window.scrollToCard(scrollIndex, true);
+            scrollToCard(scrollIndex, true);
 
             // Flash Highlight Effect
             if (AppState.cachedCards[scrollIndex]) {
@@ -57,12 +62,12 @@ function generateOutline() {
             }
 
             // 2. Play media if available
-            if (window.mediaEngine.hasMedia()) {
-                const duration = window.mediaEngine.getDuration();
+            if (mediaEngine.hasMedia()) {
+                const duration = mediaEngine.getDuration();
                 // Check valid duration
                 if (duration > 0) {
-                    window.mediaEngine.setCurrentTime(line.timestamp / 1000);
-                    window.mediaEngine.play();
+                    mediaEngine.setCurrentTime(line.timestamp / 1000);
+                    mediaEngine.play();
                 }
             }
         };
@@ -81,39 +86,40 @@ function generateOutline() {
 // Initialize Outline on Load
 // generateOutline(); // Moved to initApp
 
-
+// 媒体按钮事件监听（由 player.js 调用，避免循环依赖导致导入变量未就绪）
+export function initSearchOutline() {
 // 导入媒体文件按钮点击事件
-if (window.importFileBtn) {
-    window.importFileBtn.addEventListener("click", function () {
-        window.mediaFileInput.click();
+if (importFileBtn) {
+    importFileBtn.addEventListener("click", function () {
+        mediaFileInput.click();
     });
 }
 
 // 媒体文件选择事件
-if (window.mediaFileInput) {
-    window.mediaFileInput.addEventListener("change", function (e) {
+if (mediaFileInput) {
+    mediaFileInput.addEventListener("change", function (e) {
         const file = e.target.files[0];
         if (file) {
             // 释放旧的 Blob URL（避免内存泄漏）
-            if (window.mediaEngine.currentBlobUrl) {
-                URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
-                window.mediaEngine.currentBlobUrl = null;
+            if (mediaEngine.currentBlobUrl) {
+                URL.revokeObjectURL(mediaEngine.currentBlobUrl);
+                mediaEngine.currentBlobUrl = null;
                 _log("已释放旧的 Blob URL，内存已回收");
             }
             
             // 使用 Blob URL 替代 Base64（性能更好）
             const blobUrl = URL.createObjectURL(file);
-            window.mediaEngine.currentBlobUrl = blobUrl;
-            window.mediaEngine.loadMedia(blobUrl, file.name, file);
+            mediaEngine.currentBlobUrl = blobUrl;
+            mediaEngine.loadMedia(blobUrl, file.name, file);
         }
     });
 }
 
 // URL输入框回车键事件
-if (window.mediaUrlInput) {
-    window.mediaUrlInput.addEventListener("keypress", function (e) {
+if (mediaUrlInput) {
+    mediaUrlInput.addEventListener("keypress", function (e) {
         if (e.key === "Enter") {
-            let url = window.mediaUrlInput.value.trim();
+            let url = mediaUrlInput.value.trim();
             if (url) {
                 // 检测是否是YouTube链接
                 const isYouTube = /youtu\.be|youtube\.com/i.test(url);
@@ -124,15 +130,15 @@ if (window.mediaUrlInput) {
                 }
 
                 // URL导入时，没有file对象，第三个参数传递null
-                window.mediaEngine.loadMedia(url, url, null);
+                mediaEngine.loadMedia(url, url, null);
             }
         }
     });
 }
 
 // 刷新按钮点击事件 - 重置为默认媒体（不自动播放）
-if (window.resetMediaBtn) {
-    window.resetMediaBtn.addEventListener("click", function () {
+if (resetMediaBtn) {
+    resetMediaBtn.addEventListener("click", function () {
         const mediaInfoElement = document.getElementById("media-info");
         if (mediaInfoElement) {
             try {
@@ -145,14 +151,14 @@ if (window.resetMediaBtn) {
                     // 默认是导入的文件，需要用户重新导入
                     const fileName = localStorage.getItem('default_file_name') || '未知文件';
                     alert(`默认媒体已设置为 "${fileName}"。\n请重新导入该文件。`);
-                    window.mediaFileInput.click();
+                    mediaFileInput.click();
                 } else {
                     // 默认是原始文件
                     if (mediaInfo && mediaInfo.default_media_src) {
                         // 释放当前的 Blob URL
-                        if (window.mediaEngine.currentBlobUrl) {
-                            URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
-                            window.mediaEngine.currentBlobUrl = null;
+                        if (mediaEngine.currentBlobUrl) {
+                            URL.revokeObjectURL(mediaEngine.currentBlobUrl);
+                            mediaEngine.currentBlobUrl = null;
                             _log("刷新时释放 Blob URL");
                         }
                         
@@ -161,9 +167,9 @@ if (window.resetMediaBtn) {
                             titleNoExt = mediaInfo.subtitle_filename.replace(/\.[^/.]+$/, "");
                         }
                         _log('Resetting to default media:', mediaInfo.default_media_src);
-                        window.mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
-                        window.mediaUrlInput.value = "";
-                        window.mediaFileInput.value = "";
+                        mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
+                        mediaUrlInput.value = "";
+                        mediaFileInput.value = "";
                     }
                 }
             } catch (e) {
@@ -174,25 +180,25 @@ if (window.resetMediaBtn) {
 }
 
 // 覆盖按钮点击事件 - 将当前媒体保存为默认媒体
-if (window.saveDefaultMediaBtn) {
-    window.saveDefaultMediaBtn.addEventListener("click", function () {
-        if (!window.mediaEngine.currentUrl) {
+if (saveDefaultMediaBtn) {
+    saveDefaultMediaBtn.addEventListener("click", function () {
+        if (!mediaEngine.currentUrl) {
             alert("没有加载任何媒体！");
             return;
         }
 
         // 获取当前媒体文件名
         let filename = "媒体";
-        if (window.mediaEngine.currentFile && window.mediaEngine.currentFile.name) {
-            filename = window.mediaEngine.currentFile.name;
+        if (mediaEngine.currentFile && mediaEngine.currentFile.name) {
+            filename = mediaEngine.currentFile.name;
         } else {
             // 从URL中提取文件名
-            const urlParts = window.mediaEngine.currentUrl.split('/');
+            const urlParts = mediaEngine.currentUrl.split('/');
             const lastPart = urlParts[urlParts.length - 1];
             if (lastPart && lastPart.includes('.')) {
                 filename = lastPart;
             } else {
-                filename = window.mediaEngine.mediaTitle;
+                filename = mediaEngine.mediaTitle;
             }
         }
 
@@ -201,9 +207,9 @@ if (window.saveDefaultMediaBtn) {
         localStorage.setItem('default_file_name', filename);
         
         // 释放当前的 Blob URL（避免内存泄漏）
-        if (window.mediaEngine.currentBlobUrl) {
-            URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
-            window.mediaEngine.currentBlobUrl = null;
+        if (mediaEngine.currentBlobUrl) {
+            URL.revokeObjectURL(mediaEngine.currentBlobUrl);
+            mediaEngine.currentBlobUrl = null;
             _log("覆盖时释放 Blob URL");
         }
         
@@ -238,13 +244,15 @@ if (window.saveDefaultMediaBtn) {
     });
 }
 
-// 更新URL输入框显示
-function updateMediaUrlDisplay() {
-    if (!window.mediaUrlInput) return; // Guard clause
+} // end initSearchOutline
 
-    if (!window.mediaEngine.currentUrl) {
-        window.mediaUrlInput.value = "";
-        window.mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
+// 更新URL输入框显示
+export function updateMediaUrlDisplay() {
+    if (!mediaUrlInput) return; // Guard clause
+
+    if (!mediaEngine.currentUrl) {
+        mediaUrlInput.value = "";
+        mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
         return;
     }
 
@@ -253,10 +261,10 @@ function updateMediaUrlDisplay() {
     if (mediaInfoElement) {
         try {
             const mediaInfo = JSON.parse(mediaInfoElement.textContent);
-            if (mediaInfo.default_media_src && window.mediaEngine.currentUrl === mediaInfo.default_media_src) {
+            if (mediaInfo.default_media_src && mediaEngine.currentUrl === mediaInfo.default_media_src) {
                 // 是相对路径，只显示文件名
-                window.mediaUrlInput.value = mediaInfo.default_media_src;
-                window.mediaUrlInput.placeholder = "当前使用相对路径";
+                mediaUrlInput.value = mediaInfo.default_media_src;
+                mediaUrlInput.placeholder = "当前使用相对路径";
                 return;
             }
         } catch (e) {
@@ -271,13 +279,13 @@ function updateMediaUrlDisplay() {
     // For local files, currentUrl is blob:..., which isn't useful to show.
     // Let's check logic:
 
-    if (window.mediaEngine.currentUrl.startsWith('blob:')) {
-        if (window.mediaEngine.currentFile) {
-            window.mediaUrlInput.value = ""; // Don't show blob URL
-            window.mediaUrlInput.placeholder = "已加载本地文件: " + window.mediaEngine.currentFile.name;
+    if (mediaEngine.currentUrl.startsWith('blob:')) {
+        if (mediaEngine.currentFile) {
+            mediaUrlInput.value = ""; // Don't show blob URL
+            mediaUrlInput.placeholder = "已加载本地文件: " + mediaEngine.currentFile.name;
         }
     } else {
-        window.mediaUrlInput.value = window.mediaEngine.currentUrl;
+        mediaUrlInput.value = mediaEngine.currentUrl;
     }
 }
 
@@ -290,7 +298,7 @@ const speedVal = document.getElementById('speed-val');
 if (speedSlider) {
     speedSlider.addEventListener('input', function () {
         const val = parseFloat(this.value);
-        typeof window.setPlaybackRate === 'function' && window.setPlaybackRate(val);
+        typeof setPlaybackRate === 'function' && setPlaybackRate(val);
         // Update value display
         if (speedVal) {
             speedVal.textContent = val.toFixed(1) + 'x';
@@ -305,7 +313,7 @@ if (resetSpeedBtn) {
         e.stopPropagation(); // Prevent popup from closing
         if (speedSlider) {
             speedSlider.value = 1.0;
-            typeof window.setPlaybackRate === 'function' && window.setPlaybackRate(1.0);
+            typeof setPlaybackRate === 'function' && setPlaybackRate(1.0);
             if (speedVal) {
                 speedVal.textContent = '1.0x';
             }
@@ -363,7 +371,7 @@ if (resetFontSizeBtn) {
 // --- Display Settings Logic (Checkboxes) ---
 
 // Helper to sync classes to PiP window
-const syncPiPBodyClasses = () => {
+export const syncPiPBodyClasses = () => {
     if (window.pipWindowLocal && window.pipWindowLocal.document) {
         const classes = [
             'hide-ruby', 'hide-translation', 'hide-notes',
@@ -510,8 +518,9 @@ if (resetStyleBtn) {
 }
 
 // 开启/关闭复读模式按钮点击事件
-window.repeatBtn.addEventListener("click", function () {
-    window.toggleRepeatMode();
+const _repeatBtn = document.getElementById('repeat-btn');
+if (_repeatBtn) _repeatBtn.addEventListener("click", function () {
+    toggleRepeatMode();
 });
 
 
@@ -625,7 +634,7 @@ if (studySearchInput) {
 }
 
 // 应用搜索过滤
-function applySearchFilter(container, query, matchIndices = null) {
+export function applySearchFilter(container, query, matchIndices = null) {
     const items = container.querySelectorAll('.outline-item');
     
     // 记录已经显示过的行号（避免同一行显示多个不同的词汇）
@@ -692,7 +701,7 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
 
         // 1. Open Drawer if closed
-        window.toggleDrawer(true);
+        toggleDrawer(true);
 
         // 2. Check active tab
         const studyTabBtn = document.querySelector('.tab-btn[onclick*="study"]');
@@ -704,7 +713,7 @@ document.addEventListener('keydown', (e) => {
             // Switch to Outline Tab if not active (default behavior)
             const outlineTabBtn = document.querySelector('.tab-btn[onclick*="outline"]');
             if (outlineTabBtn && !outlineTabBtn.classList.contains('active')) {
-                window.switchTab('outline', outlineTabBtn);
+                switchTab('outline', outlineTabBtn);
             }
             window.toggleSearchBox('outline');
         }
@@ -716,20 +725,12 @@ document.addEventListener('keydown', (e) => {
 
 // --- JLPT / Study Tab Logic ---
 
-// Tooltip Logic
-const tooltip = document.createElement('div');
-tooltip.className = 'vocab-tooltip';
-document.body.appendChild(tooltip);
-
-// Tooltip 交互状态
-let _tooltipVocabData = null; // 当前 tooltip 对应的词汇数据
-let _tooltipHideTimer = null; // 延迟隐藏定时器
 
 // ============================================================
 
 // DOMAIN: Chapter (章节)
 // ============================================================
-window.updateChapterStatus = function (currentTime) {
+export function updateChapterStatus(currentTime) {
     if (!AppState.chaptersData || AppState.chaptersData.length === 0) return;
 
     // Find current chapter
@@ -784,7 +785,7 @@ window.updateChapterStatus = function (currentTime) {
 // --- Chapter Filter Functions ---
 
 // Toggle chapter filter mode
-window.toggleChapterFilterMode = function() {
+export function toggleChapterFilterMode() {
     AppState.isChapterFilterMode = !AppState.isChapterFilterMode;
 
     const filterModeBtn = document.getElementById('chapter-filter-mode-btn');
@@ -803,11 +804,11 @@ window.toggleChapterFilterMode = function() {
         AppState.chapterEndTime = 0;
         
         // Clear all highlights before re-rendering
-        window.clearAllHighlights();
+        clearAllHighlights();
         
-        if (typeof window.initCards === 'function') window.initCards();
-        typeof window.updateUI === 'function' && window.updateUI();
-        window.updateMediaInfo();
+        if (typeof initCards === 'function') initCards();
+        typeof updateUI === 'function' && updateUI();
+        updateMediaInfo();
 
         // Optionally: Seek back to chapter start or keep current position
         // Keeping current position is usually better for UX
@@ -815,7 +816,7 @@ window.toggleChapterFilterMode = function() {
 };
 
 // Toggle filter for a specific chapter
-window.toggleChapterFilter = function(chapterIndex) {
+export function toggleChapterFilter(chapterIndex) {
     // If clicking the already filtered chapter, cancel filter
     if (AppState.filteredChapterIndex === chapterIndex) {
         AppState.filteredChapterIndex = -1;
@@ -823,11 +824,11 @@ window.toggleChapterFilter = function(chapterIndex) {
         AppState.chapterEndTime = 0;
         
         // Clear all highlights before re-rendering
-        window.clearAllHighlights();
+        clearAllHighlights();
         
-        if (typeof window.initCards === 'function') window.initCards();
-        typeof window.updateUI === 'function' && window.updateUI();
-        window.updateMediaInfo();
+        if (typeof initCards === 'function') initCards();
+        typeof updateUI === 'function' && updateUI();
+        updateMediaInfo();
         return;
     }
 
@@ -837,22 +838,22 @@ window.toggleChapterFilter = function(chapterIndex) {
     AppState.chapterEndTime = AppState.chaptersData[chapterIndex].endTime;
 
     // Seek to chapter start when entering filter mode
-    if (window.mediaEngine && window.mediaEngine.hasMedia()) {
-        window.mediaEngine.seekTo(AppState.chapterStartTime);
+    if (mediaEngine && mediaEngine.hasMedia()) {
+        mediaEngine.seekTo(AppState.chapterStartTime);
     }
 
     // Clear all highlights before re-rendering
-    window.clearAllHighlights();
+    clearAllHighlights();
 
     // Re-render cards and UI
-    if (typeof window.initCards === 'function') window.initCards();
-    typeof window.updateUI === 'function' && window.updateUI();
-    window.updateMediaInfo();
+    if (typeof initCards === 'function') initCards();
+    typeof updateUI === 'function' && updateUI();
+    updateMediaInfo();
 
     // Reset scroll position to top after filtering
-    if (window.subtitlesContainer) {
+    if (subtitlesContainer) {
         AppState.ignoreNextScroll = true;
-        window.subtitlesContainer.scrollTo({
+        subtitlesContainer.scrollTo({
             top: 0,
             behavior: 'auto'  // Use auto instead of smooth for instant feedback
         });
@@ -863,14 +864,14 @@ window.toggleChapterFilter = function(chapterIndex) {
 };
 
 // Map global time to filtered progress percentage
-window.mapGlobalToFilteredProgress = function(globalTime) {
+export function mapGlobalToFilteredProgress(globalTime) {
     if (AppState.filteredChapterIndex === -1) {
-        const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 1;
+        const duration = mediaEngine ? mediaEngine.getDuration() : 1;
         return (globalTime / duration) * 100;
     } else {
         // Add safety checks
         if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {
-            const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 1;
+            const duration = mediaEngine ? mediaEngine.getDuration() : 1;
             return (globalTime / duration) * 100;
         }
 
@@ -885,17 +886,17 @@ window.mapGlobalToFilteredProgress = function(globalTime) {
 };
 
 // Map filtered progress percentage to global time
-window.mapFilteredToGlobalTime = function(percent) {
+export function mapFilteredToGlobalTime(percent) {
     percent = parseFloat(percent);
     if (isNaN(percent)) return 0;
 
     if (AppState.filteredChapterIndex === -1) {
-        const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
+        const duration = mediaEngine ? mediaEngine.getDuration() : 0;
         return (percent / 100) * duration;
     } else {
         // Add safety checks
         if (!AppState.chapterEndTime || AppState.chapterEndTime <= AppState.chapterStartTime) {
-            const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
+            const duration = mediaEngine ? mediaEngine.getDuration() : 0;
             return (percent / 100) * duration;
         }
 
@@ -907,31 +908,21 @@ window.mapFilteredToGlobalTime = function(percent) {
 };
 
 // Check if a card is in the filtered chapter
-window.isInFilteredChapter = function(cardStartTime, cardEndTime) {
+export function isInFilteredChapter(cardStartTime, cardEndTime) {
     if (AppState.filteredChapterIndex === -1) return true;
     // Check if card time segment overlaps with chapter time segment
     return cardStartTime < AppState.chapterEndTime && cardEndTime > AppState.chapterStartTime;
 };
 
-if (typeof window.initApp === 'function') window.initApp();
+// initApp() 由 player.js 入口调用（避免循环依赖导致模块求值时 initApp 未就绪）
 
 // 页面关闭时清理 Blob URL（避免内存泄漏）
 window.addEventListener('beforeunload', function() {
-    if (window.mediaEngine && window.mediaEngine.currentBlobUrl) {
-        URL.revokeObjectURL(window.mediaEngine.currentBlobUrl);
-        window.mediaEngine.currentBlobUrl = null;
+    if (mediaEngine && mediaEngine.currentBlobUrl) {
+        URL.revokeObjectURL(mediaEngine.currentBlobUrl);
+        mediaEngine.currentBlobUrl = null;
         _log('页面关闭时释放 Blob URL');
     }
 });
 
 
-window.applySearchFilter = applySearchFilter;
-
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.applySearchFilter / window.escapeRegExp / window.updateChapterStatus / window.toggleChapterFilterMode / window.toggleChapterFilter / window.mapGlobalToFilteredProgress / window.mapFilteredToGlobalTime / window.isInFilteredChapter 已在上方声明处2
-window.generateOutline = generateOutline;
-window.updateMediaUrlDisplay = updateMediaUrlDisplay;
-window.syncPiPBodyClasses = syncPiPBodyClasses;
-window.tooltip = tooltip;
-Object.defineProperty(window, '_tooltipVocabData', { get: () => _tooltipVocabData, set: v => { _tooltipVocabData = v; }, configurable: true });
-Object.defineProperty(window, '_tooltipHideTimer', { get: () => _tooltipHideTimer, set: v => { _tooltipHideTimer = v; }, configurable: true });

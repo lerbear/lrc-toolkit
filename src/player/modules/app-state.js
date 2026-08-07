@@ -4,15 +4,16 @@ import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: State/Data(178-183) + Display Settings(184-187) + Speaker Filter 声明(188-195) + Focus/Repeat(196-200) + Scroll(201-209) + Layout(210-277) + App Init(1299-1352) + setLayout(4815-4854)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: shared/constants.js (BATCH_SIZE 等常量)
+// 依赖: shared/constants.js (BATCH_SIZE 等常量), subtitle-render.js (_initAfterDataLoaded/mediaUrlInput), media-engine.js (mediaEngine)
 // ============================================================
 
 import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../shared/constants.js';
+import { _initAfterDataLoaded, mediaUrlInput } from './subtitle-render.js';
+import { mediaEngine } from './media-engine.js';
 
 
-var isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
-window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesContainer），通过 window 挂载
+let isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
+export let subtitlesContainer = null; // 跨模块共享，单点初始化由 initApp() 赋值
 
 // ============================================================
 // DOMAIN: State / Data (状态 / 数据)
@@ -37,8 +38,8 @@ window.subtitlesContainer = null; // 跨模块共享（原行 10 let subtitlesCo
 // ============================================================
 // DOMAIN: Layout (布局)
 // ============================================================
-const stageElement = document.getElementById('stage');
-const resizeHandle = document.getElementById('resize-handle');
+export const stageElement = document.getElementById('stage');
+export const resizeHandle = document.getElementById('resize-handle');
 
 if (resizeHandle) {
     resizeHandle.addEventListener('mousedown', function (e) {
@@ -82,7 +83,7 @@ if (resizeHandle) {
 
 
 // Helper to update resize handle visibility
-function updateResizeHandleVisibility() {
+export function updateResizeHandleVisibility() {
     const stage = document.getElementById('stage');
     const handle = document.getElementById('resize-handle');
     if (!stage || !handle) return;
@@ -104,20 +105,20 @@ function updateResizeHandleVisibility() {
 // ============================================================
 // DOMAIN: App Init (应用初始化)
 // ============================================================
-function initApp() {
-    window.subtitlesContainer = document.getElementById("subtitles-container");
+export function initApp() {
+    subtitlesContainer = document.getElementById("subtitles-container");
 
-    
+
 
     const subtitlesDataElement = document.getElementById("subtitles-data");
     if (subtitlesDataElement) {
         try {
             AppState.subtitlesData = JSON.parse(subtitlesDataElement.textContent);
         } catch (e) {
-            window.subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 字幕数据解析失败: ${e.message}</div>`;
+            subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 字幕数据解析失败: ${e.message}</div>`;
             return;
         }
-        window._initAfterDataLoaded();
+        _initAfterDataLoaded();
     }
 
     const mediaInfoElement = document.getElementById("media-info");
@@ -133,11 +134,11 @@ function initApp() {
             }
             if (mediaInfo && mediaInfo.default_media_src) {
                 _log('Auto-loading default media:', mediaInfo.default_media_src);
-                window.mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
+                mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
             } else {
-                if (window.mediaUrlInput) {
-                    window.mediaUrlInput.value = "";
-                    window.mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
+                if (mediaUrlInput) {
+                    mediaUrlInput.value = "";
+                    mediaUrlInput.placeholder = "输入媒体URL（按回车导入）";
                 }
             }
         } catch (e) {
@@ -156,7 +157,7 @@ function initApp() {
 }
 
 // === 布局切换逻辑 ===
-function setLayout(mode) {
+export function setLayout(mode) {
     const body = document.body;
     const stage = document.getElementById('stage');
 
@@ -181,20 +182,3 @@ function setLayout(mode) {
     _log(`布局已切换为: ${mode}`);
 }
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// 跨模块共享的 const 变量挂载到 window，供其他子模块通过裸变量（浏览器全局变量）访问
-window.BATCH_SIZE = BATCH_SIZE;
-window.MAX_CARDS = MAX_CARDS;
-window.filterState = filterState;
-window.COLOR_PALETTE = COLOR_PALETTE;
-window.focusState = focusState;
-window.SCROLL_LOCK_TIME = SCROLL_LOCK_TIME;
-window.SCROLL_THROTTLE = SCROLL_THROTTLE;
-window.TIMING = TIMING;
-window.RERENDER_COOLDOWN = RERENDER_COOLDOWN;
-window.stageElement = stageElement;
-window.resizeHandle = resizeHandle;
-window.posColors = posColors;
-window.updateResizeHandleVisibility = updateResizeHandleVisibility;
-window.initApp = initApp;
-window.setLayout = setLayout;

@@ -1,21 +1,26 @@
 import { AppState, _log } from '../../shared/state.js';
+import { formatTime } from '../../shared/utils.js';
 // ============================================================
 // media-engine.js — 播放引擎核心
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Player/Media(278-281) + YouTube API(282-346) + MediaEngine(347-711) + Player Controls(712-862) + 音量UI(866-896) + PiP设置(900-1271)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
 // 依赖: shared/state.js (_log), wordbook.js (window.Wordbook)
 // ============================================================
 
+import { renderCCOverlay, updateCCOverlayContent } from './cc-overlay.js';
+import { updateMediaInfo, handleMediaEnded, updateSubtitleHighlight } from './subtitle-navigate.js';
+import { updateResizeHandleVisibility } from './app-state.js';
+import { updateMediaUrlDisplay, updateChapterStatus, mapFilteredToGlobalTime, mapGlobalToFilteredProgress } from './search-outline.js';
 
 
-var youtubeApiLoaded = false;
-var youtubeApiCallbacks = [];
-var ignoreSidebarScroll = false;
-var userScrollingSidebar = false;
-var isMutedByMask = false;
-var lastVolume = 1.0;
+
+let youtubeApiLoaded = false;
+let youtubeApiCallbacks = [];
+let ignoreSidebarScroll = false;
+let userScrollingSidebar = false;
+let isMutedByMask = false;
+let lastVolume = 1.0;
 
 // DOMAIN: Player / Media (播放器 / 媒体)
 // ============================================================
@@ -65,7 +70,7 @@ function getYouTubeID(url) {
 }
 
 // --- 升级版多态媒体引擎 ---
-function setupSidebarScrollListeners() {
+export function setupSidebarScrollListeners() {
     const dp = document.getElementById('drawer-panel');
     if (dp) {
         dp.addEventListener('scroll', () => {
@@ -88,7 +93,7 @@ function setupSidebarScrollListeners() {
 // ============================================================
 // DOMAIN: MediaEngine (多态媒体引擎 - Native + YouTube)
 // ============================================================
-const mediaEngine = {
+export let mediaEngine = {
     type: 'none', // 'native' 或 'youtube'
     nativeEl: null,
     ytPlayer: null,
@@ -112,7 +117,7 @@ const mediaEngine = {
 
         const stage = document.getElementById('stage');
         stage.innerHTML = ''; // 清空舞台
-        if (typeof window.renderCCOverlay === 'function') window.renderCCOverlay(); // Re-render CC Overlay logic structure
+        if (typeof renderCCOverlay === 'function') renderCCOverlay(); // Re-render CC Overlay logic structure
         stage.classList.remove('no-media');
 
         const ytId = getYouTubeID(url);
@@ -147,7 +152,7 @@ const mediaEngine = {
                     events: {
                         'onReady': (event) => {
                             this._duration = event.target.getDuration();
-                            window.updateMediaInfo();
+                            updateMediaInfo();
                             this.setVolume(this._volume);
                             // 根据参数决定是否自动播放
                             if (autoplay) {
@@ -168,7 +173,7 @@ const mediaEngine = {
                                 this._paused = true;
                                 this.stopYTPolling();
                                 updatePlayState();
-                                window.handleMediaEnded();
+                                handleMediaEnded();
                             }
                         }
                     }
@@ -191,7 +196,7 @@ const mediaEngine = {
                 stage.classList.remove('has-video');
                 stage.classList.add('audio-mode');
                 // stage.style.display = 'none';
-                typeof window.updateResizeHandleVisibility === 'function' && window.updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             } else {
                 mediaEl = document.createElement('video');
                 mediaEl.style.width = '100%';
@@ -200,7 +205,7 @@ const mediaEngine = {
                 mediaEl.controls = true; // 使用自定义控件
                 stage.classList.add('has-video');
                 stage.style.display = '';
-                typeof window.updateResizeHandleVisibility === 'function' && window.updateResizeHandleVisibility();
+                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
             }
 
             mediaEl.src = url;
@@ -224,7 +229,7 @@ const mediaEngine = {
         }
 
         // 更新URL输入框显示
-        if (typeof window.updateMediaUrlDisplay === 'function') window.updateMediaUrlDisplay();
+        if (typeof updateMediaUrlDisplay === 'function') updateMediaUrlDisplay();
     },
 
     setupNativeListeners: function () {
@@ -240,7 +245,7 @@ const mediaEngine = {
                 } else {
                     this._duration = el.duration;
                 }
-                window.updateMediaInfo();
+                updateMediaInfo();
                 _log('Loaded metadata - duration:', this._duration);
             }, 100);
             el.volume = this._volume;
@@ -253,16 +258,16 @@ const mediaEngine = {
             } else {
                 this._duration = el.duration;
             }
-            window.updateMediaInfo();
+            updateMediaInfo();
             _log('Duration changed:', this._duration);
         });
 
         el.addEventListener('timeupdate', () => {
             this._paused = el.paused;
             updateUI();
-            window.updateSubtitleHighlight();
-            if (typeof window.updateCCOverlayContent === 'function') window.updateCCOverlayContent(el.currentTime);
-            if (typeof window.updateChapterStatus === 'function') window.updateChapterStatus(el.currentTime);
+            updateSubtitleHighlight();
+            if (typeof updateCCOverlayContent === 'function') updateCCOverlayContent(el.currentTime);
+            if (typeof updateChapterStatus === 'function') updateChapterStatus(el.currentTime);
         });
 
         el.addEventListener('play', () => {
@@ -275,7 +280,7 @@ const mediaEngine = {
             updatePlayState();
         });
 
-        el.addEventListener('ended', window.handleMediaEnded);
+        el.addEventListener('ended', handleMediaEnded);
     },
 
     startYTPolling: function () {
@@ -283,9 +288,9 @@ const mediaEngine = {
         this.ytTimer = setInterval(() => {
             if (this.ytPlayer && this.ytPlayer.getCurrentTime) {
                 updateUI();
-                window.updateSubtitleHighlight();
-                if (typeof window.updateCCOverlayContent === 'function') window.updateCCOverlayContent(this.ytPlayer.getCurrentTime());
-                if (typeof window.updateChapterStatus === 'function') window.updateChapterStatus(this.ytPlayer.getCurrentTime());
+                updateSubtitleHighlight();
+                if (typeof updateCCOverlayContent === 'function') updateCCOverlayContent(this.ytPlayer.getCurrentTime());
+                if (typeof updateChapterStatus === 'function') updateChapterStatus(this.ytPlayer.getCurrentTime());
             }
         }, 50); // 20Hz polling - 提高频率以改善字幕同步精度
     },
@@ -311,7 +316,7 @@ const mediaEngine = {
         stage.innerHTML = '';
         stage.style.height = ''; // Clear resizing
         stage.classList.remove('has-video', 'no-media', 'audio-mode'); // Reset classes
-        typeof window.updateResizeHandleVisibility === 'function' && window.updateResizeHandleVisibility();
+        typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
         this.type = 'none';
         this._paused = true;
         this._duration = 0;
@@ -446,14 +451,15 @@ const mediaEngine = {
     }
 };
 
-// Expose globally
-window.mediaEngine = mediaEngine;
+export function setMediaEngine(engine) {
+    mediaEngine = engine;
+}
 
 // Playback Rate Control
 // ============================================================
 // DOMAIN: Player Controls (播放器控件)
 // ============================================================
-window.setPlaybackRate = function (rate) {
+export function setPlaybackRate(rate) {
     mediaEngine.setPlaybackRate(rate);
 
     // Update UI
@@ -489,9 +495,9 @@ if (seekBar) {
             const duration = mediaEngine.getDuration();
             if (duration > 0) {
                 // Use mapped time if in filter mode
-                const time = window.mapFilteredToGlobalTime(this.value);
+                const time = mapFilteredToGlobalTime(this.value);
                 mediaEngine.setCurrentTime(time);
-                if (currentTimeEl) currentTimeEl.textContent = window.formatTime(time);
+                if (currentTimeEl) currentTimeEl.textContent = formatTime(time);
                 updateSliderBackground(this.value);
     
                 // 进度条跳转时，重置自动滚动状态
@@ -500,15 +506,16 @@ if (seekBar) {
                 if (AppState.scrollTimeout) clearTimeout(AppState.scrollTimeout);
     
                 // Point 4: 立即更新 lastActiveLineIndex，以便聚焦按钮能找到正确的词汇
-                window.updateSubtitleHighlight();
+                updateSubtitleHighlight();
             }
         }
     });}
 
-function updateUI() {
+export function updateUI() {
     if (!mediaEngine.hasMedia()) return;
     const duration = mediaEngine.getDuration();
     if (!duration) return;
+
 
     const currentTime = mediaEngine.getCurrentTime();
 
@@ -523,14 +530,14 @@ function updateUI() {
     }
 
     // Use mapped progress if in filter mode
-    const percent = window.mapGlobalToFilteredProgress(currentTime);
+    const percent = mapGlobalToFilteredProgress(currentTime);
 
     if (seekBar) {
         // Check if user is dragging? (implied safe based on prev code)
         seekBar.value = percent;
         updateSliderBackground(percent);
     }
-    if (currentTimeEl) currentTimeEl.textContent = window.formatTime(currentTime);
+    if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
 }
 
 // 更新播放按钮图标
@@ -561,10 +568,10 @@ function updateSliderBackground(value) {
 const stage = document.getElementById("stage");
 
 // --- 音量控制逻辑 ---
-const volumeSlider = document.getElementById('volume-slider');
-const muteBtn = document.getElementById('mute-btn');
+export const volumeSlider = document.getElementById('volume-slider');
+export const muteBtn = document.getElementById('mute-btn');
 const volumeIcon = document.getElementById('volume-icon');
-function updateVolumeIcon(volume, muted) {
+export function updateVolumeIcon(volume, muted) {
     if (!volumeIcon) return;
 
     if (muted || volume === 0) {
@@ -635,7 +642,7 @@ if (muteBtn) {
     });
 }
 
-function initPiPSettings() {
+export function initPiPSettings() {
     const pipBgColorInput = document.getElementById('pip-bg-color');
     const pipBgColorVal = document.getElementById('pip-bg-color-val');
     const pipFontSizeValue = document.getElementById('pip-font-size-value');
@@ -1008,15 +1015,4 @@ function initPiPSettings() {
     }
 }
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.mediaEngine / window.setPlaybackRate 已在上方声明处挂载（对应原行 708/714）
-window.updateUI = updateUI;
-window.updateVolumeIcon = updateVolumeIcon;
-window.setupSidebarScrollListeners = setupSidebarScrollListeners;
-window.initPiPSettings = initPiPSettings;
-window.volumeSlider = volumeSlider;
-window.muteBtn = muteBtn;
-Object.defineProperty(window, 'ignoreSidebarScroll', { get: () => ignoreSidebarScroll, set: v => { ignoreSidebarScroll = v; }, configurable: true });
-Object.defineProperty(window, 'userScrollingSidebar', { get: () => userScrollingSidebar, set: v => { userScrollingSidebar = v; }, configurable: true });
-Object.defineProperty(window, 'isMutedByMask', { get: () => isMutedByMask, set: v => { isMutedByMask = v; }, configurable: true });
-Object.defineProperty(window, 'lastVolume', { get: () => lastVolume, set: v => { lastVolume = v; }, configurable: true });
+

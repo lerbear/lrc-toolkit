@@ -4,36 +4,42 @@ import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Lazy Loading/Card Management(2074-2795)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppState 裸变量), subtitle-render.js (window._renderSubtitleCards), shared/utils.js (formatTime)
+// 依赖: state.js (AppState 裸变量), subtitle-render.js (_renderSubtitleCards/drawerPanel/repeatBtn), shared/utils.js (formatTime), media-engine.js (mediaEngine), app-state.js (subtitlesContainer)
 // ============================================================
 
 import { formatTime } from '../../shared/utils.js';
 import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME, posColors } from '../../shared/constants.js';
+import { _renderSubtitleCards, drawerPanel, repeatBtn, toggleEditMode } from './subtitle-render.js';
+import { mediaEngine } from './media-engine.js';
+import { subtitlesContainer } from './app-state.js';
+import { showTooltip, hideTooltip, highlightSameWords } from './tooltip-bookmark.js';
+import { isInFilteredChapter } from './search-outline.js';
+import { scrollToCard } from './subtitle-navigate.js';
+
+let allOriginalCards = null;
 
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
 // ============================================================
-function initCards() {
-    window.subtitlesContainer = document.getElementById('subtitles-container');
-    if (!window.subtitlesContainer) {
+export function initCards() {
+    if (!subtitlesContainer) {
         return;
     }
 
-    let allCards = Array.from(window.subtitlesContainer.querySelectorAll(".subtitle-card"));
+    let allCards = Array.from(subtitlesContainer.querySelectorAll(".subtitle-card"));
 
     // Store the original unfiltered cards for reference (only store once)
-    if (!window.allOriginalCards) {
-        window.allOriginalCards = allCards;
+    if (!allOriginalCards) {
+        allOriginalCards = allCards;
     } else {
         // Use the stored original cards for filtering
-        allCards = window.allOriginalCards;
+        allCards = allOriginalCards;
     }
 
     // Filter cards if in chapter filter mode
     if (AppState.filteredChapterIndex >= 0 && allCards.length > 0) {
         // Use the stored original allCards array for end time calculation
-        const originalAllCards = window.allOriginalCards;
+        const originalAllCards = allOriginalCards;
 
         allCards = originalAllCards.filter((card, originalIndex) => {
             // Get card start time (in seconds)
@@ -45,12 +51,12 @@ function initCards() {
                 cardEndTime = parseInt(originalAllCards[originalIndex + 1].getAttribute('data-timestamp')) / 1000;
             } else {
                 // Last card: use chapter end time or total duration
-                const duration = window.mediaEngine ? window.mediaEngine.getDuration() : 0;
+                const duration = mediaEngine ? mediaEngine.getDuration() : 0;
                 cardEndTime = AppState.chapterEndTime > 0 ? AppState.chapterEndTime : duration;
             }
 
             // Check if card overlaps with filtered chapter
-            return window.isInFilteredChapter(cardStartTime, cardEndTime);
+            return isInFilteredChapter(cardStartTime, cardEndTime);
         });
     }
 
@@ -76,7 +82,7 @@ function initCards() {
     // 3. Clear Container for Progressive Rendering
     if (AppState.allCardElements.length > 0) {
         // Keep the container height for a moment? No, we want to rebuild.
-        window.subtitlesContainer.innerHTML = '';
+        subtitlesContainer.innerHTML = '';
         AppState.renderedEndIndex = 0;
 
         // 4. Initial Render
@@ -104,11 +110,11 @@ function renderNextBatch() {
     if (AppState.scrollSentinel) AppState.scrollSentinel.remove();
 
     // Append new items
-    window.subtitlesContainer.appendChild(fragment);
+    subtitlesContainer.appendChild(fragment);
 
     // DOM回收：只在元素数量远超过MAX_CARDS时才回收
     // 并且确保不会删除当前播放的卡片
-    const currentCards = window.subtitlesContainer.querySelectorAll('.subtitle-card');
+    const currentCards = subtitlesContainer.querySelectorAll('.subtitle-card');
     if (currentCards.length > MAX_CARDS + 50) {
         const toRemove = currentCards.length - MAX_CARDS;
         let removedCount = 0;
@@ -130,7 +136,7 @@ function renderNextBatch() {
         AppState.scrollSentinel.className = 'scroll-sentinel';
         AppState.scrollSentinel.style.height = '20px'; // Give it some height to hit intersection
         AppState.scrollSentinel.style.width = '100%';
-        window.subtitlesContainer.appendChild(AppState.scrollSentinel);
+        subtitlesContainer.appendChild(AppState.scrollSentinel);
 
         if (AppState.observer) AppState.observer.observe(AppState.scrollSentinel);
     }
@@ -148,7 +154,7 @@ function setupIntersectionObserver() {
             }
         });
     }, {
-        root: window.subtitlesContainer,
+        root: subtitlesContainer,
         rootMargin: '400px' // Preload well in advance
     });
 
@@ -168,7 +174,7 @@ function renderUntilIndex(index) {
 
 
 // Initialize Subtitles (Event Delegation)
-function initSubtitles() {
+export function initSubtitles() {
     initCards(); // Cache cards array
 
     const container = document.getElementById('subtitles-container');
@@ -196,14 +202,14 @@ function initSubtitles() {
             if (AppState.isRepeatMode) {
                 const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
                     AppState.subtitlesData[lineIndex + 1].timestamp :
-                    (window.mediaEngine.getDuration() || 0) * 1000;
+                    (mediaEngine.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (window.mediaEngine && window.mediaEngine.hasMedia()) {
-                    window.mediaEngine.setCurrentTime(timestamp / 1000);
-                    window.mediaEngine.play();
+                if (mediaEngine && mediaEngine.hasMedia()) {
+                    mediaEngine.setCurrentTime(timestamp / 1000);
+                    mediaEngine.play();
                 }
             }
             return;
@@ -222,7 +228,7 @@ function initSubtitles() {
             if (AppState.isRepeatMode) {
                 const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
                     AppState.subtitlesData[lineIndex + 1].timestamp :
-                    (window.mediaEngine.getDuration() || 0) * 1000;
+                    (mediaEngine.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
                 // Check if this card's speaker is filtered out
@@ -269,8 +275,8 @@ function initSubtitles() {
                             if (AppState.filterState.selectedSpeakers.has(nextSpk)) {
                                 // Found visible card in cachedCards
                                 _log(`[说话人筛选] 跳过被筛选的卡片，跳转到cachedCards索引 ${nextCardIndex}`);
-                                window.mediaEngine.setCurrentTime(nextCardTime / 1000);
-                                window.mediaEngine.play();
+                                mediaEngine.setCurrentTime(nextCardTime / 1000);
+                                mediaEngine.play();
                                 return;
                             }
                         }
@@ -313,10 +319,10 @@ function initSubtitles() {
                     }
                 }
 
-                window.scrollToCard(scrollIndex, true);
-                if (window.mediaEngine && window.mediaEngine.hasMedia()) {
-                    window.mediaEngine.setCurrentTime(timestamp / 1000);
-                    window.mediaEngine.play();
+                scrollToCard(scrollIndex, true);
+                if (mediaEngine && mediaEngine.hasMedia()) {
+                    mediaEngine.setCurrentTime(timestamp / 1000);
+                    mediaEngine.play();
                 }
             }
         }
@@ -326,16 +332,16 @@ function initSubtitles() {
     container.addEventListener('mouseover', function (e) {
         const vocabEl = e.target.closest('.ai-vocab');
         if (vocabEl) {
-            window.showTooltip(vocabEl);
-            window.highlightSameWords(vocabEl, true);
+            showTooltip(vocabEl);
+            highlightSameWords(vocabEl, true);
         }
     });
 
     container.addEventListener('mouseout', function (e) {
         const vocabEl = e.target.closest('.ai-vocab');
         if (vocabEl) {
-            window.hideTooltip();
-            window.highlightSameWords(vocabEl, false);
+            hideTooltip();
+            highlightSameWords(vocabEl, false);
         }
     });
 
@@ -343,7 +349,7 @@ function initSubtitles() {
     container.addEventListener('dblclick', function (e) {
         const cardEl = e.target.closest('.subtitle-card');
         if (cardEl) {
-            window.toggleEditMode(cardEl);
+            toggleEditMode(cardEl);
         }
     });
 
@@ -365,7 +371,7 @@ function initSubtitles() {
 }
 
 // Update a single card DOM (Client-side render for edits)
-function updateCardDOM(lineIndex) {
+export function updateCardDOM(lineIndex) {
     const card = document.querySelector(`.subtitle-card[data-line-index="${lineIndex}"]`);
     if (!card) return;
 
@@ -598,34 +604,26 @@ const handleUserScroll = () => {
 };
 
 // 各种滚动事件监听
-function initGlobalScrollListeners() {
-    if (!window.subtitlesContainer) return;
+export function initGlobalScrollListeners() {
+    if (!subtitlesContainer) return;
 
-    window.subtitlesContainer.addEventListener("scroll", () => {
+    subtitlesContainer.addEventListener("scroll", () => {
         handleUserScroll();
     }, { passive: true });
 
-    window.subtitlesContainer.addEventListener("wheel", () => {
+    subtitlesContainer.addEventListener("wheel", () => {
         handleUserScroll();
     }, { passive: true });
 
-    window.subtitlesContainer.addEventListener("touchmove", () => {
+    subtitlesContainer.addEventListener("touchmove", () => {
         handleUserScroll();
     }, { passive: true });
 
-    window.subtitlesContainer.addEventListener("touchend", () => {
+    subtitlesContainer.addEventListener("touchend", () => {
         handleUserScroll();
     }, { passive: true });
 }
 
-// Sidebar Scroll Listener - Manual Resume Logic
-if (window.drawerPanel) {
-    window.drawerPanel.addEventListener('scroll', () => {
-        if (window.activeOutline) {
-            AppState.userScrollingSidebar = true;
-        }
-    }, { passive: true });
-}
 
 // Toggle Focus Mode (Resume Auto-scroll)
 function updateCachedCards() {
@@ -633,9 +631,9 @@ function updateCachedCards() {
 }
 
 // 切换复读模式
-function toggleRepeatMode() {
+export function toggleRepeatMode() {
     AppState.isRepeatMode = !AppState.isRepeatMode;
-    window.repeatBtn.classList.toggle('active', AppState.isRepeatMode);
+    repeatBtn.classList.toggle('active', AppState.isRepeatMode);
 
     const repeatBadge = document.getElementById('repeat-timer-badge');
 
@@ -644,9 +642,9 @@ function toggleRepeatMode() {
         if (repeatBadge) repeatBadge.style.display = 'block';
 
         // 默认将当前播放时间设置为开始点
-        const hasMedia = window.mediaEngine.hasMedia();
-        AppState.repeatStart = hasMedia ? window.mediaEngine.getCurrentTime() * 1000 : 0;
-        AppState.repeatEnd = hasMedia ? window.mediaEngine.getDuration() * 1000 : 0;
+        const hasMedia = mediaEngine.hasMedia();
+        AppState.repeatStart = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
+        AppState.repeatEnd = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
         updateRepeatInfo();
     } else {
         // 关闭复读模式
@@ -679,7 +677,7 @@ function updateRepeatInfo() {
 }
 
 // 设置复读区间
-function setRepeatInterval(start, end, cardIndex) {
+export function setRepeatInterval(start, end, cardIndex) {
     // 1. 设定区间
     AppState.repeatStart = start;
     AppState.repeatEnd = end;
@@ -691,12 +689,12 @@ function setRepeatInterval(start, end, cardIndex) {
     updateRepeatInfo();
 
     // 2.【关键】立即改变当前媒体的进度 (不要等待！)
-    if (window.mediaEngine.hasMedia()) {
+    if (mediaEngine.hasMedia()) {
         // 转换为秒
-        window.mediaEngine.setCurrentTime(start / 1000);
+        mediaEngine.setCurrentTime(start / 1000);
 
         // 3.【关键】立即强制开始播放 (接管播放状态)
-        window.mediaEngine.play();
+        mediaEngine.play();
 
         // 4.【关键】清除之前的高亮状态
         if (AppState.lastActiveLineIndex !== -1 && AppState.cachedCards[AppState.lastActiveLineIndex]) {
@@ -723,12 +721,15 @@ function setRepeatInterval(start, end, cardIndex) {
 // 智能滚动逻辑封装
 // ============================================================
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.allOriginalCards 已在上方声明处挂载（对应原行 2086）
-window.initCards = initCards;
-window.initSubtitles = initSubtitles;
-window.updateCardDOM = updateCardDOM;
-window.formatTime = formatTime;
-window.initGlobalScrollListeners = initGlobalScrollListeners;
-window.toggleRepeatMode = toggleRepeatMode;
-window.setRepeatInterval = setRepeatInterval;
+// 顶层初始化（由 player.js 调用，避免循环依赖导致导入变量未就绪）
+export function initCardManagement() {
+    if (drawerPanel) {
+        drawerPanel.addEventListener('scroll', () => {
+            if (window.activeOutline) {
+                AppState.userScrollingSidebar = true;
+            }
+        }, { passive: true });
+    }
+}
+
+

@@ -4,40 +4,45 @@ import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Scroll/Highlight(2796-3374) + toggleDrawer/switchTab(3377-3415) + setRepeatFromToolbar(3920-3947) + jumpToSentence(3948-4086) + showKeyboardIndicator(4087-4102) + updateSelectedCard(4103-4231)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: subtitle-render.js (window._renderSubtitleCards), media-engine.js (window.mediaEngine), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN)
+// 依赖: subtitle-render.js (_renderSubtitleCards/moreBtn/drawerPanel/drawerOverlay/repeatBtn), media-engine.js (mediaEngine/muteBtn/volumeSlider/updateVolumeIcon/setupSidebarScrollListeners), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN), app-state.js (subtitlesContainer)
 // ============================================================
 
 import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../shared/constants.js';
+import { formatTime } from '../../shared/utils.js';
+import { _renderSubtitleCards, moreBtn, drawerPanel, drawerOverlay, repeatBtn, toggleEditMode } from './subtitle-render.js';
+import { mediaEngine, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners } from './media-engine.js';
+import { subtitlesContainer } from './app-state.js';
+import { isInFilteredChapter } from './search-outline.js';
+import { setRepeatInterval, initCards } from './card-management.js';
 
 
 // DOMAIN: Scroll / Highlight (滚动 / 高亮)
 // ============================================================
 function _scrollToCardElement(cardEl) {
-    if (!cardEl || !window.subtitlesContainer) return;
+    if (!cardEl || !subtitlesContainer) return;
     if (!AppState.autoScrollEnabled || AppState.userScrolling) return;
 
     const now = Date.now();
     if (now - AppState.lastScrollTime < SCROLL_THROTTLE) return;
     AppState.lastScrollTime = now;
 
-    const containerRect = window.subtitlesContainer.getBoundingClientRect();
+    const containerRect = subtitlesContainer.getBoundingClientRect();
     const cardRect = cardEl.getBoundingClientRect();
     const relativeTop = cardRect.top - containerRect.top;
 
-    const containerStyle = window.getComputedStyle(window.subtitlesContainer);
+    const containerStyle = window.getComputedStyle(subtitlesContainer);
     const paddingTop = parseFloat(containerStyle.paddingTop) || 0;
     const visibleHeight = containerRect.height - paddingTop - (parseFloat(containerStyle.paddingBottom) || 0);
 
     const targetScrollTop = cardEl.offsetTop - (visibleHeight / 3);
 
-    window.subtitlesContainer.scrollTo({
+    subtitlesContainer.scrollTo({
         top: targetScrollTop,
         behavior: 'smooth'
     });
 }
 
-function scrollToCard(index, force = false) {
+export function scrollToCard(index, force = false) {
     if (index < 0 || index >= AppState.cachedCards.length) return;
 
     // 智能重新渲染：如果目标卡片不在DOM中（可能被回收了），或者是尚未渲染的区域
@@ -54,20 +59,20 @@ function scrollToCard(index, force = false) {
     const reRenderNow = Date.now();
     if (reRenderNow - AppState.lastReRenderTime < RERENDER_COOLDOWN) {
         // 在冷却期内，跳过重新渲染
-    } else if (!shouldSkipReRender && !window.subtitlesContainer.contains(targetCard)) {
+    } else if (!shouldSkipReRender && !subtitlesContainer.contains(targetCard)) {
         // 重新渲染该卡片及其周围的卡片
         AppState.lastReRenderTime = reRenderNow;
         const startIndex = Math.max(0, index - 20);
         const endIndex = Math.min(AppState.allCardElements.length, index + 30);
 
         // 清空容器并重新渲染这个范围内的卡片
-        window.subtitlesContainer.innerHTML = '';
+        subtitlesContainer.innerHTML = '';
 
         const fragment = document.createDocumentFragment();
         for (let i = startIndex; i < endIndex; i++) {
             fragment.appendChild(AppState.allCardElements[i]);
         }
-        window.subtitlesContainer.appendChild(fragment);
+        subtitlesContainer.appendChild(fragment);
         AppState.renderedEndIndex = endIndex;
 
         // 重新设置scrollSentinel
@@ -77,7 +82,7 @@ function scrollToCard(index, force = false) {
             AppState.scrollSentinel.className = 'scroll-sentinel';
             AppState.scrollSentinel.style.height = '20px';
             AppState.scrollSentinel.style.width = '100%';
-            window.subtitlesContainer.appendChild(AppState.scrollSentinel);
+            subtitlesContainer.appendChild(AppState.scrollSentinel);
             if (AppState.observer) AppState.observer.observe(AppState.scrollSentinel);
         }
 
@@ -108,14 +113,14 @@ function scrollToCard(index, force = false) {
     // 【优化】在复读模式下，如果目标卡片已经在可视区域内，不进行滚动
     // 避免复读循环时的重复滚动
     if (AppState.isRepeatMode) {
-        const containerRect = window.subtitlesContainer.getBoundingClientRect();
+        const containerRect = subtitlesContainer.getBoundingClientRect();
         const cardRect = targetCard.getBoundingClientRect();
         const relativeTop = cardRect.top - containerRect.top;
         const relativeBottom = cardRect.bottom - containerRect.top;
         
         // 如果卡片已经在可视区域内（留出一些边距），不滚动
-        const paddingTop = parseFloat(window.getComputedStyle(window.subtitlesContainer).paddingTop) || 0;
-        const paddingBottom = parseFloat(window.getComputedStyle(window.subtitlesContainer).paddingBottom) || 0;
+        const paddingTop = parseFloat(window.getComputedStyle(subtitlesContainer).paddingTop) || 0;
+        const paddingBottom = parseFloat(window.getComputedStyle(subtitlesContainer).paddingBottom) || 0;
         const visibleHeight = containerRect.height - paddingTop - paddingBottom;
         
         if (relativeTop >= 0 && relativeBottom <= visibleHeight) {
@@ -124,7 +129,7 @@ function scrollToCard(index, force = false) {
         }
     }
 
-    const containerRect = window.subtitlesContainer.getBoundingClientRect();
+    const containerRect = subtitlesContainer.getBoundingClientRect();
     const cardRect = targetCard.getBoundingClientRect();
     const relativeTop = cardRect.top - containerRect.top;
     const relativeBottom = cardRect.bottom - containerRect.top;
@@ -137,7 +142,7 @@ function scrollToCard(index, force = false) {
     const allCardsFit = totalHeight <= containerRect.height;
 
     // 获取容器的 padding 值
-    const containerStyle = window.getComputedStyle(window.subtitlesContainer);
+    const containerStyle = window.getComputedStyle(subtitlesContainer);
     const paddingTop = parseFloat(containerStyle.paddingTop) || 0;
     const paddingBottom = parseFloat(containerStyle.paddingBottom) || 0;
 
@@ -175,7 +180,7 @@ function scrollToCard(index, force = false) {
     // 在筛选模式下，避免多次滚动导致的抖动
     if (AppState.filteredChapterIndex >= 0) {
         // 筛选模式下，只滚动如果目标位置显著不同于当前位置
-        const currentScrollTop = window.subtitlesContainer.scrollTop;
+        const currentScrollTop = subtitlesContainer.scrollTop;
         if (Math.abs(targetScrollTop - currentScrollTop) < 10) {
             // 位置变化很小，不需要滚动
             return;
@@ -183,7 +188,7 @@ function scrollToCard(index, force = false) {
     }
 
     AppState.ignoreNextScroll = true; // 标记防止触发用户滚动检测
-    window.subtitlesContainer.scrollTo({
+    subtitlesContainer.scrollTo({
         top: Math.max(0, targetScrollTop),
         behavior: "smooth"
     });
@@ -195,7 +200,7 @@ function scrollToCard(index, force = false) {
 }
 
 // 清除所有高亮状态
-function clearAllHighlights() {
+export function clearAllHighlights() {
     // Clear all card highlights
     const allCards = document.querySelectorAll('.subtitle-card.active');
     allCards.forEach(card => card.classList.remove('active'));
@@ -218,15 +223,11 @@ function clearAllHighlights() {
 }
 
 // 更新字幕高亮
-function updateSubtitleHighlight() {
-    if (!window.mediaEngine.hasMedia()) return;
+export function updateSubtitleHighlight() {
+    if (!mediaEngine.hasMedia()) return;
+    if (!subtitlesContainer) return;
 
-    const currentTime = window.mediaEngine.getCurrentTime() * 1000;
-
-    if (!window._highlightDebugLogged) {
-        _log(`[Highlight] first call: currentTime=${currentTime.toFixed(0)}ms, cachedCards=${AppState.cachedCards.length}, subtitlesData=${AppState.subtitlesData.length}`);
-        window._highlightDebugLogged = true;
-    }
+    const currentTime = mediaEngine.getCurrentTime() * 1000;
 
     let activeLineIndex = -1;
     let activeWordIndex = -1;
@@ -251,7 +252,7 @@ function updateSubtitleHighlight() {
         // Check if this line is filtered out (not in selected speakers and not in mask mode)
         if (!AppState.filterState.selectedSpeakers.has(spk) && !AppState.isSpeakerMaskMode) {
             // Only skip if playing
-            if (!window.mediaEngine.isPaused()) {
+            if (!mediaEngine.isPaused()) {
                 // Add cooldown: only skip if we haven't skipped recently
                 if (!window.speakerFilterSkipTime || (currentTime - window.speakerFilterSkipTime) > 500) {
                     // Find the current card in cachedCards
@@ -294,8 +295,8 @@ function updateSubtitleHighlight() {
                                 // Found visible card in cachedCards
                                 _log(`[说话人筛选] 跳转: cachedCards索引 ${currentCardIndex} -> ${nextCardIndex} (${nextSpk})`);
                                 window.speakerFilterSkipTime = currentTime; // Set cooldown
-                                window.mediaEngine.setCurrentTime(nextCardTime / 1000);
-                                window.mediaEngine.play();
+                                mediaEngine.setCurrentTime(nextCardTime / 1000);
+                                mediaEngine.play();
                                 return; // Exit update for this frame
                             }
                         }
@@ -304,7 +305,7 @@ function updateSubtitleHighlight() {
 
                     // If no next visible line found, pause
                     _log('[说话人筛选] 没有找到可见的卡片，暂停播放');
-                    window.mediaEngine.pause();
+                    mediaEngine.pause();
                 }
             }
             // Don't highlight hidden card
@@ -339,7 +340,7 @@ function updateSubtitleHighlight() {
                 AppState.subtitlesData[i + 1].timestamp / 1000 :
                 AppState.chapterEndTime;
 
-            if (!window.isInFilteredChapter(lineTime, lineEndTime)) {
+            if (!isInFilteredChapter(lineTime, lineEndTime)) {
                 continue; // Skip lines outside chapter range
             }
         }
@@ -387,17 +388,14 @@ function updateSubtitleHighlight() {
     // 使用 data-line-index 查找对应卡片，而非直接用索引访问 cachedCards
     let activeCard = null;
     if (activeLineIndex >= 0) {
-        activeCard = window.subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${activeLineIndex}"]`);
+        activeCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${activeLineIndex}"]`);
         if (!activeCard) {
             activeCard = AppState.cachedCards.find(c => parseInt(c.getAttribute('data-line-index')) === activeLineIndex);
         }
     }
 
     if (activeCard) {
-        if (!window._highlightCardFound) {
-            _log(`[Highlight] card found: lineIndex=${activeLineIndex}, wordIndex=${activeWordIndex}, autoScroll=${AppState.autoScrollEnabled}, userScrolling=${AppState.userScrolling}`);
-            window._highlightCardFound = true;
-        }
+
         activeCard.classList.add("active");
 
         // --- Auto-Mute Logic (New) ---
@@ -418,20 +416,20 @@ function updateSubtitleHighlight() {
                     // Wait, if we are moving from Masked -> Masked, we should maintain mute.
                     // But the simplified logic "If Unmuted -> Mute" is safe for "Entered Masked".
 
-                    if (!window.mediaEngine.isMuted()) {
-                        window.mediaEngine.setMuted(true);
+                    if (!mediaEngine.isMuted()) {
+                        mediaEngine.setMuted(true);
                         AppState.isMutedByMask = true;
                         // Update Volume Slider UI if needed?
                         // The 'input' listener isn't triggered by setMuted, but icon update is handled?
                         // mediaEngine.setMuted handles UI update usually? 
                         // Let's check mediaEngine.setMuted implementation or listeners.
                         // Usually we need to sync slider if volume changes, but mute is separate.
-                        if (window.muteBtn) {
+                        if (muteBtn) {
                             // muteBtn listener toggles, but we are setting state directly.
                             // We should probably rely on mediaEngine internal state or update UI manually?
                             // Let's check updateVolumeIcon call.
-                            typeof window.updateVolumeIcon === 'function' && window.updateVolumeIcon(window.mediaEngine.getVolume(), true);
-                            if (window.volumeSlider) window.volumeSlider.value = 0; // Visual feedback? Or keep value?
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(mediaEngine.getVolume(), true);
+                            if (volumeSlider) volumeSlider.value = 0; // Visual feedback? Or keep value?
                             // If we set value to 0, we lose the previous volume level for restoration!
                             // Better to keep slider at volume level, just show mute icon.
                             // But native mute often sets slider to 0? 
@@ -441,26 +439,26 @@ function updateSubtitleHighlight() {
                             // It seems existing logic zeroes the slider. 
                             // If we want to restore, we need 'lastVolume'.
                             // 'lastVolume' is global. safely accessible.
-                            if (window.volumeSlider) window.volumeSlider.value = 0;
+                            if (volumeSlider) volumeSlider.value = 0;
                         }
                     }
                 } else {
                     // Entering a Normal (Unmasked) Card OR Auto-Mute Disabled
                     // If we were muted BY MASK, we should unmute.
                     if (AppState.isMutedByMask) {
-                        window.mediaEngine.setMuted(false);
+                        mediaEngine.setMuted(false);
                         AppState.isMutedByMask = false;
 
                         // Restore UI
                         if (AppState.lastVolume > 0) {
-                            window.mediaEngine.setVolume(AppState.lastVolume);
-                            if (window.volumeSlider) window.volumeSlider.value = AppState.lastVolume;
-                            typeof window.updateVolumeIcon === 'function' && window.updateVolumeIcon(AppState.lastVolume, false);
+                            mediaEngine.setVolume(AppState.lastVolume);
+                            if (volumeSlider) volumeSlider.value = AppState.lastVolume;
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(AppState.lastVolume, false);
                         } else {
                             // Fallback
-                            window.mediaEngine.setVolume(0.5);
-                            if (window.volumeSlider) window.volumeSlider.value = 0.5;
-                            typeof window.updateVolumeIcon === 'function' && window.updateVolumeIcon(0.5, false);
+                            mediaEngine.setVolume(0.5);
+                            if (volumeSlider) volumeSlider.value = 0.5;
+                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(0.5, false);
                         }
                     }
                 }
@@ -494,7 +492,7 @@ function updateSubtitleHighlight() {
         }
 
         // Auto-scroll sidebar if enabled
-        const isDrawerOpen = window.drawerPanel && window.drawerPanel.classList.contains('open');
+        const isDrawerOpen = drawerPanel && drawerPanel.classList.contains('open');
         const activeTab = document.querySelector('.tab-btn.active');
         const isSettingsTab = activeTab && activeTab.id === 'tab-btn-settings'; // Assuming settings tab has this ID or we check content
 
@@ -534,7 +532,7 @@ function updateSubtitleHighlight() {
 
     // 复读模式逻辑：如果到达复读结束时间，跳回复读开始时间
     if (AppState.isRepeatMode && currentTime >= AppState.repeatEnd) {
-        let lastCard = window.subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${AppState.lastActiveLineIndex}"]`);
+        let lastCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${AppState.lastActiveLineIndex}"]`);
         if (!lastCard && AppState.lastActiveLineIndex >= 0 && AppState.lastActiveLineIndex < AppState.cachedCards.length) {
             lastCard = AppState.cachedCards[AppState.lastActiveLineIndex];
         }
@@ -546,11 +544,11 @@ function updateSubtitleHighlight() {
 
         _log(`[复读模式] 跳转: ${(currentTime/1000).toFixed(2)}s -> ${(AppState.repeatStart/1000).toFixed(2)}s (结束点: ${(AppState.repeatEnd/1000).toFixed(2)}s)`);
 
-        window.mediaEngine.setCurrentTime(AppState.repeatStart / 1000);
+        mediaEngine.setCurrentTime(AppState.repeatStart / 1000);
 
         // 确保跳转后继续播放
-        if (window.mediaEngine.isPaused()) {
-            window.mediaEngine.play();
+        if (mediaEngine.isPaused()) {
+            mediaEngine.play();
         }
 
         // 延迟更新高亮状态到A点，确保媒体时间已更新
@@ -559,16 +557,16 @@ function updateSubtitleHighlight() {
 }
 
 // 更新媒体信息
-function updateMediaInfo() {
+export function updateMediaInfo() {
     // 媒体加载完成后，更新相关信息
-    if (!window.mediaEngine.hasMedia()) return;
-    const duration = window.mediaEngine.getDuration();
+    if (!mediaEngine.hasMedia()) return;
+    const duration = mediaEngine.getDuration();
 
     // 更新总时间显示 - 支持筛选模式
     if (AppState.filteredChapterIndex >= 0 && AppState.chapterEndTime > 0) {
-        document.getElementById('total-time').textContent = window.formatTime(AppState.chapterEndTime);
+        document.getElementById('total-time').textContent = formatTime(AppState.chapterEndTime);
     } else if (duration) {
-        document.getElementById('total-time').textContent = window.formatTime(duration);
+        document.getElementById('total-time').textContent = formatTime(duration);
     }
 
     // 移除这里的逻辑，避免覆盖用户设置的repeatEnd
@@ -576,30 +574,23 @@ function updateMediaInfo() {
 }
 
 // 处理媒体结束
-function handleMediaEnded() {
+export function handleMediaEnded() {
     // 媒体播放结束时的处理
 }
 
-// 更多按钮点击事件
-// 更多按钮点击事件 - Toggle Drawer
-if (window.moreBtn) {
-    window.moreBtn.addEventListener("click", function () {
-        window.toggleDrawer(true);
-    });
-}
 
 // Drawer Functions
 // ============================================================
 
-window.toggleDrawer = function (show) {
+export function toggleDrawer(show) {
     // Point 6: 重置用户滚动状态
     if (show) {
         AppState.userScrollingSidebar = false;
     }
 
     if (show) {
-        window.drawerPanel.classList.add("open");
-        window.drawerOverlay.classList.add("open");
+        drawerPanel.classList.add("open");
+        drawerOverlay.classList.add("open");
 
         // Scroll to current active item in outline
         setTimeout(() => {
@@ -609,15 +600,14 @@ window.toggleDrawer = function (show) {
             }
         }, 320); // Wait for transition (0.3s) to finish
     } else {
-        window.drawerPanel.classList.remove("open");
-        window.drawerOverlay.classList.remove("open");
+        drawerPanel.classList.remove("open");
+        drawerOverlay.classList.remove("open");
     }
 }
-// Init Point 6 listeners
-typeof window.setupSidebarScrollListeners === 'function' && window.setupSidebarScrollListeners();
+
 
 // Tab Switching Logic
-window.switchTab = function (tabName, btnElement) {
+export function switchTab(tabName, btnElement) {
     // Remove active from all tabs
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
     // Add active to clicked button
@@ -631,10 +621,10 @@ window.switchTab = function (tabName, btnElement) {
 
 // Generate Outline List
 
-window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineIndex) {
+export function setRepeatFromToolbar(startTimestampMs, endTimestampMs, lineIndex) {
     if (!AppState.isRepeatMode) {
         AppState.isRepeatMode = true;
-        if (window.repeatBtn) window.repeatBtn.classList.add('active');
+        if (repeatBtn) repeatBtn.classList.add('active');
         const repeatBadge = document.getElementById('repeat-timer-badge');
         if (repeatBadge) repeatBadge.style.display = 'block';
     }
@@ -646,10 +636,10 @@ window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineInd
         const li = lineIndex || 0;
         endTime = (li < AppState.subtitlesData.length - 1) ?
             AppState.subtitlesData[li + 1].timestamp :
-            (window.mediaEngine.getDuration() || 0) * 1000;
+            (mediaEngine.getDuration() || 0) * 1000;
     }
 
-    window.setRepeatInterval(startTimestampMs, endTime, lineIndex || 0);
+    setRepeatInterval(startTimestampMs, endTime, lineIndex || 0);
 };
 
 
@@ -660,11 +650,11 @@ window.setRepeatFromToolbar = function(startTimestampMs, endTimestampMs, lineInd
 
 // 辅助函数：根据时间跳转句子
 function jumpToSentence(direction) {
-    if (!window.mediaEngine.hasMedia()) return;
-    const duration = window.mediaEngine.getDuration();
+    if (!mediaEngine.hasMedia()) return;
+    const duration = mediaEngine.getDuration();
     if (!duration || !AppState.subtitlesData) return;
 
-    const currentTime = window.mediaEngine.getCurrentTime() * 1000; // ms
+    const currentTime = mediaEngine.getCurrentTime() * 1000; // ms
     let currentIndex = -1;
 
     // 查找当前所在的句子索引
@@ -691,7 +681,7 @@ function jumpToSentence(direction) {
                     AppState.subtitlesData[i + 1].timestamp / 1000 :
                     AppState.chapterEndTime;
 
-                if (!window.isInFilteredChapter(lineTime, lineEndTime)) {
+                if (!isInFilteredChapter(lineTime, lineEndTime)) {
                     continue;
                 }
             }
@@ -747,7 +737,7 @@ function jumpToSentence(direction) {
         // 跳转
         const targetIndex = visibleIndices[targetPosition];
         const targetTime = AppState.subtitlesData[targetIndex].timestamp / 1000;
-        window.mediaEngine.setCurrentTime(targetTime);
+        mediaEngine.setCurrentTime(targetTime);
 
         // 在筛选模式下，使用cachedCards的索引来更新选中状态
         const cardIndexToUse = AppState.filteredChapterIndex >= 0 ? targetPosition : targetIndex;
@@ -764,7 +754,7 @@ function jumpToSentence(direction) {
 
         // 跳转
         const targetTime = AppState.subtitlesData[targetIndex].timestamp / 1000;
-        window.mediaEngine.setCurrentTime(targetTime);
+        mediaEngine.setCurrentTime(targetTime);
 
         // 更新高亮
         updateSelectedCard(targetIndex);
@@ -824,9 +814,9 @@ function updateSelectedCard(index) {
     const currentCard = targetCards[AppState.currentCardIndex];
     if (currentCard) {
         // 滚动字幕容器内部到当前选中的卡片，而不是整个页面
-        const containerRect = window.subtitlesContainer.getBoundingClientRect();
+        const containerRect = subtitlesContainer.getBoundingClientRect();
         const targetScrollTop = currentCard.offsetTop - (containerRect.height / 2) + (currentCard.offsetHeight / 2);
-        window.subtitlesContainer.scrollTo({
+        subtitlesContainer.scrollTo({
             top: Math.max(0, targetScrollTop),
             behavior: "smooth"
         });
@@ -841,7 +831,7 @@ document.addEventListener("keydown", function (e) {
     // Ctrl+E: 切换编辑模式
     if (e.ctrlKey && e.key === 'e') {
         e.preventDefault();
-        window.toggleEditMode();
+        toggleEditMode();
         return;
     }
 
@@ -853,14 +843,14 @@ document.addEventListener("keydown", function (e) {
         } else {
             // 焦点不在输入框内，播放/暂停
             e.preventDefault();
-            window.mediaEngine.togglePlay();
+            mediaEngine.togglePlay();
             return;
         }
     }
 
     // 确保卡片列表已初始化
     if (AppState.cards.length === 0) {
-        window.initCards();
+        initCards();
         if (AppState.cards.length === 0) return;
     }
 
@@ -879,11 +869,11 @@ document.addEventListener("keydown", function (e) {
                 // 恢复自动滚动
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (window.mediaEngine.hasMedia()) {
-                    const currentTime = window.mediaEngine.getCurrentTime() * 1000;
+                if (mediaEngine.hasMedia()) {
+                    const currentTime = mediaEngine.getCurrentTime() * 1000;
                     for (let i = AppState.subtitlesData.length - 1; i >= 0; i--) {
                         if (AppState.subtitlesData[i].timestamp < currentTime - 1000) {
-                            window.mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
+                            mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
                             break;
                         }
                     }
@@ -901,11 +891,11 @@ document.addEventListener("keydown", function (e) {
                 // 恢复自动滚动
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (window.mediaEngine.hasMedia()) {
-                    const currentTime = window.mediaEngine.getCurrentTime() * 1000;
+                if (mediaEngine.hasMedia()) {
+                    const currentTime = mediaEngine.getCurrentTime() * 1000;
                     for (let i = 0; i < AppState.subtitlesData.length; i++) {
                         if (AppState.subtitlesData[i].timestamp > currentTime + 1000) {
-                            window.mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
+                            mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
                             break;
                         }
                     }
@@ -922,9 +912,9 @@ document.addEventListener("keydown", function (e) {
             // 恢复自动滚动
             AppState.autoScrollEnabled = true;
             AppState.userScrolling = false;
-            if (window.mediaEngine.hasMedia()) {
-                const currentTime = window.mediaEngine.getCurrentTime();
-                window.mediaEngine.setCurrentTime(Math.max(0, currentTime - 5));
+            if (mediaEngine.hasMedia()) {
+                const currentTime = mediaEngine.getCurrentTime();
+                mediaEngine.setCurrentTime(Math.max(0, currentTime - 5));
             }
             break;
         case "ArrowRight":
@@ -933,21 +923,25 @@ document.addEventListener("keydown", function (e) {
             // 恢复自动滚动
             AppState.autoScrollEnabled = true;
             AppState.userScrolling = false;
-            if (window.mediaEngine.hasMedia()) {
-                const currentTime = window.mediaEngine.getCurrentTime();
-                const duration = window.mediaEngine.getDuration();
-                window.mediaEngine.setCurrentTime(Math.min(duration, currentTime + 5));
+            if (mediaEngine.hasMedia()) {
+                const currentTime = mediaEngine.getCurrentTime();
+                const duration = mediaEngine.getDuration();
+                mediaEngine.setCurrentTime(Math.min(duration, currentTime + 5));
             }
             break;
     }
 });
 
+// 顶层初始化（由 player.js 调用，避免循环依赖导致导入变量未就绪）
+export function initSubtitleNavigate() {
+    if (moreBtn) {
+        moreBtn.addEventListener('click', function () {
+            toggleDrawer(true);
+        });
+    }
+    if (typeof setupSidebarScrollListeners === 'function') {
+        setupSidebarScrollListeners();
+    }
+}
 
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.toggleDrawer / window.switchTab / window.setRepeatFromToolbar / window.scrollToCard 已在上方声明处挂载
-window.clearAllHighlights = clearAllHighlights;
-window.updateMediaInfo = updateMediaInfo;
-window.handleMediaEnded = handleMediaEnded;
-window.updateSubtitleHighlight = updateSubtitleHighlight;
-window.scrollToCard = scrollToCard;

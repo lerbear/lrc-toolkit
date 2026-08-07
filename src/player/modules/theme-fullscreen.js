@@ -3,13 +3,14 @@
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Theme / Fullscreen (原行 13-177)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppConstants 裸变量), cc-overlay.js (setCCOverlayPosition / updateCCPositionForControls via window 全局)
+// 依赖: state.js (AppConstants 裸变量), cc-overlay.js (setCCOverlayPosition / updateCCPositionForControls)
 // ============================================================
 
-var controlsTimer; // 原隐式全局变量，此处显式声明（仅本模块使用）
+import { setCCOverlayPosition, updateCCPositionForControls } from './cc-overlay.js';
 
-function toggleTheme() {
+let controlsTimer; // 原隐式全局变量，此处显式声明（仅本模块使用）
+
+export function toggleTheme() {
     const body = document.body;
     const sunIcon = document.getElementById('theme-icon-sun');
     const moonIcon = document.getElementById('theme-icon-moon');
@@ -28,7 +29,7 @@ function toggleTheme() {
 }
 
 // Initialize theme from localStorage or system preference
-function initTheme() {
+export function initTheme() {
     const savedTheme = localStorage.getItem('theme');
     const sunIcon = document.getElementById('theme-icon-sun');
     const moonIcon = document.getElementById('theme-icon-moon');
@@ -55,15 +56,11 @@ function initTheme() {
     }
 }
 
-// Make toggleTheme globally accessible
-window.toggleTheme = toggleTheme;
-window.initTheme = initTheme;
-
 // Initialize theme on DOM load
 document.addEventListener('DOMContentLoaded', initTheme);
 
 // --- Fullscreen Logic ---
-function toggleFullscreen() {
+export function toggleFullscreen() {
     if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(err => {
             console.error(`Error attempting to enable fullscreen: ${err.message}`);
@@ -75,9 +72,6 @@ function toggleFullscreen() {
     }
 }
 
-// Make toggleFullscreen globally accessible
-window.toggleFullscreen = toggleFullscreen;
-
 // Fullscreen Change Listener
 document.addEventListener('fullscreenchange', () => {
     const body = document.body;
@@ -85,12 +79,12 @@ document.addEventListener('fullscreenchange', () => {
         body.classList.add('fullscreen-mode');
         body.classList.add('show-controls'); // Show initially
         startControlsTimer();
-        window.setCCOverlayPosition(); // Update CC position on fullscreen enter
+        setCCOverlayPosition(); // Update CC position on fullscreen enter
     } else {
         body.classList.remove('fullscreen-mode');
         body.classList.remove('show-controls');
         clearControlsTimer();
-        window.setCCOverlayPosition(); // Update CC position on fullscreen exit
+        setCCOverlayPosition(); // Update CC position on fullscreen exit
     }
 });
 
@@ -98,11 +92,11 @@ document.addEventListener('fullscreenchange', () => {
 function startControlsTimer() {
     clearTimeout(controlsTimer);
     document.body.classList.add('show-controls');
-    window.updateCCPositionForControls(); // Update CC position when controls show
+    updateCCPositionForControls(); // Update CC position when controls show
     controlsTimer = setTimeout(() => {
         if (document.fullscreenElement) {
             document.body.classList.remove('show-controls');
-            window.updateCCPositionForControls(); // Update CC position when controls hide
+            updateCCPositionForControls(); // Update CC position when controls hide
         }
     }, 3000); // 3 seconds
 }
@@ -171,5 +165,3 @@ document.addEventListener('click', () => {
     }
 });
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window.toggleTheme / window.initTheme / window.toggleFullscreen 已在上方声明处挂载（对应原行 62/63/82）

@@ -4,17 +4,22 @@ import { AppState, _log } from '../../shared/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Subtitle Rendering(1353-1721) + Edit Mode(1722-2073)
-// 拆分策略: var + window 挂载过渡（Phase 5 保留，Phase 7 删除 shared/ 后改为 ES module export）
-// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (window.mediaEngine), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
+// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (mediaEngine/initPiPSettings), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
 // ============================================================
 
 import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../shared/utils.js';
-import { posColors, COLOR_PALETTE } from '../../shared/constants.js';
+import { posColors, COLOR_PALETTE, TIMING } from '../../shared/constants.js';
+import { mediaEngine, initPiPSettings } from './media-engine.js';
+import { initGlobalScrollListeners, initSubtitles, updateCardDOM } from './card-management.js';
+import { generateOutline } from './search-outline.js';
+import { subtitlesContainer } from './app-state.js';
+import { initSpeakerFilter } from './speaker-filter.js';
+import { bindGlobalCCSettings } from './cc-overlay.js';
 
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
 // ============================================================
-function _renderSubtitleCards() {
+export function _renderSubtitleCards() {
     if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         return;
     }
@@ -137,42 +142,41 @@ function _renderSubtitleCards() {
 
     container.innerHTML = htmlParts.join('');
 }
-window._renderSubtitleCards = _renderSubtitleCards;
 
-function _initAfterDataLoaded() {
+export function _initAfterDataLoaded() {
     if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         return;
     }
 
     try {
         initDynamicTags();
-        window.initGlobalScrollListeners();
-        window.generateOutline();
+        initGlobalScrollListeners();
+        generateOutline();
         window.renderFilters();
     } catch (e) {
-        window.subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
+        subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
         return;
     }
 
     try {
-        window.initSubtitles();
-        window.initSpeakerFilter();
+        initSubtitles();
+        initSpeakerFilter();
     } catch (e) {
         console.error("Init subtitles error:", e);
-        window.subtitlesContainer.innerHTML += `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}</div>`;
+        subtitlesContainer.innerHTML += `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}</div>`;
     }
 
     try {
-        window.bindGlobalCCSettings();
-        typeof window.initPiPSettings === 'function' && window.initPiPSettings();
+        bindGlobalCCSettings();
+        initPiPSettings();
     } catch (e) {
         console.error("Init settings error:", e);
     }
 }
-window._initAfterDataLoaded = _initAfterDataLoaded;
-window._setSubtitlesData = function(data) { AppState.subtitlesData = data; };
 
-window.loadSubtitlesFromAPI = async function(content, format, language, extras) {
+export function _setSubtitlesData(data) { AppState.subtitlesData = data; }
+
+export async function loadSubtitlesFromAPI(content, format, language, extras) {
     try {
         const body = { content, format, language };
         if (extras) {
@@ -282,18 +286,18 @@ function initDynamicTags() {
 
 // 右侧面板相关元素
 // 右侧面板相关元素 (Updated for Drawer)
-const moreBtn = document.getElementById("more-btn");
-const drawerPanel = document.getElementById("drawer-panel");
-const drawerOverlay = document.getElementById("drawer-overlay");
+export const moreBtn = document.getElementById("more-btn");
+export const drawerPanel = document.getElementById("drawer-panel");
+export const drawerOverlay = document.getElementById("drawer-overlay");
 
 
 // 媒体导入相关元素
-const mediaFileInput = document.getElementById("media-file-input");
-const importFileBtn = document.getElementById("import-file-btn");
-const mediaUrlInput = document.getElementById("media-url-input");
+export const mediaFileInput = document.getElementById("media-file-input");
+export const importFileBtn = document.getElementById("import-file-btn");
+export const mediaUrlInput = document.getElementById("media-url-input");
 // const importUrlBtn = document.getElementById("import-url-btn"); // Removed
-const resetMediaBtn = document.getElementById("reset-media-btn"); // New
-const saveDefaultMediaBtn = document.getElementById("save-default-media-btn"); // New
+export const resetMediaBtn = document.getElementById("reset-media-btn"); // New
+export const saveDefaultMediaBtn = document.getElementById("save-default-media-btn"); // New
 
 // 显示控制相关元素
 const toggleRubyBtn = document.getElementById("toggle-ruby-btn");
@@ -301,7 +305,7 @@ const toggleTranslationBtn = document.getElementById("toggle-translation-btn");
 const mediaTitle = document.getElementById("media-title");
 
 // 复读模式相关元素
-const repeatBtn = document.getElementById("repeat-btn");
+export const repeatBtn = document.getElementById("repeat-btn");
 const repeatInfo = document.getElementById("repeat-info");
 const repeatStartEl = document.getElementById("repeat-start");
 const repeatEndEl = document.getElementById("repeat-end");
@@ -315,13 +319,13 @@ const repeatEndEl = document.getElementById("repeat-end");
 // ============================================================
 // DOMAIN: Edit Mode (编辑模式)
 // ============================================================
-function toggleEditMode(card = null) {
+export function toggleEditMode(card = null) {
     // 如果没有提供卡片，查找当前活跃卡片或第一个卡片
     let targetCard = card;
 
     // 如果没有提供卡片，检查当前是否有编辑框
     if (!targetCard) {
-        const existingEditor = window.subtitlesContainer.querySelector('.line-editor');
+        const existingEditor = subtitlesContainer.querySelector('.line-editor');
         if (existingEditor) {
             // 移除编辑器
             existingEditor.remove();
@@ -329,7 +333,7 @@ function toggleEditMode(card = null) {
         }
 
         // 如果没有编辑框，选择第一个卡片
-        targetCard = window.subtitlesContainer.querySelector('.subtitle-card:first-child');
+        targetCard = subtitlesContainer.querySelector('.subtitle-card:first-child');
     }
 
     // 如果还是没有卡片，直接返回
@@ -346,8 +350,8 @@ function toggleEditMode(card = null) {
     }
 
     // 自动暂停播放（如果有媒体的话）
-    if (window.mediaEngine.hasMedia()) {
-        window.mediaEngine.pause();
+    if (mediaEngine.hasMedia()) {
+        mediaEngine.pause();
     }
 
     // 移除其他卡片上的编辑器
@@ -432,7 +436,7 @@ function toggleEditMode(card = null) {
         textarea.addEventListener('keydown', function (e) {
             // 回车和换行时也触发自动扩展
             if (e.code === 'Enter') {
-                setTimeout(autoExpand.bind(this), window.TIMING.IMMEDIATE);
+                setTimeout(autoExpand.bind(this), TIMING.IMMEDIATE);
             }
         });
 
@@ -587,7 +591,7 @@ function saveEdit(lineIndex, rubyText, noteText) {
     }
     
     // 重新生成当前卡片 DOM
-    window.updateCardDOM(lineIndex);
+    updateCardDOM(lineIndex);
 }
 
 // 解析并保存ruby文本 - 实现"有即战队"的原则 (Sequential Consumption Fix)
@@ -662,16 +666,4 @@ function parseAndSaveRubyText(lineIndex, rubyText) {
 // 初始化卡片列表
 // ============================================================
 
-// === 过渡期 window 挂载（Phase 5 保留，Phase 7 删除 shared/ 后移除）===
-// window._renderSubtitleCards / window._initAfterDataLoaded / window._setSubtitlesData / window.loadSubtitlesFromAPI 已在上方声明处挂载
-window.toggleEditMode = toggleEditMode;
-window.moreBtn = moreBtn;
-window.drawerPanel = drawerPanel;
-window.drawerOverlay = drawerOverlay;
-window.mediaFileInput = mediaFileInput;
-window.importFileBtn = importFileBtn;
-window.mediaUrlInput = mediaUrlInput;
-window.resetMediaBtn = resetMediaBtn;
-window.saveDefaultMediaBtn = saveDefaultMediaBtn;
-window.repeatBtn = repeatBtn;
-window.escapeRegExp = escapeRegExp;
+

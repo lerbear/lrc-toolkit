@@ -1,0 +1,12 @@
+import { readFileSync, writeFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(__dirname, '..');
+const p = join(ROOT, 'src', 'sidepanel', 'app.js');
+let c = readFileSync(p).toString('latin1');
+const before = (c.match(/([,{]\s*AppState\.\w+\s*:|^\s*AppState\.\w+\s*:)/gm) || []).length;
+c = c.replace(/([,{]\s*)AppState\.(\w+)\s*:/g, '$1$2:');
+c = c.replace(/^(\s*)AppState\.(\w+)\s*:/gm, '$1$2:');
+writeFileSync(p, Buffer.from(c, 'latin1'));
+console.log('修复对象key误替换: ' + before + ' 处');

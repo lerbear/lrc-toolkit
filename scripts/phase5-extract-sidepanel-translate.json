@@ -1,0 +1,41 @@
+{
+  "module": "sidepanel-translate",
+  "functions": [
+    {
+      "name": "_showTranslationStatus",
+      "startLine": 1393,
+      "endLine": 1412,
+      "startOffset": 61287,
+      "endOffset": 61977,
+      "isAsync": false,
+      "isWindowMount": false,
+      "params": [
+        "status",
+        "detail"
+      ]
+    },
+    {
+      "name": "translateAllSubtitles",
+      "startLine": 1414,
+      "endLine": 1574,
+      "startOffset": 61981,
+      "endOffset": 69282,
+      "isAsync": true,
+      "isWindowMount": false,
+      "params": [
+        "forceRetranslate"
+      ]
+    },
+    {
+      "name": "_initTranslation",
+      "startLine": 1576,
+      "endLine": 1620,
+      "startOffset": 69286,
+      "endOffset": 71737,
+      "isAsync": false,
+      "isWindowMount": false,
+      "params": []
+    }
+  ],
+  "vars": []
+}

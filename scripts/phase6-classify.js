@@ -96,16 +96,20 @@ const EXTRA_B = {
 const EXTRA_C = {};
 
 const C_MISSING_FROM_PHASE5 = new Set([
-  'showPlayer','initDynamicTags','renderFilters','toggleEditMode','saveEdit',
-  'parseAndSaveRubyText','handleUserScroll','initGlobalScrollListeners',
-  'findActiveLineIndex','updateCachedCards','toggleRepeatMode','updateRepeatInfo',
-  'setRepeatInterval','toggleDrawer','switchTab','setupSidebarScrollListeners',
+  'showPlayer','initDynamicTags','renderFilters','saveEdit',
+  'parseAndSaveRubyText','handleUserScroll',
+  'findActiveLineIndex','updateCachedCards','updateRepeatInfo',
+  'setupSidebarScrollListeners',
   'toggleSearchBox','toggleFocusMode','toggleFilterSection','renderStudyList',
   'setupStudyListObserver','initChapters',
+  'renderNextBatch','renderUntilIndex','setupIntersectionObserver',
+  '_scrollToCardElement','jumpToSentence','showKeyboardIndicator','updateSelectedCard',
 ]);
 
 const B_MISSING_FROM_PHASE5 = new Set([
   'exportStudylist','exportAsMarkdownNotes',
+  'startControlsTimer','clearControlsTimer',
+  'toggleSpeakerFilter','updateSpeakerVisibility','_detectMediaTypeForTooltip',
 ]);
 
 const B_TARGET = {
@@ -130,18 +134,18 @@ const C_TARGET = {
   '_renderSubtitleCards':'subtitle-render.js','initCards':'card-management.js',
   'renderNextBatch':'card-management.js','setupIntersectionObserver':'card-management.js',
   'renderUntilIndex':'card-management.js','initSubtitles':'card-management.js',
-  'toggleEditMode':'card-management.js','saveEdit':'card-management.js',
+  'toggleEditMode':'subtitle-render.js','saveEdit':'card-management.js',
   'parseAndSaveRubyText':'card-management.js','updateCardDOM':'card-management.js',
   'showPlayer':'card-management.js','initDynamicTags':'card-management.js',
   'renderFilters':'card-management.js',
-  'initGlobalScrollListeners':'subtitle-navigate.js','findActiveLineIndex':'subtitle-navigate.js',
+  'initGlobalScrollListeners':'card-management.js','findActiveLineIndex':'subtitle-navigate.js',
   'updateCachedCards':'subtitle-navigate.js','_scrollToCardElement':'subtitle-navigate.js',
   'scrollToCard':'subtitle-navigate.js','clearAllHighlights':'subtitle-navigate.js',
-  'updateSubtitleHighlight':'subtitle-navigate.js','toggleRepeatMode':'subtitle-navigate.js',
-  'updateRepeatInfo':'subtitle-navigate.js','setRepeatInterval':'subtitle-navigate.js',
+  'updateSubtitleHighlight':'subtitle-navigate.js','toggleRepeatMode':'card-management.js',
+  'updateRepeatInfo':'subtitle-navigate.js','setRepeatInterval':'card-management.js',
   'jumpToSentence':'subtitle-navigate.js','updateSelectedCard':'subtitle-navigate.js',
   'showKeyboardIndicator':'subtitle-navigate.js',
-  'toggleDrawer':'search-outline.js','switchTab':'search-outline.js',
+  'toggleDrawer':'subtitle-navigate.js','switchTab':'subtitle-navigate.js',
   'setupSidebarScrollListeners':'subtitle-navigate.js','generateOutline':'search-outline.js',
   'toggleSearchBox':'search-outline.js','toggleFocusMode':'search-outline.js',
   'toggleFilterSection':'search-outline.js',

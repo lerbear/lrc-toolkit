@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-08-04T19:12:25.917Z",
-  "sourceFile": "src/app.js",
-  "sourceLines": 8232,
-  "totalFunctions": 186,
+  "generatedAt": "2026-08-07T19:59:03.963Z",
+  "sourceFile": "src/sidepanel/app.js",
+  "sourceLines": 8134,
+  "totalFunctions": 181,
   "formerlyMissedFunctions": [
     "performSidepanelMusicSearch",
     "renderStudyListBatch",
@@ -12,10 +12,10 @@
   "functions": [
     {
       "name": "_log",
-      "startLine": 17,
-      "endLine": 17,
-      "startOffset": 1011,
-      "endOffset": 1079,
+      "startLine": 19,
+      "endLine": 19,
+      "startOffset": 1303,
+      "endOffset": 1371,
       "params": [
         "...args"
       ],
@@ -31,10 +31,10 @@
     },
     {
       "name": "getCurrentSourceId",
-      "startLine": 476,
-      "endLine": 484,
-      "startOffset": 17031,
-      "endOffset": 17422,
+      "startLine": 453,
+      "endLine": 461,
+      "startOffset": 16447,
+      "endOffset": 16838,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -48,10 +48,10 @@
     },
     {
       "name": "switchToLocalEngine",
-      "startLine": 520,
-      "endLine": 540,
-      "startOffset": 18953,
-      "endOffset": 20383,
+      "startLine": 497,
+      "endLine": 517,
+      "startOffset": 18369,
+      "endOffset": 19799,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -65,10 +65,10 @@
     },
     {
       "name": "switchToYouTubeEngine",
-      "startLine": 542,
-      "endLine": 562,
-      "startOffset": 20387,
-      "endOffset": 21557,
+      "startLine": 519,
+      "endLine": 539,
+      "startOffset": 19803,
+      "endOffset": 20973,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -82,10 +82,10 @@
     },
     {
       "name": "executeInMainWorld",
-      "startLine": 567,
-      "endLine": 580,
-      "startOffset": 21760,
-      "endOffset": 22191,
+      "startLine": 544,
+      "endLine": 557,
+      "startOffset": 21176,
+      "endOffset": 21607,
       "params": [
         "tabId",
         "func",
@@ -105,10 +105,10 @@
     },
     {
       "name": "sendToTab",
-      "startLine": 582,
-      "endLine": 584,
-      "startOffset": 22195,
-      "endOffset": 22304,
+      "startLine": 559,
+      "endLine": 561,
+      "startOffset": 21611,
+      "endOffset": 21720,
       "params": [
         "tabId",
         "message"
@@ -127,10 +127,10 @@
     },
     {
       "name": "toggleTheme",
-      "startLine": 589,
-      "endLine": 613,
-      "startOffset": 22469,
-      "endOffset": 23680,
+      "startLine": 566,
+      "endLine": 590,
+      "startOffset": 21885,
+      "endOffset": 23096,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -146,10 +146,10 @@
     },
     {
       "name": "initTheme",
-      "startLine": 615,
-      "endLine": 644,
-      "startOffset": 23684,
-      "endOffset": 25053,
+      "startLine": 592,
+      "endLine": 621,
+      "startOffset": 23100,
+      "endOffset": 24469,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -163,10 +163,10 @@
     },
     {
       "name": "toggleFullscreen",
-      "startLine": 646,
-      "endLine": 654,
-      "startOffset": 25057,
-      "endOffset": 25382,
+      "startLine": 623,
+      "endLine": 631,
+      "startOffset": 24473,
+      "endOffset": 24798,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -180,10 +180,10 @@
     },
     {
       "name": "startControlsTimer",
-      "startLine": 669,
-      "endLine": 677,
-      "startOffset": 25797,
-      "endOffset": 26087,
+      "startLine": 646,
+      "endLine": 654,
+      "startOffset": 25213,
+      "endOffset": 25503,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -192,114 +192,16 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "B",
-      "targetModule": "theme-fullscreen.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "clearControlsTimer",
-      "startLine": 679,
-      "endLine": 681,
-      "startOffset": 26091,
-      "endOffset": 26159,
+      "startLine": 656,
+      "endLine": 658,
+      "startOffset": 25507,
+      "endOffset": 25575,
       "params": [],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "B",
-      "targetModule": "theme-fullscreen.js"
-    },
-    {
-      "name": "renderMarkdown",
-      "startLine": 686,
-      "endLine": 721,
-      "startOffset": 26322,
-      "endOffset": 27565,
-      "params": [
-        "text"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
-    },
-    {
-      "name": "insertMarkdownSyntax",
-      "startLine": 723,
-      "endLine": 734,
-      "startOffset": 27569,
-      "endOffset": 28077,
-      "params": [
-        "textarea",
-        "prefix",
-        "suffix"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
-    },
-    {
-      "name": "simpleMarkdown",
-      "startLine": 736,
-      "endLine": 745,
-      "startOffset": 28081,
-      "endOffset": 28611,
-      "params": [
-        "text"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
-    },
-    {
-      "name": "escapeRegExp",
-      "startLine": 747,
-      "endLine": 749,
-      "startOffset": 28615,
-      "endOffset": 28708,
-      "params": [
-        "string"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
-    },
-    {
-      "name": "debounce",
-      "startLine": 751,
-      "endLine": 757,
-      "startOffset": 28712,
-      "endOffset": 28875,
-      "params": [
-        "fn",
-        "ms"
-      ],
       "isAsync": false,
       "isWindowMounted": false,
       "windowMountKind": null,
@@ -312,10 +214,10 @@
     },
     {
       "name": "detectCompanionPlatform",
-      "startLine": 762,
-      "endLine": 767,
-      "startOffset": 29062,
-      "endOffset": 29299,
+      "startLine": 664,
+      "endLine": 669,
+      "startOffset": 25764,
+      "endOffset": 26001,
       "params": [
         "url"
       ],
@@ -331,10 +233,10 @@
     },
     {
       "name": "isVideoUrlForPlatform",
-      "startLine": 769,
-      "endLine": 778,
-      "startOffset": 29303,
-      "endOffset": 29672,
+      "startLine": 671,
+      "endLine": 680,
+      "startOffset": 26005,
+      "endOffset": 26374,
       "params": [
         "url",
         "platform"
@@ -351,10 +253,10 @@
     },
     {
       "name": "findCompanionVideoTab",
-      "startLine": 780,
-      "endLine": 809,
-      "startOffset": 29676,
-      "endOffset": 31254,
+      "startLine": 682,
+      "endLine": 711,
+      "startOffset": 26378,
+      "endOffset": 27956,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -370,10 +272,10 @@
     },
     {
       "name": "findYouTubeVideoTab",
-      "startLine": 811,
-      "endLine": 845,
-      "startOffset": 31258,
-      "endOffset": 33103,
+      "startLine": 713,
+      "endLine": 747,
+      "startOffset": 27960,
+      "endOffset": 29805,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -389,10 +291,10 @@
     },
     {
       "name": "getCaptionTracks",
-      "startLine": 847,
-      "endLine": 1020,
-      "startOffset": 33107,
-      "endOffset": 41529,
+      "startLine": 749,
+      "endLine": 922,
+      "startOffset": 29809,
+      "endOffset": 38231,
       "params": [
         "tabId"
       ],
@@ -408,10 +310,10 @@
     },
     {
       "name": "fetchJson3",
-      "startLine": 1022,
-      "endLine": 1141,
-      "startOffset": 41533,
-      "endOffset": 48121,
+      "startLine": 924,
+      "endLine": 1043,
+      "startOffset": 38235,
+      "endOffset": 44823,
       "params": [
         "tabId",
         "baseUrl",
@@ -433,10 +335,10 @@
     },
     {
       "name": "processSubtitles",
-      "startLine": 1146,
-      "endLine": 1225,
-      "startOffset": 48308,
-      "endOffset": 51075,
+      "startLine": 1048,
+      "endLine": 1127,
+      "startOffset": 45010,
+      "endOffset": 47777,
       "params": [
         "jsonData",
         "lang"
@@ -455,10 +357,10 @@
     },
     {
       "name": "processXmlSubtitles",
-      "startLine": 1227,
-      "endLine": 1317,
-      "startOffset": 51079,
-      "endOffset": 54605,
+      "startLine": 1129,
+      "endLine": 1219,
+      "startOffset": 47781,
+      "endOffset": 51307,
       "params": [
         "xmlText",
         "lang"
@@ -477,10 +379,10 @@
     },
     {
       "name": "processBilibiliSubtitles",
-      "startLine": 1319,
-      "endLine": 1456,
-      "startOffset": 54609,
-      "endOffset": 60163,
+      "startLine": 1221,
+      "endLine": 1358,
+      "startOffset": 51311,
+      "endOffset": 56865,
       "params": [
         "jsonData",
         "lang"
@@ -499,10 +401,10 @@
     },
     {
       "name": "segmentWithTokenizer",
-      "startLine": 1458,
-      "endLine": 1476,
-      "startOffset": 60167,
-      "endOffset": 61030,
+      "startLine": 1360,
+      "endLine": 1378,
+      "startOffset": 56869,
+      "endOffset": 57732,
       "params": [
         "parseResult"
       ],
@@ -520,10 +422,10 @@
     },
     {
       "name": "annotateVocab",
-      "startLine": 1507,
-      "endLine": 1563,
-      "startOffset": 62410,
-      "endOffset": 64901,
+      "startLine": 1409,
+      "endLine": 1465,
+      "startOffset": 59112,
+      "endOffset": 61603,
       "params": [
         "lines"
       ],
@@ -541,10 +443,10 @@
     },
     {
       "name": "convertLinesToSubtitlesData",
-      "startLine": 1565,
-      "endLine": 1588,
-      "startOffset": 64905,
-      "endOffset": 66061,
+      "startLine": 1467,
+      "endLine": 1490,
+      "startOffset": 61607,
+      "endOffset": 62763,
       "params": [
         "lines"
       ],
@@ -560,10 +462,10 @@
     },
     {
       "name": "_renderSubtitleCards",
-      "startLine": 1593,
-      "endLine": 1715,
-      "startOffset": 66226,
-      "endOffset": 71414,
+      "startLine": 1495,
+      "endLine": 1617,
+      "startOffset": 62928,
+      "endOffset": 68116,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -577,10 +479,10 @@
     },
     {
       "name": "_showTranslationStatus",
-      "startLine": 1720,
-      "endLine": 1739,
-      "startOffset": 71572,
-      "endOffset": 72184,
+      "startLine": 1622,
+      "endLine": 1641,
+      "startOffset": 68274,
+      "endOffset": 68886,
       "params": [
         "status",
         "detail"
@@ -599,10 +501,10 @@
     },
     {
       "name": "translateAllSubtitles",
-      "startLine": 1741,
-      "endLine": 1901,
-      "startOffset": 72188,
-      "endOffset": 79040,
+      "startLine": 1643,
+      "endLine": 1803,
+      "startOffset": 68890,
+      "endOffset": 75742,
       "params": [
         "forceRetranslate"
       ],
@@ -621,10 +523,10 @@
     },
     {
       "name": "_initTranslation",
-      "startLine": 1903,
-      "endLine": 1947,
-      "startOffset": 79044,
-      "endOffset": 81366,
+      "startLine": 1805,
+      "endLine": 1849,
+      "startOffset": 75746,
+      "endOffset": 78068,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -642,10 +544,10 @@
     },
     {
       "name": "serializeCurrentState",
-      "startLine": 1952,
-      "endLine": 1982,
-      "startOffset": 81548,
-      "endOffset": 82287,
+      "startLine": 1854,
+      "endLine": 1884,
+      "startOffset": 78250,
+      "endOffset": 78989,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -659,10 +561,10 @@
     },
     {
       "name": "deserializeAndApplyState",
-      "startLine": 1984,
-      "endLine": 2046,
-      "startOffset": 82291,
-      "endOffset": 84558,
+      "startLine": 1886,
+      "endLine": 1948,
+      "startOffset": 78993,
+      "endOffset": 81260,
       "params": [
         "migratedState"
       ],
@@ -678,10 +580,10 @@
     },
     {
       "name": "migrateToTab",
-      "startLine": 2048,
-      "endLine": 2067,
-      "startOffset": 84562,
-      "endOffset": 85276,
+      "startLine": 1950,
+      "endLine": 1969,
+      "startOffset": 81264,
+      "endOffset": 81978,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -699,10 +601,10 @@
     },
     {
       "name": "_initAfterDataLoaded",
-      "startLine": 2072,
-      "endLine": 2106,
-      "startOffset": 85451,
-      "endOffset": 86385,
+      "startLine": 1974,
+      "endLine": 2008,
+      "startOffset": 82153,
+      "endOffset": 83087,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -716,10 +618,10 @@
     },
     {
       "name": "showPlayer",
-      "startLine": 2108,
-      "endLine": 2120,
-      "startOffset": 86389,
-      "endOffset": 86996,
+      "startLine": 2010,
+      "endLine": 2022,
+      "startOffset": 83091,
+      "endOffset": 83698,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -733,10 +635,10 @@
     },
     {
       "name": "initDynamicTags",
-      "startLine": 2125,
-      "endLine": 2164,
-      "startOffset": 87165,
-      "endOffset": 88624,
+      "startLine": 2027,
+      "endLine": 2066,
+      "startOffset": 83867,
+      "endOffset": 85326,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -750,10 +652,10 @@
     },
     {
       "name": "renderFilters",
-      "startLine": 2166,
-      "endLine": 2218,
-      "startOffset": 88628,
-      "endOffset": 91177,
+      "startLine": 2068,
+      "endLine": 2120,
+      "startOffset": 85330,
+      "endOffset": 87879,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -767,10 +669,10 @@
     },
     {
       "name": "toggleStudyBookmark",
-      "startLine": 2224,
-      "endLine": 2268,
-      "startOffset": 91357,
-      "endOffset": 92892,
+      "startLine": 2126,
+      "endLine": 2170,
+      "startOffset": 88059,
+      "endOffset": 89594,
       "params": [
         "btn",
         "word"
@@ -787,10 +689,10 @@
     },
     {
       "name": "initWordbookUI",
-      "startLine": 2291,
-      "endLine": 2313,
-      "startOffset": 93692,
-      "endOffset": 94862,
+      "startLine": 2193,
+      "endLine": 2215,
+      "startOffset": 90394,
+      "endOffset": 91564,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -806,10 +708,10 @@
     },
     {
       "name": "initCards",
-      "startLine": 2325,
-      "endLine": 2367,
-      "startOffset": 95203,
-      "endOffset": 96887,
+      "startLine": 2227,
+      "endLine": 2269,
+      "startOffset": 91905,
+      "endOffset": 93589,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -823,10 +725,10 @@
     },
     {
       "name": "renderNextBatch",
-      "startLine": 2369,
-      "endLine": 2404,
-      "startOffset": 96891,
-      "endOffset": 98318,
+      "startLine": 2271,
+      "endLine": 2306,
+      "startOffset": 93593,
+      "endOffset": 95020,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -835,15 +737,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "card-management.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "setupIntersectionObserver",
-      "startLine": 2406,
-      "endLine": 2414,
-      "startOffset": 98322,
-      "endOffset": 98687,
+      "startLine": 2308,
+      "endLine": 2316,
+      "startOffset": 95024,
+      "endOffset": 95389,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -852,15 +754,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "card-management.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "renderUntilIndex",
-      "startLine": 2416,
-      "endLine": 2420,
-      "startOffset": 98691,
-      "endOffset": 98849,
+      "startLine": 2318,
+      "endLine": 2322,
+      "startOffset": 95393,
+      "endOffset": 95551,
       "params": [
         "index"
       ],
@@ -871,15 +773,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "card-management.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "initSubtitles",
-      "startLine": 2425,
-      "endLine": 2556,
-      "startOffset": 99029,
-      "endOffset": 104590,
+      "startLine": 2327,
+      "endLine": 2458,
+      "startOffset": 95731,
+      "endOffset": 101292,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -893,10 +795,10 @@
     },
     {
       "name": "toggleEditMode",
-      "startLine": 2561,
-      "endLine": 2698,
-      "startOffset": 104746,
-      "endOffset": 110708,
+      "startLine": 2463,
+      "endLine": 2600,
+      "startOffset": 101448,
+      "endOffset": 107410,
       "params": [
         "card"
       ],
@@ -907,15 +809,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "subtitle-render.js"
     },
     {
       "name": "saveEdit",
-      "startLine": 2700,
-      "endLine": 2715,
-      "startOffset": 110712,
-      "endOffset": 111240,
+      "startLine": 2602,
+      "endLine": 2617,
+      "startOffset": 107414,
+      "endOffset": 107942,
       "params": [
         "lineIndex",
         "rubyText",
@@ -933,10 +835,10 @@
     },
     {
       "name": "parseAndSaveRubyText",
-      "startLine": 2717,
-      "endLine": 2745,
-      "startOffset": 111244,
-      "endOffset": 112418,
+      "startLine": 2619,
+      "endLine": 2647,
+      "startOffset": 107946,
+      "endOffset": 109120,
       "params": [
         "lineIndex",
         "rubyText"
@@ -953,10 +855,10 @@
     },
     {
       "name": "updateCardDOM",
-      "startLine": 2747,
-      "endLine": 2854,
-      "startOffset": 112422,
-      "endOffset": 117129,
+      "startLine": 2649,
+      "endLine": 2756,
+      "startOffset": 109124,
+      "endOffset": 113831,
       "params": [
         "lineIndex"
       ],
@@ -972,10 +874,10 @@
     },
     {
       "name": "updateUI",
-      "startLine": 2888,
-      "endLine": 2919,
-      "startOffset": 118333,
-      "endOffset": 119336,
+      "startLine": 2790,
+      "endLine": 2821,
+      "startOffset": 115035,
+      "endOffset": 116038,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -989,10 +891,10 @@
     },
     {
       "name": "updatePlayState",
-      "startLine": 2921,
-      "endLine": 2928,
-      "startOffset": 119340,
-      "endOffset": 119583,
+      "startLine": 2823,
+      "endLine": 2830,
+      "startOffset": 116042,
+      "endOffset": 116285,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1006,10 +908,10 @@
     },
     {
       "name": "updateSliderBackground",
-      "startLine": 2930,
-      "endLine": 2938,
-      "startOffset": 119587,
-      "endOffset": 120012,
+      "startLine": 2832,
+      "endLine": 2840,
+      "startOffset": 116289,
+      "endOffset": 116714,
       "params": [
         "value"
       ],
@@ -1025,10 +927,10 @@
     },
     {
       "name": "updateMediaInfo",
-      "startLine": 2940,
-      "endLine": 2951,
-      "startOffset": 120016,
-      "endOffset": 120525,
+      "startLine": 2842,
+      "endLine": 2853,
+      "startOffset": 116718,
+      "endOffset": 117227,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1042,10 +944,10 @@
     },
     {
       "name": "handleMediaEnded",
-      "startLine": 2953,
-      "endLine": 2954,
-      "startOffset": 120529,
-      "endOffset": 120561,
+      "startLine": 2855,
+      "endLine": 2856,
+      "startOffset": 117231,
+      "endOffset": 117263,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1059,10 +961,10 @@
     },
     {
       "name": "updateVolumeIcon",
-      "startLine": 2963,
-      "endLine": 2972,
-      "startOffset": 120902,
-      "endOffset": 121569,
+      "startLine": 2865,
+      "endLine": 2874,
+      "startOffset": 117604,
+      "endOffset": 118271,
       "params": [
         "volume",
         "muted"
@@ -1079,10 +981,10 @@
     },
     {
       "name": "setPlaybackRate",
-      "startLine": 3010,
-      "endLine": 3016,
-      "startOffset": 122827,
-      "endOffset": 123141,
+      "startLine": 2912,
+      "endLine": 2918,
+      "startOffset": 119529,
+      "endOffset": 119843,
       "params": [
         "rate"
       ],
@@ -1098,10 +1000,10 @@
     },
     {
       "name": "syncPiPBodyClasses",
-      "startLine": 3096,
-      "endLine": 3096,
-      "startOffset": 126267,
-      "endOffset": 126303,
+      "startLine": 2998,
+      "endLine": 2998,
+      "startOffset": 122969,
+      "endOffset": 123005,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1115,10 +1017,10 @@
     },
     {
       "name": "handleUserScroll",
-      "startLine": 3119,
-      "endLine": 3130,
-      "startOffset": 128751,
-      "endOffset": 129114,
+      "startLine": 3021,
+      "endLine": 3032,
+      "startOffset": 125453,
+      "endOffset": 125816,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1132,10 +1034,10 @@
     },
     {
       "name": "initGlobalScrollListeners",
-      "startLine": 3132,
-      "endLine": 3138,
-      "startOffset": 129118,
-      "endOffset": 129589,
+      "startLine": 3034,
+      "endLine": 3040,
+      "startOffset": 125820,
+      "endOffset": 126291,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1144,15 +1046,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "card-management.js"
     },
     {
       "name": "findActiveLineIndex",
-      "startLine": 3140,
-      "endLine": 3149,
-      "startOffset": 129593,
-      "endOffset": 130005,
+      "startLine": 3042,
+      "endLine": 3051,
+      "startOffset": 126295,
+      "endOffset": 126707,
       "params": [
         "currentTimeMs"
       ],
@@ -1168,10 +1070,10 @@
     },
     {
       "name": "updateCachedCards",
-      "startLine": 3151,
-      "endLine": 3153,
-      "startOffset": 130009,
-      "endOffset": 130118,
+      "startLine": 3053,
+      "endLine": 3055,
+      "startOffset": 126711,
+      "endOffset": 126820,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1185,10 +1087,10 @@
     },
     {
       "name": "_scrollToCardElement",
-      "startLine": 3155,
-      "endLine": 3166,
-      "startOffset": 130122,
-      "endOffset": 130651,
+      "startLine": 3057,
+      "endLine": 3068,
+      "startOffset": 126824,
+      "endOffset": 127353,
       "params": [
         "cardEl"
       ],
@@ -1199,15 +1101,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "subtitle-navigate.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "scrollToCard",
-      "startLine": 3168,
-      "endLine": 3256,
-      "startOffset": 130655,
-      "endOffset": 134971,
+      "startLine": 3070,
+      "endLine": 3158,
+      "startOffset": 127357,
+      "endOffset": 131673,
       "params": [
         "index",
         "force"
@@ -1224,10 +1126,10 @@
     },
     {
       "name": "clearAllHighlights",
-      "startLine": 3258,
-      "endLine": 3263,
-      "startOffset": 134975,
-      "endOffset": 135269,
+      "startLine": 3160,
+      "endLine": 3165,
+      "startOffset": 131677,
+      "endOffset": 131971,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1241,10 +1143,10 @@
     },
     {
       "name": "updateSubtitleHighlight",
-      "startLine": 3265,
-      "endLine": 3450,
-      "startOffset": 135273,
-      "endOffset": 144087,
+      "startLine": 3167,
+      "endLine": 3352,
+      "startOffset": 131975,
+      "endOffset": 140789,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1258,10 +1160,10 @@
     },
     {
       "name": "toggleRepeatMode",
-      "startLine": 3457,
-      "endLine": 3472,
-      "startOffset": 144305,
-      "endOffset": 144989,
+      "startLine": 3359,
+      "endLine": 3374,
+      "startOffset": 141007,
+      "endOffset": 141691,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1270,15 +1172,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "card-management.js"
     },
     {
       "name": "updateRepeatInfo",
-      "startLine": 3474,
-      "endLine": 3483,
-      "startOffset": 144993,
-      "endOffset": 145476,
+      "startLine": 3376,
+      "endLine": 3385,
+      "startOffset": 141695,
+      "endOffset": 142178,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1292,10 +1194,10 @@
     },
     {
       "name": "setRepeatInterval",
-      "startLine": 3485,
-      "endLine": 3505,
-      "startOffset": 145480,
-      "endOffset": 146230,
+      "startLine": 3387,
+      "endLine": 3407,
+      "startOffset": 142182,
+      "endOffset": 142932,
       "params": [
         "start",
         "end",
@@ -1308,15 +1210,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "card-management.js"
     },
     {
       "name": "setRepeatFromToolbar",
-      "startLine": 3509,
-      "endLine": 3528,
-      "startOffset": 146307,
-      "endOffset": 147027,
+      "startLine": 3411,
+      "endLine": 3430,
+      "startOffset": 143009,
+      "endOffset": 143729,
       "params": [
         "startTimestampMs",
         "endTimestampMs",
@@ -1334,67 +1236,12 @@
     },
     {
       "name": "jumpToSentence",
-      "startLine": 3533,
-      "endLine": 3599,
-      "startOffset": 147193,
-      "endOffset": 150150,
+      "startLine": 3435,
+      "endLine": 3501,
+      "startOffset": 143895,
+      "endOffset": 146852,
       "params": [
         "direction"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "subtitle-navigate.js"
-    },
-    {
-      "name": "updateSelectedCard",
-      "startLine": 3601,
-      "endLine": 3612,
-      "startOffset": 150154,
-      "endOffset": 150810,
-      "params": [
-        "index"
-      ],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "subtitle-navigate.js"
-    },
-    {
-      "name": "showKeyboardIndicator",
-      "startLine": 3625,
-      "endLine": 3632,
-      "startOffset": 151378,
-      "endOffset": 151729,
-      "params": [],
-      "isAsync": false,
-      "isWindowMounted": false,
-      "windowMountKind": null,
-      "dependsOnChrome": false,
-      "chromeApis": [],
-      "kind": "FunctionDeclaration",
-      "isFormerlyMissed": false,
-      "category": "C",
-      "targetModule": "subtitle-navigate.js"
-    },
-    {
-      "name": "toggleDrawer",
-      "startLine": 3702,
-      "endLine": 3718,
-      "startOffset": 154577,
-      "endOffset": 155325,
-      "params": [
-        "show"
       ],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1407,11 +1254,66 @@
       "targetModule": "app.js"
     },
     {
+      "name": "updateSelectedCard",
+      "startLine": 3503,
+      "endLine": 3514,
+      "startOffset": 146856,
+      "endOffset": 147512,
+      "params": [
+        "index"
+      ],
+      "isAsync": false,
+      "isWindowMounted": false,
+      "windowMountKind": null,
+      "dependsOnChrome": false,
+      "chromeApis": [],
+      "kind": "FunctionDeclaration",
+      "isFormerlyMissed": false,
+      "category": "util",
+      "targetModule": "app.js"
+    },
+    {
+      "name": "showKeyboardIndicator",
+      "startLine": 3527,
+      "endLine": 3534,
+      "startOffset": 148080,
+      "endOffset": 148431,
+      "params": [],
+      "isAsync": false,
+      "isWindowMounted": false,
+      "windowMountKind": null,
+      "dependsOnChrome": false,
+      "chromeApis": [],
+      "kind": "FunctionDeclaration",
+      "isFormerlyMissed": false,
+      "category": "util",
+      "targetModule": "app.js"
+    },
+    {
+      "name": "toggleDrawer",
+      "startLine": 3604,
+      "endLine": 3620,
+      "startOffset": 151279,
+      "endOffset": 152027,
+      "params": [
+        "show"
+      ],
+      "isAsync": false,
+      "isWindowMounted": false,
+      "windowMountKind": null,
+      "dependsOnChrome": false,
+      "chromeApis": [],
+      "kind": "FunctionDeclaration",
+      "isFormerlyMissed": false,
+      "category": "C",
+      "targetModule": "subtitle-navigate.js"
+    },
+    {
       "name": "switchTab",
-      "startLine": 3720,
-      "endLine": 3730,
-      "startOffset": 155329,
-      "endOffset": 155826,
+      "startLine": 3622,
+      "endLine": 3632,
+      "startOffset": 152031,
+      "endOffset": 152528,
       "params": [
         "tabName",
         "btnElement"
@@ -1423,15 +1325,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "subtitle-navigate.js"
     },
     {
       "name": "setupSidebarScrollListeners",
-      "startLine": 3732,
-      "endLine": 3744,
-      "startOffset": 155830,
-      "endOffset": 156367,
+      "startLine": 3634,
+      "endLine": 3646,
+      "startOffset": 152532,
+      "endOffset": 153069,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1445,10 +1347,10 @@
     },
     {
       "name": "generateOutline",
-      "startLine": 3754,
-      "endLine": 3800,
-      "startOffset": 156686,
-      "endOffset": 158551,
+      "startLine": 3656,
+      "endLine": 3702,
+      "startOffset": 153388,
+      "endOffset": 155253,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1462,10 +1364,10 @@
     },
     {
       "name": "toggleSearchBox",
-      "startLine": 3893,
-      "endLine": 3903,
-      "startOffset": 162461,
-      "endOffset": 162870,
+      "startLine": 3795,
+      "endLine": 3805,
+      "startOffset": 159163,
+      "endOffset": 159572,
       "params": [
         "type"
       ],
@@ -1481,10 +1383,10 @@
     },
     {
       "name": "toggleFocusMode",
-      "startLine": 3905,
-      "endLine": 3907,
-      "startOffset": 162874,
-      "endOffset": 162960,
+      "startLine": 3807,
+      "endLine": 3809,
+      "startOffset": 159576,
+      "endOffset": 159662,
       "params": [
         "btn",
         "type"
@@ -1501,10 +1403,10 @@
     },
     {
       "name": "toggleFilterSection",
-      "startLine": 3909,
-      "endLine": 3912,
-      "startOffset": 162964,
-      "endOffset": 163158,
+      "startLine": 3811,
+      "endLine": 3814,
+      "startOffset": 159666,
+      "endOffset": 159860,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1518,10 +1420,10 @@
     },
     {
       "name": "showTooltip",
-      "startLine": 3925,
-      "endLine": 4028,
-      "startOffset": 163536,
-      "endOffset": 167658,
+      "startLine": 3827,
+      "endLine": 3930,
+      "startOffset": 160238,
+      "endOffset": 164360,
       "params": [
         "el"
       ],
@@ -1537,10 +1439,10 @@
     },
     {
       "name": "hideTooltip",
-      "startLine": 4030,
-      "endLine": 4035,
-      "startOffset": 167662,
-      "endOffset": 167828,
+      "startLine": 3932,
+      "endLine": 3937,
+      "startOffset": 164364,
+      "endOffset": 164530,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1554,10 +1456,10 @@
     },
     {
       "name": "toggleTooltipBookmark",
-      "startLine": 4051,
-      "endLine": 4090,
-      "startOffset": 168129,
-      "endOffset": 169921,
+      "startLine": 3953,
+      "endLine": 3992,
+      "startOffset": 164831,
+      "endOffset": 166623,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -1571,10 +1473,10 @@
     },
     {
       "name": "_detectMediaTypeForTooltip",
-      "startLine": 4092,
-      "endLine": 4098,
-      "startOffset": 169926,
-      "endOffset": 170183,
+      "startLine": 3994,
+      "endLine": 4000,
+      "startOffset": 166628,
+      "endOffset": 166885,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1583,15 +1485,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "B",
-      "targetModule": "tooltip-bookmark.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "_syncStudylistBookmarkState",
-      "startLine": 4100,
-      "endLine": 4115,
-      "startOffset": 170187,
-      "endOffset": 170823,
+      "startLine": 4002,
+      "endLine": 4017,
+      "startOffset": 166889,
+      "endOffset": 167525,
       "params": [
         "word"
       ],
@@ -1607,10 +1509,10 @@
     },
     {
       "name": "_syncStudylistBookmarkState",
-      "startLine": 4116,
-      "endLine": 4116,
-      "startOffset": 170825,
-      "endOffset": 170890,
+      "startLine": 4018,
+      "endLine": 4018,
+      "startOffset": 167527,
+      "endOffset": 167592,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -1625,10 +1527,10 @@
     },
     {
       "name": "highlightSameWords",
-      "startLine": 4118,
-      "endLine": 4126,
-      "startOffset": 170894,
-      "endOffset": 171279,
+      "startLine": 4020,
+      "endLine": 4028,
+      "startOffset": 167596,
+      "endOffset": 167981,
       "params": [
         "sourceEl",
         "isActive"
@@ -1645,10 +1547,10 @@
     },
     {
       "name": "renderStudyList",
-      "startLine": 4131,
-      "endLine": 4174,
-      "startOffset": 171436,
-      "endOffset": 173369,
+      "startLine": 4033,
+      "endLine": 4076,
+      "startOffset": 168138,
+      "endOffset": 170071,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1662,10 +1564,10 @@
     },
     {
       "name": "renderStudyListBatch",
-      "startLine": 4176,
-      "endLine": 4274,
-      "startOffset": 173373,
-      "endOffset": 178647,
+      "startLine": 4078,
+      "endLine": 4176,
+      "startOffset": 170075,
+      "endOffset": 175349,
       "params": [
         "container"
       ],
@@ -1681,10 +1583,10 @@
     },
     {
       "name": "setupStudyListObserver",
-      "startLine": 4276,
-      "endLine": 4288,
-      "startOffset": 178651,
-      "endOffset": 179284,
+      "startLine": 4178,
+      "endLine": 4190,
+      "startOffset": 175353,
+      "endOffset": 175986,
       "params": [
         "container"
       ],
@@ -1700,10 +1602,10 @@
     },
     {
       "name": "toggleSpeakerFilter",
-      "startLine": 4293,
-      "endLine": 4334,
-      "startOffset": 179445,
-      "endOffset": 181508,
+      "startLine": 4195,
+      "endLine": 4236,
+      "startOffset": 176147,
+      "endOffset": 178210,
       "params": [
         "speaker"
       ],
@@ -1714,15 +1616,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "B",
-      "targetModule": "speaker-filter.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "initSpeakerFilter",
-      "startLine": 4336,
-      "endLine": 4403,
-      "startOffset": 181512,
-      "endOffset": 184866,
+      "startLine": 4238,
+      "endLine": 4305,
+      "startOffset": 178214,
+      "endOffset": 181568,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1736,10 +1638,10 @@
     },
     {
       "name": "updateSpeakerVisibility",
-      "startLine": 4405,
-      "endLine": 4454,
-      "startOffset": 184870,
-      "endOffset": 187165,
+      "startLine": 4307,
+      "endLine": 4356,
+      "startOffset": 181572,
+      "endOffset": 183867,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1748,15 +1650,15 @@
       "chromeApis": [],
       "kind": "FunctionDeclaration",
       "isFormerlyMissed": false,
-      "category": "B",
-      "targetModule": "speaker-filter.js"
+      "category": "util",
+      "targetModule": "app.js"
     },
     {
       "name": "initChapters",
-      "startLine": 4459,
-      "endLine": 4519,
-      "startOffset": 187319,
-      "endOffset": 190362,
+      "startLine": 4361,
+      "endLine": 4421,
+      "startOffset": 184021,
+      "endOffset": 187064,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1770,10 +1672,10 @@
     },
     {
       "name": "updateChapterStatus",
-      "startLine": 4521,
-      "endLine": 4547,
-      "startOffset": 190366,
-      "endOffset": 191623,
+      "startLine": 4423,
+      "endLine": 4449,
+      "startOffset": 187068,
+      "endOffset": 188325,
       "params": [
         "currentTime"
       ],
@@ -1789,10 +1691,10 @@
     },
     {
       "name": "toggleChapterFilterMode",
-      "startLine": 4549,
-      "endLine": 4566,
-      "startOffset": 191627,
-      "endOffset": 192262,
+      "startLine": 4451,
+      "endLine": 4468,
+      "startOffset": 188329,
+      "endOffset": 188964,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1806,10 +1708,10 @@
     },
     {
       "name": "toggleChapterFilter",
-      "startLine": 4568,
-      "endLine": 4596,
-      "startOffset": 192266,
-      "endOffset": 193206,
+      "startLine": 4470,
+      "endLine": 4498,
+      "startOffset": 188968,
+      "endOffset": 189908,
       "params": [
         "chapterIndex"
       ],
@@ -1825,10 +1727,10 @@
     },
     {
       "name": "mapGlobalToFilteredProgress",
-      "startLine": 4598,
-      "endLine": 4613,
-      "startOffset": 193210,
-      "endOffset": 193918,
+      "startLine": 4500,
+      "endLine": 4515,
+      "startOffset": 189912,
+      "endOffset": 190620,
       "params": [
         "globalTime"
       ],
@@ -1844,10 +1746,10 @@
     },
     {
       "name": "mapFilteredToGlobalTime",
-      "startLine": 4615,
-      "endLine": 4631,
-      "startOffset": 193922,
-      "endOffset": 194615,
+      "startLine": 4517,
+      "endLine": 4533,
+      "startOffset": 190624,
+      "endOffset": 191317,
       "params": [
         "percent"
       ],
@@ -1863,10 +1765,10 @@
     },
     {
       "name": "isInFilteredChapter",
-      "startLine": 4633,
-      "endLine": 4636,
-      "startOffset": 194619,
-      "endOffset": 194809,
+      "startLine": 4535,
+      "endLine": 4538,
+      "startOffset": 191321,
+      "endOffset": 191511,
       "params": [
         "cardStartTime",
         "cardEndTime"
@@ -1883,10 +1785,10 @@
     },
     {
       "name": "activateCC",
-      "startLine": 4644,
-      "endLine": 4714,
-      "startOffset": 195031,
-      "endOffset": 197771,
+      "startLine": 4546,
+      "endLine": 4616,
+      "startOffset": 191733,
+      "endOffset": 194473,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -1902,10 +1804,10 @@
     },
     {
       "name": "deactivateCC",
-      "startLine": 4716,
-      "endLine": 4725,
-      "startOffset": 197775,
-      "endOffset": 198174,
+      "startLine": 4618,
+      "endLine": 4627,
+      "startOffset": 194477,
+      "endOffset": 194876,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1919,10 +1821,10 @@
     },
     {
       "name": "toggleCC",
-      "startLine": 4727,
-      "endLine": 4730,
-      "startOffset": 198178,
-      "endOffset": 198261,
+      "startLine": 4629,
+      "endLine": 4632,
+      "startOffset": 194880,
+      "endOffset": 194963,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1936,10 +1838,10 @@
     },
     {
       "name": "updateCCSettings",
-      "startLine": 4732,
-      "endLine": 4744,
-      "startOffset": 198265,
-      "endOffset": 198837,
+      "startLine": 4634,
+      "endLine": 4646,
+      "startOffset": 194967,
+      "endOffset": 195539,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1953,10 +1855,10 @@
     },
     {
       "name": "updateCCOverlayContent",
-      "startLine": 4746,
-      "endLine": 4748,
-      "startOffset": 198841,
-      "endOffset": 198934,
+      "startLine": 4648,
+      "endLine": 4650,
+      "startOffset": 195543,
+      "endOffset": 195636,
       "params": [
         "time"
       ],
@@ -1972,10 +1874,10 @@
     },
     {
       "name": "bindGlobalCCSettings",
-      "startLine": 4750,
-      "endLine": 4864,
-      "startOffset": 198938,
-      "endOffset": 205473,
+      "startLine": 4652,
+      "endLine": 4766,
+      "startOffset": 195640,
+      "endOffset": 202175,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -1989,10 +1891,10 @@
     },
     {
       "name": "millisecondsToASS",
-      "startLine": 4869,
-      "endLine": 4876,
-      "startOffset": 205626,
-      "endOffset": 206075,
+      "startLine": 4771,
+      "endLine": 4778,
+      "startOffset": 202328,
+      "endOffset": 202777,
       "params": [
         "milliseconds"
       ],
@@ -2008,10 +1910,10 @@
     },
     {
       "name": "millisecondsToSRT",
-      "startLine": 4878,
-      "endLine": 4885,
-      "startOffset": 206079,
-      "endOffset": 206549,
+      "startLine": 4780,
+      "endLine": 4787,
+      "startOffset": 202781,
+      "endOffset": 203251,
       "params": [
         "milliseconds"
       ],
@@ -2027,10 +1929,10 @@
     },
     {
       "name": "millisecondsToLRC",
-      "startLine": 4887,
-      "endLine": 4893,
-      "startOffset": 206553,
-      "endOffset": 206932,
+      "startLine": 4789,
+      "endLine": 4795,
+      "startOffset": 203255,
+      "endOffset": 203634,
       "params": [
         "milliseconds"
       ],
@@ -2046,10 +1948,10 @@
     },
     {
       "name": "showSubtitleExportMenu",
-      "startLine": 4895,
-      "endLine": 4964,
-      "startOffset": 206936,
-      "endOffset": 210224,
+      "startLine": 4797,
+      "endLine": 4866,
+      "startOffset": 203638,
+      "endOffset": 206926,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2063,10 +1965,10 @@
     },
     {
       "name": "closeSubtitleMenu",
-      "startLine": 4966,
-      "endLine": 4971,
-      "startOffset": 210228,
-      "endOffset": 210463,
+      "startLine": 4868,
+      "endLine": 4873,
+      "startOffset": 206930,
+      "endOffset": 207165,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2080,10 +1982,10 @@
     },
     {
       "name": "showQuickExportMenu",
-      "startLine": 4973,
-      "endLine": 5055,
-      "startOffset": 210467,
-      "endOffset": 214335,
+      "startLine": 4875,
+      "endLine": 4957,
+      "startOffset": 207169,
+      "endOffset": 211037,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2097,10 +1999,10 @@
     },
     {
       "name": "closeQuickExportMenu",
-      "startLine": 5057,
-      "endLine": 5062,
-      "startOffset": 214339,
-      "endOffset": 214589,
+      "startLine": 4959,
+      "endLine": 4964,
+      "startOffset": 211041,
+      "endOffset": 211291,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2114,10 +2016,10 @@
     },
     {
       "name": "showCSVExportMenu",
-      "startLine": 5064,
-      "endLine": 5147,
-      "startOffset": 214593,
-      "endOffset": 218751,
+      "startLine": 4966,
+      "endLine": 5049,
+      "startOffset": 211295,
+      "endOffset": 215453,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2131,10 +2033,10 @@
     },
     {
       "name": "closeCSVExportMenu",
-      "startLine": 5149,
-      "endLine": 5154,
-      "startOffset": 218755,
-      "endOffset": 218999,
+      "startLine": 5051,
+      "endLine": 5056,
+      "startOffset": 215457,
+      "endOffset": 215701,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2148,10 +2050,10 @@
     },
     {
       "name": "exportGenericSubtitles",
-      "startLine": 5156,
-      "endLine": 5220,
-      "startOffset": 219003,
-      "endOffset": 221730,
+      "startLine": 5058,
+      "endLine": 5122,
+      "startOffset": 215705,
+      "endOffset": 218432,
       "params": [
         "format",
         "includeOriginal",
@@ -2169,10 +2071,10 @@
     },
     {
       "name": "exportCSV",
-      "startLine": 5222,
-      "endLine": 5316,
-      "startOffset": 221734,
-      "endOffset": 225103,
+      "startLine": 5124,
+      "endLine": 5218,
+      "startOffset": 218436,
+      "endOffset": 221805,
       "params": [
         "selectedColumns"
       ],
@@ -2188,10 +2090,10 @@
     },
     {
       "name": "exportRubyTxt",
-      "startLine": 5318,
-      "endLine": 5336,
-      "startOffset": 225107,
-      "endOffset": 225751,
+      "startLine": 5220,
+      "endLine": 5238,
+      "startOffset": 221809,
+      "endOffset": 222453,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2205,10 +2107,10 @@
     },
     {
       "name": "exportStudylist",
-      "startLine": 5338,
-      "endLine": 5369,
-      "startOffset": 225755,
-      "endOffset": 226954,
+      "startLine": 5240,
+      "endLine": 5271,
+      "startOffset": 222457,
+      "endOffset": 223656,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2222,10 +2124,10 @@
     },
     {
       "name": "exportAsMarkdownNotes",
-      "startLine": 5371,
-      "endLine": 5381,
-      "startOffset": 226958,
-      "endOffset": 227399,
+      "startLine": 5273,
+      "endLine": 5283,
+      "startOffset": 223660,
+      "endOffset": 224101,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2239,10 +2141,10 @@
     },
     {
       "name": "lookupWord",
-      "startLine": 5386,
-      "endLine": 5412,
-      "startOffset": 227557,
-      "endOffset": 228850,
+      "startLine": 5288,
+      "endLine": 5314,
+      "startOffset": 224259,
+      "endOffset": 225552,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2256,10 +2158,10 @@
     },
     {
       "name": "setupTimePolling",
-      "startLine": 5417,
-      "endLine": 5440,
-      "startOffset": 229009,
-      "endOffset": 229977,
+      "startLine": 5319,
+      "endLine": 5342,
+      "startOffset": 225711,
+      "endOffset": 226679,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2273,10 +2175,10 @@
     },
     {
       "name": "setupPopupManagement",
-      "startLine": 5445,
-      "endLine": 5505,
-      "startOffset": 230140,
-      "endOffset": 232968,
+      "startLine": 5347,
+      "endLine": 5407,
+      "startOffset": 226842,
+      "endOffset": 229670,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2290,10 +2192,10 @@
     },
     {
       "name": "_escapeHtml",
-      "startLine": 5519,
-      "endLine": 5521,
-      "startOffset": 233354,
-      "endOffset": 233508,
+      "startLine": 5421,
+      "endLine": 5423,
+      "startOffset": 230056,
+      "endOffset": 230210,
       "params": [
         "s"
       ],
@@ -2309,10 +2211,10 @@
     },
     {
       "name": "renderRecentWatchList",
-      "startLine": 5523,
-      "endLine": 5557,
-      "startOffset": 233512,
-      "endOffset": 235403,
+      "startLine": 5425,
+      "endLine": 5459,
+      "startOffset": 230214,
+      "endOffset": 232105,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2326,10 +2228,10 @@
     },
     {
       "name": "openRecentItem",
-      "startLine": 5559,
-      "endLine": 5609,
-      "startOffset": 235407,
-      "endOffset": 237223,
+      "startLine": 5461,
+      "endLine": 5511,
+      "startOffset": 232109,
+      "endOffset": 233925,
       "params": [
         "source_id"
       ],
@@ -2348,10 +2250,10 @@
     },
     {
       "name": "toggleTheme",
-      "startLine": 5616,
-      "endLine": 5616,
-      "startOffset": 237479,
-      "endOffset": 237512,
+      "startLine": 5518,
+      "endLine": 5518,
+      "startOffset": 234181,
+      "endOffset": 234214,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2366,10 +2268,10 @@
     },
     {
       "name": "toggleFullscreen",
-      "startLine": 5617,
-      "endLine": 5617,
-      "startOffset": 237514,
-      "endOffset": 237557,
+      "startLine": 5519,
+      "endLine": 5519,
+      "startOffset": 234216,
+      "endOffset": 234259,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2384,10 +2286,10 @@
     },
     {
       "name": "toggleDrawer",
-      "startLine": 5618,
-      "endLine": 5618,
-      "startOffset": 237559,
-      "endOffset": 237594,
+      "startLine": 5520,
+      "endLine": 5520,
+      "startOffset": 234261,
+      "endOffset": 234296,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2397,15 +2299,15 @@
       "kind": "WindowRefMount",
       "refersTo": "toggleDrawer",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "subtitle-navigate.js"
     },
     {
       "name": "switchTab",
-      "startLine": 5619,
-      "endLine": 5619,
-      "startOffset": 237596,
-      "endOffset": 237625,
+      "startLine": 5521,
+      "endLine": 5521,
+      "startOffset": 234298,
+      "endOffset": 234327,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2415,15 +2317,15 @@
       "kind": "WindowRefMount",
       "refersTo": "switchTab",
       "isFormerlyMissed": false,
-      "category": "util",
-      "targetModule": "app.js"
+      "category": "C",
+      "targetModule": "subtitle-navigate.js"
     },
     {
       "name": "toggleSearchBox",
-      "startLine": 5620,
-      "endLine": 5620,
-      "startOffset": 237627,
-      "endOffset": 237668,
+      "startLine": 5522,
+      "endLine": 5522,
+      "startOffset": 234329,
+      "endOffset": 234370,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2438,10 +2340,10 @@
     },
     {
       "name": "toggleFocusMode",
-      "startLine": 5621,
-      "endLine": 5621,
-      "startOffset": 237670,
-      "endOffset": 237711,
+      "startLine": 5523,
+      "endLine": 5523,
+      "startOffset": 234372,
+      "endOffset": 234413,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2456,10 +2358,10 @@
     },
     {
       "name": "toggleFilterSection",
-      "startLine": 5622,
-      "endLine": 5622,
-      "startOffset": 237713,
-      "endOffset": 237762,
+      "startLine": 5524,
+      "endLine": 5524,
+      "startOffset": 234415,
+      "endOffset": 234464,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2474,10 +2376,10 @@
     },
     {
       "name": "toggleChapterFilterMode",
-      "startLine": 5623,
-      "endLine": 5623,
-      "startOffset": 237764,
-      "endOffset": 237821,
+      "startLine": 5525,
+      "endLine": 5525,
+      "startOffset": 234466,
+      "endOffset": 234523,
       "params": [],
       "isAsync": false,
       "isWindowMounted": true,
@@ -2492,10 +2394,10 @@
     },
     {
       "name": "restoreOpenlistPairing",
-      "startLine": 5629,
-      "endLine": 5701,
-      "startOffset": 238037,
-      "endOffset": 241099,
+      "startLine": 5531,
+      "endLine": 5603,
+      "startOffset": 234739,
+      "endOffset": 237801,
       "params": [
         "pairing",
         "seekTo"
@@ -2515,10 +2417,10 @@
     },
     {
       "name": "syncToggleToStorage",
-      "startLine": 6004,
-      "endLine": 6010,
-      "startOffset": 253919,
-      "endOffset": 254203,
+      "startLine": 5906,
+      "endLine": 5912,
+      "startOffset": 250621,
+      "endOffset": 250905,
       "params": [
         "key",
         "value"
@@ -2538,10 +2440,10 @@
     },
     {
       "name": "loadAndApplyOptionsSettings",
-      "startLine": 6012,
-      "endLine": 6114,
-      "startOffset": 254207,
-      "endOffset": 259557,
+      "startLine": 5914,
+      "endLine": 6016,
+      "startOffset": 250909,
+      "endOffset": 256259,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -2558,10 +2460,10 @@
     },
     {
       "name": "fetchBilibiliSubtitleTracksFromApi",
-      "startLine": 6119,
-      "endLine": 6233,
-      "startOffset": 259747,
-      "endOffset": 266219,
+      "startLine": 6021,
+      "endLine": 6135,
+      "startOffset": 256449,
+      "endOffset": 262921,
       "params": [
         "tabId",
         "trackData"
@@ -2580,10 +2482,10 @@
     },
     {
       "name": "getSidepanelOpenListSettings",
-      "startLine": 6242,
-      "endLine": 6255,
-      "startOffset": 266513,
-      "endOffset": 267052,
+      "startLine": 6144,
+      "endLine": 6157,
+      "startOffset": 263215,
+      "endOffset": 263754,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2599,10 +2501,10 @@
     },
     {
       "name": "isOpenListSubtitleFile",
-      "startLine": 6257,
-      "endLine": 6260,
-      "startOffset": 267056,
-      "endOffset": 267225,
+      "startLine": 6159,
+      "endLine": 6162,
+      "startOffset": 263758,
+      "endOffset": 263927,
       "params": [
         "name"
       ],
@@ -2618,10 +2520,10 @@
     },
     {
       "name": "openSidepanelOpenListBrowser",
-      "startLine": 6262,
-      "endLine": 6310,
-      "startOffset": 267229,
-      "endOffset": 269532,
+      "startLine": 6164,
+      "endLine": 6212,
+      "startOffset": 263931,
+      "endOffset": 266234,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2635,10 +2537,10 @@
     },
     {
       "name": "navigateSidepanelOpenList",
-      "startLine": 6312,
-      "endLine": 6380,
-      "startOffset": 269536,
-      "endOffset": 272917,
+      "startLine": 6214,
+      "endLine": 6282,
+      "startOffset": 266238,
+      "endOffset": 269619,
       "params": [
         "path"
       ],
@@ -2654,10 +2556,10 @@
     },
     {
       "name": "formatFileSizeSidepanel",
-      "startLine": 6382,
-      "endLine": 6387,
-      "startOffset": 272921,
-      "endOffset": 273232,
+      "startLine": 6284,
+      "endLine": 6289,
+      "startOffset": 269623,
+      "endOffset": 269934,
       "params": [
         "bytes"
       ],
@@ -2673,10 +2575,10 @@
     },
     {
       "name": "loadSidepanelOpenListFile",
-      "startLine": 6389,
-      "endLine": 6418,
-      "startOffset": 273236,
-      "endOffset": 274502,
+      "startLine": 6291,
+      "endLine": 6320,
+      "startOffset": 269938,
+      "endOffset": 271204,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2690,10 +2592,10 @@
     },
     {
       "name": "performSidepanelMusicSearch",
-      "startLine": 6425,
-      "endLine": 6476,
-      "startOffset": 274728,
-      "endOffset": 277251,
+      "startLine": 6327,
+      "endLine": 6378,
+      "startOffset": 271430,
+      "endOffset": 273953,
       "params": [
         "keyword"
       ],
@@ -2709,10 +2611,10 @@
     },
     {
       "name": "escapeHtmlSidepanel",
-      "startLine": 6478,
-      "endLine": 6481,
-      "startOffset": 277255,
-      "endOffset": 277427,
+      "startLine": 6380,
+      "endLine": 6383,
+      "startOffset": 273957,
+      "endOffset": 274129,
       "params": [
         "str"
       ],
@@ -2728,10 +2630,10 @@
     },
     {
       "name": "loadMusicLyricOnlyInSidepanel",
-      "startLine": 6483,
-      "endLine": 6544,
-      "startOffset": 277431,
-      "endOffset": 280035,
+      "startLine": 6385,
+      "endLine": 6446,
+      "startOffset": 274133,
+      "endOffset": 276737,
       "params": [
         "song",
         "btn"
@@ -2748,10 +2650,10 @@
     },
     {
       "name": "_applyVerbatimLinesInSidepanel",
-      "startLine": 6546,
-      "endLine": 6648,
-      "startOffset": 280039,
-      "endOffset": 285189,
+      "startLine": 6448,
+      "endLine": 6550,
+      "startOffset": 276741,
+      "endOffset": 281891,
       "params": [
         "verbatimLines",
         "translation"
@@ -2770,10 +2672,10 @@
     },
     {
       "name": "_buildCharToVerbatimMap",
-      "startLine": 6650,
-      "endLine": 6663,
-      "startOffset": 285193,
-      "endOffset": 285896,
+      "startLine": 6552,
+      "endLine": 6565,
+      "startOffset": 281895,
+      "endOffset": 282598,
       "params": [
         "verbatimWords",
         "lineStartMs"
@@ -2790,10 +2692,10 @@
     },
     {
       "name": "_kataToHira",
-      "startLine": 6665,
-      "endLine": 6667,
-      "startOffset": 285900,
-      "endOffset": 286025,
+      "startLine": 6567,
+      "endLine": 6569,
+      "startOffset": 282602,
+      "endOffset": 282727,
       "params": [
         "str"
       ],
@@ -2809,10 +2711,10 @@
     },
     {
       "name": "_applyTranslationContent",
-      "startLine": 6669,
-      "endLine": 6692,
-      "startOffset": 286029,
-      "endOffset": 287132,
+      "startLine": 6571,
+      "endLine": 6594,
+      "startOffset": 282731,
+      "endOffset": 283834,
       "params": [
         "lines",
         "translationText"
@@ -2829,10 +2731,10 @@
     },
     {
       "name": "loadSubtitleFromLrcText",
-      "startLine": 6694,
-      "endLine": 6897,
-      "startOffset": 287136,
-      "endOffset": 295953,
+      "startLine": 6596,
+      "endLine": 6799,
+      "startOffset": 283838,
+      "endOffset": 292655,
       "params": [
         "text",
         "title",
@@ -2852,10 +2754,10 @@
     },
     {
       "name": "_normalizeLang",
-      "startLine": 6904,
-      "endLine": 6915,
-      "startOffset": 296250,
-      "endOffset": 296747,
+      "startLine": 6806,
+      "endLine": 6817,
+      "startOffset": 292952,
+      "endOffset": 293449,
       "params": [
         "code"
       ],
@@ -2871,10 +2773,10 @@
     },
     {
       "name": "_isChineseLang",
-      "startLine": 6917,
-      "endLine": 6923,
-      "startOffset": 296751,
-      "endOffset": 297113,
+      "startLine": 6819,
+      "endLine": 6825,
+      "startOffset": 293453,
+      "endOffset": 293815,
       "params": [
         "code",
         "name"
@@ -2891,10 +2793,10 @@
     },
     {
       "name": "_trackLabel",
-      "startLine": 6925,
-      "endLine": 6932,
-      "startOffset": 297117,
-      "endOffset": 297485,
+      "startLine": 6827,
+      "endLine": 6834,
+      "startOffset": 293819,
+      "endOffset": 294187,
       "params": [
         "t"
       ],
@@ -2910,10 +2812,10 @@
     },
     {
       "name": "showTrackSelector",
-      "startLine": 6934,
-      "endLine": 7030,
-      "startOffset": 297489,
-      "endOffset": 303099,
+      "startLine": 6836,
+      "endLine": 6932,
+      "startOffset": 294191,
+      "endOffset": 299801,
       "params": [
         "tracks",
         "site"
@@ -2930,10 +2832,10 @@
     },
     {
       "name": "loadWebSubtitles",
-      "startLine": 7032,
-      "endLine": 7306,
-      "startOffset": 303103,
-      "endOffset": 317325,
+      "startLine": 6934,
+      "endLine": 7208,
+      "startOffset": 299805,
+      "endOffset": 314027,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2950,10 +2852,10 @@
     },
     {
       "name": "loadYouTubeSubtitles",
-      "startLine": 7308,
-      "endLine": 7310,
-      "startOffset": 317329,
-      "endOffset": 317403,
+      "startLine": 7210,
+      "endLine": 7212,
+      "startOffset": 314031,
+      "endOffset": 314105,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -2967,10 +2869,10 @@
     },
     {
       "name": "handleFileUpload",
-      "startLine": 7312,
-      "endLine": 7365,
-      "startOffset": 317407,
-      "endOffset": 319260,
+      "startLine": 7214,
+      "endLine": 7267,
+      "startOffset": 314109,
+      "endOffset": 315962,
       "params": [
         "e"
       ],
@@ -2986,10 +2888,10 @@
     },
     {
       "name": "getFileExt",
-      "startLine": 7376,
-      "endLine": 7378,
-      "startOffset": 319677,
-      "endOffset": 319764,
+      "startLine": 7278,
+      "endLine": 7280,
+      "startOffset": 316379,
+      "endOffset": 316466,
       "params": [
         "filename"
       ],
@@ -3005,10 +2907,10 @@
     },
     {
       "name": "isMediaFile",
-      "startLine": 7380,
-      "endLine": 7382,
-      "startOffset": 319768,
-      "endOffset": 319859,
+      "startLine": 7282,
+      "endLine": 7284,
+      "startOffset": 316470,
+      "endOffset": 316561,
       "params": [
         "filename"
       ],
@@ -3024,10 +2926,10 @@
     },
     {
       "name": "isSubtitleFile",
-      "startLine": 7384,
-      "endLine": 7386,
-      "startOffset": 319863,
-      "endOffset": 319960,
+      "startLine": 7286,
+      "endLine": 7288,
+      "startOffset": 316565,
+      "endOffset": 316662,
       "params": [
         "filename"
       ],
@@ -3043,10 +2945,10 @@
     },
     {
       "name": "isVideoFile",
-      "startLine": 7388,
-      "endLine": 7391,
-      "startOffset": 319964,
-      "endOffset": 320123,
+      "startLine": 7290,
+      "endLine": 7293,
+      "startOffset": 316666,
+      "endOffset": 316825,
       "params": [
         "filename"
       ],
@@ -3062,10 +2964,10 @@
     },
     {
       "name": "handleLocalFileImport",
-      "startLine": 7393,
-      "endLine": 7421,
-      "startOffset": 320127,
-      "endOffset": 321228,
+      "startLine": 7295,
+      "endLine": 7323,
+      "startOffset": 316829,
+      "endOffset": 317930,
       "params": [
         "e"
       ],
@@ -3084,10 +2986,10 @@
     },
     {
       "name": "openFileStore",
-      "startLine": 7429,
-      "endLine": 7469,
-      "startOffset": 321359,
-      "endOffset": 323047,
+      "startLine": 7331,
+      "endLine": 7371,
+      "startOffset": 318061,
+      "endOffset": 319749,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3101,10 +3003,10 @@
     },
     {
       "name": "parseSubtitleText",
-      "startLine": 7481,
-      "endLine": 7499,
-      "startOffset": 323332,
-      "endOffset": 323983,
+      "startLine": 7383,
+      "endLine": 7401,
+      "startOffset": 320034,
+      "endOffset": 320685,
       "params": [
         "text",
         "ext"
@@ -3121,10 +3023,10 @@
     },
     {
       "name": "getOpenListSettings",
-      "startLine": 7501,
-      "endLine": 7514,
-      "startOffset": 323987,
-      "endOffset": 324541,
+      "startLine": 7403,
+      "endLine": 7416,
+      "startOffset": 320689,
+      "endOffset": 321243,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3140,10 +3042,10 @@
     },
     {
       "name": "saveOpenListSettings",
-      "startLine": 7516,
-      "endLine": 7526,
-      "startOffset": 324545,
-      "endOffset": 325098,
+      "startLine": 7418,
+      "endLine": 7428,
+      "startOffset": 321247,
+      "endOffset": 321800,
       "params": [
         "openlistSettings"
       ],
@@ -3162,10 +3064,10 @@
     },
     {
       "name": "initOpenListClient",
-      "startLine": 7528,
-      "endLine": 7545,
-      "startOffset": 325102,
-      "endOffset": 325866,
+      "startLine": 7430,
+      "endLine": 7447,
+      "startOffset": 321804,
+      "endOffset": 322568,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3179,10 +3081,10 @@
     },
     {
       "name": "createOpenListBrowserModal",
-      "startLine": 7547,
-      "endLine": 7604,
-      "startOffset": 325870,
-      "endOffset": 329367,
+      "startLine": 7449,
+      "endLine": 7506,
+      "startOffset": 322572,
+      "endOffset": 326069,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -3196,10 +3098,10 @@
     },
     {
       "name": "openListNavigate",
-      "startLine": 7606,
-      "endLine": 7701,
-      "startOffset": 329371,
-      "endOffset": 334397,
+      "startLine": 7508,
+      "endLine": 7603,
+      "startOffset": 326073,
+      "endOffset": 331099,
       "params": [
         "path"
       ],
@@ -3215,10 +3117,10 @@
     },
     {
       "name": "updateOpenListSelectionInfo",
-      "startLine": 7703,
-      "endLine": 7716,
-      "startOffset": 334401,
-      "endOffset": 334921,
+      "startLine": 7605,
+      "endLine": 7618,
+      "startOffset": 331103,
+      "endOffset": 331623,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -3232,10 +3134,10 @@
     },
     {
       "name": "loadOpenListSelectedFiles",
-      "startLine": 7718,
-      "endLine": 7805,
-      "startOffset": 334925,
-      "endOffset": 337813,
+      "startLine": 7620,
+      "endLine": 7707,
+      "startOffset": 331627,
+      "endOffset": 334515,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3253,10 +3155,10 @@
     },
     {
       "name": "openOpenListBrowser",
-      "startLine": 7807,
-      "endLine": 7824,
-      "startOffset": 337817,
-      "endOffset": 338349,
+      "startLine": 7709,
+      "endLine": 7726,
+      "startOffset": 334519,
+      "endOffset": 335051,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3270,10 +3172,10 @@
     },
     {
       "name": "initLocalViewUI",
-      "startLine": 7829,
-      "endLine": 7853,
-      "startOffset": 338516,
-      "endOffset": 339529,
+      "startLine": 7731,
+      "endLine": 7755,
+      "startOffset": 335218,
+      "endOffset": 336231,
       "params": [],
       "isAsync": false,
       "isWindowMounted": false,
@@ -3287,10 +3189,10 @@
     },
     {
       "name": "_tokenizeSubtitleLines",
-      "startLine": 7860,
-      "endLine": 7998,
-      "startOffset": 339661,
-      "endOffset": 346257,
+      "startLine": 7762,
+      "endLine": 7900,
+      "startOffset": 336363,
+      "endOffset": 342959,
       "params": [
         "lines"
       ],
@@ -3308,10 +3210,10 @@
     },
     {
       "name": "_detectLangSimple",
-      "startLine": 8003,
-      "endLine": 8014,
-      "startOffset": 346305,
-      "endOffset": 346826,
+      "startLine": 7905,
+      "endLine": 7916,
+      "startOffset": 343007,
+      "endOffset": 343528,
       "params": [
         "text"
       ],
@@ -3327,10 +3229,10 @@
     },
     {
       "name": "parseSrtOrVtt",
-      "startLine": 8016,
-      "endLine": 8052,
-      "startOffset": 346830,
-      "endOffset": 348079,
+      "startLine": 7918,
+      "endLine": 7954,
+      "startOffset": 343532,
+      "endOffset": 344781,
       "params": [
         "text",
         "format"
@@ -3347,10 +3249,10 @@
     },
     {
       "name": "parseLrc",
-      "startLine": 8054,
-      "endLine": 8092,
-      "startOffset": 348083,
-      "endOffset": 349391,
+      "startLine": 7956,
+      "endLine": 7994,
+      "startOffset": 344785,
+      "endOffset": 346093,
       "params": [
         "text"
       ],
@@ -3366,10 +3268,10 @@
     },
     {
       "name": "parseAss",
-      "startLine": 8094,
-      "endLine": 8118,
-      "startOffset": 349395,
-      "endOffset": 350216,
+      "startLine": 7996,
+      "endLine": 8020,
+      "startOffset": 346097,
+      "endOffset": 346918,
       "params": [
         "text"
       ],
@@ -3385,10 +3287,10 @@
     },
     {
       "name": "parseTimeString",
-      "startLine": 8120,
-      "endLine": 8136,
-      "startOffset": 350220,
-      "endOffset": 350950,
+      "startLine": 8022,
+      "endLine": 8038,
+      "startOffset": 346922,
+      "endOffset": 347652,
       "params": [
         "str"
       ],
@@ -3404,10 +3306,10 @@
     },
     {
       "name": "parseAssTime",
-      "startLine": 8138,
-      "endLine": 8147,
-      "startOffset": 350954,
-      "endOffset": 351351,
+      "startLine": 8040,
+      "endLine": 8049,
+      "startOffset": 347656,
+      "endOffset": 348053,
       "params": [
         "str"
       ],
@@ -3423,10 +3325,10 @@
     },
     {
       "name": "setStatus",
-      "startLine": 8152,
-      "endLine": 8162,
-      "startOffset": 351515,
-      "endOffset": 351872,
+      "startLine": 8054,
+      "endLine": 8064,
+      "startOffset": 348217,
+      "endOffset": 348574,
       "params": [
         "msg",
         "type"
@@ -3443,10 +3345,10 @@
     },
     {
       "name": "downloadDict",
-      "startLine": 8164,
-      "endLine": 8180,
-      "startOffset": 351876,
-      "endOffset": 352368,
+      "startLine": 8066,
+      "endLine": 8082,
+      "startOffset": 348578,
+      "endOffset": 349070,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3462,10 +3364,10 @@
     },
     {
       "name": "clearDictCache",
-      "startLine": 8182,
-      "endLine": 8190,
-      "startOffset": 352372,
-      "endOffset": 352668,
+      "startLine": 8084,
+      "endLine": 8092,
+      "startOffset": 349074,
+      "endOffset": 349370,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3481,10 +3383,10 @@
     },
     {
       "name": "updateDictUI",
-      "startLine": 8192,
-      "endLine": 8231,
-      "startOffset": 352672,
-      "endOffset": 354735,
+      "startLine": 8094,
+      "endLine": 8133,
+      "startOffset": 349374,
+      "endOffset": 351437,
       "params": [],
       "isAsync": true,
       "isWindowMounted": false,
@@ -3501,9 +3403,9 @@
   ],
   "classificationSummary": {
     "aClass": 98,
-    "bClass": 26,
-    "cClass": 22,
-    "util": 30,
+    "bClass": 21,
+    "cClass": 21,
+    "util": 31,
     "unclassified": 0,
     "aByModule": {
       "sidepanel-chrome-bridge.js": 30,

@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = join(__dirname, '..');
 
-const APP_JS_PATH = join(ROOT, 'src', 'app.js');
+const APP_JS_PATH = join(ROOT, 'src', 'sidepanel', 'app.js');
 const OUTPUT_PATH = join(__dirname, 'phase6-function-map.json');
 
 const FORMERLY_MISSED = new Set([
@@ -188,7 +188,7 @@ function extractFunctions(ast, source) {
 }
 
 function main() {
-  console.log('Parsing src/app.js with acorn...');
+  console.log('Parsing src/sidepanel/app.js with acorn...');
   const { source, ast } = parseFile(APP_JS_PATH);
   console.log(`AST parsed: ${ast.body.length} top-level nodes, source ${source.length} chars`);
 
@@ -212,7 +212,7 @@ function main() {
 
   const output = {
     generatedAt: new Date().toISOString(),
-    sourceFile: 'src/app.js',
+    sourceFile: 'src/sidepanel/app.js',
     sourceLines: source.split('\n').length,
     totalFunctions: funcs.length,
     formerlyMissedFunctions: Array.from(FORMERLY_MISSED),

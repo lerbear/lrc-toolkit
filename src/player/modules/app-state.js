@@ -15,6 +15,10 @@ import { mediaEngine } from './media-engine.js';
 let isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
 export let subtitlesContainer = null; // 跨模块共享，单点初始化由 initApp() 赋值
 
+export function setSubtitlesContainer(value) {
+    subtitlesContainer = value;
+}
+
 // ============================================================
 // DOMAIN: State / Data (状态 / 数据)
 // ============================================================

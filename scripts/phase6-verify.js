@@ -7,8 +7,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = join(__dirname, '..');
 
-const APP_JS = join(ROOT, 'src', 'app.js');
-const MODULES_DIR = join(ROOT, 'src', 'modules');
+const APP_JS = join(ROOT, 'src', 'sidepanel', 'app.js');
+const MODULES_DIR = join(ROOT, 'src', 'player', 'modules');
+const SIDEPANEL_MODULES_DIR = join(ROOT, 'src', 'sidepanel', 'modules');
+const SHARED_DIR = join(ROOT, 'src', 'shared');
 const SIDEPANEL_HTML = join(ROOT, 'src', 'sidepanel.html');
 const FUNCTION_MAP = join(__dirname, 'phase6-function-map.json');
 
@@ -219,11 +221,17 @@ function main() {
   console.log('=== Phase 6 Static Verification ===\n');
 
   const moduleFiles = [];
-  if (existsSync(MODULES_DIR)) {
-    for (const f of readdirSync(MODULES_DIR)) {
-      if (f.endsWith('.js')) moduleFiles.push(join(MODULES_DIR, f));
+  const collectDir = (dir) => {
+    if (existsSync(dir)) {
+      for (const f of readdirSync(dir)) {
+        if (f.endsWith('.js')) moduleFiles.push(join(dir, f));
+      }
     }
-  }
+  };
+  collectDir(MODULES_DIR);
+  collectDir(SIDEPANEL_MODULES_DIR);
+  collectDir(SHARED_DIR);
+  collectDir(join(ROOT, 'src', 'modules'));
 
   const allFiles = [APP_JS, ...moduleFiles];
   const parsed = allFiles.map((f) => parseSafe(f)).filter(Boolean);
@@ -296,7 +304,11 @@ function main() {
   console.log('\n--- Window mount whitelist check ---');
   const newKeys = [];
   for (const [k, v] of allWindowMounts) {
-    if (!EXPECTED_WINDOW_KEYS.has(k)) newKeys.push({ key: k, file: v.file.split(/[\\/]/).pop(), line: v.line });
+    const norm = v.file.replace(/\\/g, '/');
+    const isPhase6Controlled = norm.includes('src/sidepanel/app.js') || norm.includes('src/sidepanel/modules/');
+    if (isPhase6Controlled && !EXPECTED_WINDOW_KEYS.has(k)) {
+      newKeys.push({ key: k, file: v.file.split(/[\\/]/).pop(), line: v.line });
+    }
   }
   if (newKeys.length > 0) {
     console.log(`NEW window keys (not in whitelist): ${newKeys.length}`);

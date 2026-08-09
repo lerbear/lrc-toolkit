@@ -120,7 +120,7 @@ export function createSubtitleCard(line, lineIndex) {
   return card;
 }
 
-export { formatTime } from '../shared/utils.js';
+export { formatTime } from './utils.js';
 
 export function downloadFile(content, filename, mimeType = 'text/plain') {
   const blob = new Blob([content], { type: mimeType });

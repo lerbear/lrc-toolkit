@@ -36,6 +36,6 @@
     "src/offscreen-entry.js",
     "src/modules/",
     "src/sidepanel/",
-    "src/shared/subtitle-export.js"
+    "src/modules/subtitle-export.js"
   ]
 }

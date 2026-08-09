@@ -20,6 +20,7 @@ import * as NetEaseAPI from '../modules/netease-api.js';
 import * as QQMusicAPI from '../modules/qqmusic-api.js';
 import * as KugouAPI from '../modules/kugou-api.js';
 import * as LearningDB from '../modules/learning-db.js';
+import { toggleFilterSection, toggleFocusMode, toggleSearchBox } from '../modules/study-list.js';
 
 // ============================================================
 // 0b. Media loading wrapper with LearningDB integration
@@ -917,11 +918,10 @@ window.fetch = async function(url, options = {}) {
 //    IMPORTANT: Import AFTER fetch intercept is set up, so that
 //    any fetch calls during initialization are intercepted.
 // ============================================================
-import '../shared/state.js';
-import '../shared/wordbook.js';
-import '../shared/subtitle-export.js';
-import '../shared/study-list.js';
-import { escapeRegExp } from '../shared/utils.js';
+import '../modules/state.js';
+import '../modules/wordbook.js';
+
+import { escapeRegExp } from '../modules/utils.js';
 import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
 import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
 import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn } from './modules/subtitle-render.js';
@@ -1498,7 +1498,7 @@ function bindDataActions() {
                 el.addEventListener('click', () => { if (toggleChapterFilterMode) toggleChapterFilterMode(); });
                 break;
             case 'toggle-filter':
-                el.addEventListener('click', () => { if (window.toggleFilterSection) window.toggleFilterSection(); });
+                el.addEventListener('click', () => { toggleFilterSection(); });
                 break;
             case 'switch-tab': {
                 const tab = el.dataset.tab;
@@ -1507,12 +1507,12 @@ function bindDataActions() {
             }
             case 'toggle-focus': {
                 const target = el.dataset.target;
-                el.addEventListener('click', () => { if (window.toggleFocusMode) window.toggleFocusMode(el, target); });
+                el.addEventListener('click', () => { toggleFocusMode(el, target); });
                 break;
             }
             case 'toggle-search': {
                 const target = el.dataset.target;
-                el.addEventListener('click', () => { if (window.toggleSearchBox) window.toggleSearchBox(target); });
+                el.addEventListener('click', () => { toggleSearchBox(target); });
                 break;
             }
         }

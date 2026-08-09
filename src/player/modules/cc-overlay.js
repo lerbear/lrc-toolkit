@@ -1,4 +1,4 @@
-import { AppState } from '../../shared/state.js';
+import { AppState } from '../../modules/state.js';
 // ============================================================
 // cc-overlay.js — Document PiP / CC 覆盖
 // ============================================================

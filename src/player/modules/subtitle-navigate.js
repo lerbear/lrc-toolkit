@@ -1,4 +1,4 @@
-import { AppState, _log } from '../../shared/state.js';
+import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // subtitle-navigate.js — 跳转 / AB / 滚动高亮 / Drawer / Tab
 // ============================================================
@@ -7,8 +7,8 @@ import { AppState, _log } from '../../shared/state.js';
 // 依赖: subtitle-render.js (_renderSubtitleCards/moreBtn/drawerPanel/drawerOverlay/repeatBtn), media-engine.js (mediaEngine/muteBtn/volumeSlider/updateVolumeIcon/setupSidebarScrollListeners), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN), app-state.js (subtitlesContainer)
 // ============================================================
 
-import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../shared/constants.js';
-import { formatTime } from '../../shared/utils.js';
+import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../modules/constants.js';
+import { formatTime } from '../../modules/utils.js';
 import { _renderSubtitleCards, moreBtn, drawerPanel, drawerOverlay, repeatBtn, toggleEditMode } from './subtitle-render.js';
 import { mediaEngine, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';

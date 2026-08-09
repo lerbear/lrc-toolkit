@@ -2,7 +2,7 @@
 // sidepanel-cc-inject.js - Phase 6 extracted module
 // ============================================================
 
-import { AppState, AppConstants, _log, _warn } from '../../shared/state.js';
+import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 
 import { updateSubtitleHighlight } from '../../player/modules/subtitle-navigate.js';
 

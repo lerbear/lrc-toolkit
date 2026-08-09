@@ -1,5 +1,5 @@
-import { AppState, _log } from '../../shared/state.js';
-import { formatTime } from '../../shared/utils.js';
+import { AppState, _log } from '../../modules/state.js';
+import { formatTime } from '../../modules/utils.js';
 // ============================================================
 // media-engine.js — 播放引擎核心
 // ============================================================

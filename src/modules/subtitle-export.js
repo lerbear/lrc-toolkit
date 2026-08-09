@@ -3,7 +3,7 @@
 // ============================================================
 // state 依赖通过 window 全局代理（过渡期）
 
-function millisecondsToASS(milliseconds) {
+export function millisecondsToASS(milliseconds) {
     const totalSeconds = milliseconds / 1000;
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -12,7 +12,7 @@ function millisecondsToASS(milliseconds) {
     return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${cs.toString().padStart(2, '0')}`;
 }
 
-function millisecondsToSRT(milliseconds) {
+export function millisecondsToSRT(milliseconds) {
     const totalSeconds = milliseconds / 1000;
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -21,7 +21,7 @@ function millisecondsToSRT(milliseconds) {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')},${ms.toString().padStart(3, '0')}`;
 }
 
-function millisecondsToLRC(milliseconds) {
+export function millisecondsToLRC(milliseconds) {
     const totalSeconds = milliseconds / 1000;
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = Math.floor(totalSeconds % 60);
@@ -29,7 +29,7 @@ function millisecondsToLRC(milliseconds) {
     return `[${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${cs.toString().padStart(2, '0')}]`;
 }
 
-function downloadFile(content, filename, mimeType) {
+export function downloadFile(content, filename, mimeType) {
     const blob = new Blob([content], { type: mimeType });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -674,7 +674,7 @@ function setupPopup(btnId, popupId) {
     });
 }
 
-function initExportBindings() {
+export function initExportBindings() {
     const btnQuickExport = document.getElementById('quick-export-btn');
     if (btnQuickExport) {
         btnQuickExport.addEventListener('click', showQuickExportMenu);
@@ -704,8 +704,3 @@ function initExportBindings() {
     });
 }
 
-window.millisecondsToASS = millisecondsToASS;
-window.millisecondsToSRT = millisecondsToSRT;
-window.millisecondsToLRC = millisecondsToLRC;
-window.downloadFile = downloadFile;
-window.initExportBindings = initExportBindings;

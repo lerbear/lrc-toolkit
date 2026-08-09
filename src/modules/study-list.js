@@ -1,4 +1,8 @@
 import { AppConstants, AppState, _log } from './state.js';
+import { Wordbook } from './wordbook.js';
+
+export let studylistStats;
+let searchSuggestionsInitialized = false;
 // ============================================================
 // study-list.js - 生词列表模块（从 shared/study-list.js 迁移）
 // ============================================================
@@ -11,7 +15,7 @@ import { AppConstants, AppState, _log } from './state.js';
 const MAX_STUDYLIST_ITEMS = AppConstants.MAX_STUDYLIST_ITEMS;
 const STUDYLIST_BATCH_SIZE = AppConstants.STUDYLIST_BATCH_SIZE;
 
-function generateStudyList() {
+export function generateStudyList() {
     const container = document.getElementById('study-list');
     if (!container || !AppState.subtitlesData) return;
     container.innerHTML = '';
@@ -42,7 +46,7 @@ function generateStudyList() {
 
         const typeMatch = AppState.filterState.type.size === 0 || AppState.filterState.type.has(item.vocab_type);
         const levelMatch = AppState.filterState.level.size === 0 || AppState.filterState.level.has(item.vocab_level);
-        const bookmarkMatch = !AppState.filterState.bookmarked || (window.Wordbook && window.Wordbook.isBookmarked(item.vocab_prototype || item.surface));
+        const bookmarkMatch = !AppState.filterState.bookmarked || (Wordbook && Wordbook.isBookmarked(item.vocab_prototype || item.surface));
 
         if (!typeMatch || !levelMatch) {
             _log(`词汇被过滤: ${item.vocab_prototype || item.surface}, type=${item.vocab_type}, level=${item.vocab_level}, typeMatch=${typeMatch}, levelMatch=${levelMatch}`);
@@ -74,7 +78,7 @@ function generateStudyList() {
         if (!stats.byType[vType]) stats.byType[vType] = {};
         stats.byType[vType][proto] = (stats.byType[vType][proto] || 0) + 1;
     });
-    window.studylistStats = stats;
+    studylistStats = stats;
 
     if (AppState.studylistFilteredItems.length === 0) {
         container.innerHTML = '<div style="padding:40px 20px; text-align:center; color:#9ca3af; font-size:13px;">没有找到符合条件的知识点</div>';
@@ -86,13 +90,13 @@ function generateStudyList() {
 
     setupStudylistObserver(container);
 
-    if (!window.searchSuggestionsInitialized) {
+    if (!searchSuggestionsInitialized) {
         initSearchSuggestions();
-        window.searchSuggestionsInitialized = true;
+        searchSuggestionsInitialized = true;
     }
 }
 
-function renderStudyListBatch(container) {
+export function renderStudyListBatch(container) {
     _log(`renderStudyListBatch被调用: studylistRenderedCount=${AppState.studylistRenderedCount}, studylistFilteredItems.length=${AppState.studylistFilteredItems.length}`);
 
     if (AppState.studylistRenderedCount >= AppState.studylistFilteredItems.length) {
@@ -193,7 +197,7 @@ function createStudyItem(item, index) {
         const meaning = (item.vocab_meaning || '暂无释义').replace(/\r?\n/g, '<br>');
 
         // 收藏状态
-        const isBookmarked = window.Wordbook && window.Wordbook.isBookmarked(displayWord);
+        const isBookmarked = Wordbook && Wordbook.isBookmarked(displayWord);
         const bookmarkClass = isBookmarked ? 'bookmarked' : '';
         const bookmarkFill = isBookmarked ? 'currentColor' : 'none';
 
@@ -343,7 +347,7 @@ function setupScrollListener(container) {
     _log('Scroll事件监听器已添加');
 }
 
-var toggleSearchBox = function (tabName) {
+export const toggleSearchBox = function (tabName) {
     const boxId = tabName === 'outline' ? 'outline-search-box' : 'study-search-box';
     const box = document.getElementById(boxId);
     if (box) {
@@ -355,14 +359,14 @@ var toggleSearchBox = function (tabName) {
     }
 };
 
-var toggleFilterSection = function () {
+export const toggleFilterSection = function () {
     const section = document.querySelector('.filter-section');
     if (section) {
         section.classList.toggle('open');
     }
 };
 
-var toggleFocusMode = function (btn, tabName) {
+export const toggleFocusMode = function (btn, tabName) {
     AppState.focusState[tabName] = !AppState.focusState[tabName];
     if (AppState.focusState[tabName]) {
         btn.classList.add('active');
@@ -407,7 +411,7 @@ function renderStudyListUntilIndex(targetIndex) {
 }
 
 function getFilteredTopWords() {
-    if (!window.studylistStats) return [];
+    if (!studylistStats) return [];
 
     const selectedLevels = Array.from(AppState.filterState.level);
     const selectedTypes = Array.from(AppState.filterState.type);
@@ -415,17 +419,17 @@ function getFilteredTopWords() {
     let combined = {};
 
     if (selectedLevels.length === 0 && selectedTypes.length === 0) {
-        combined = {...window.studylistStats.global};
+        combined = {...studylistStats.global};
     } else {
         if (selectedLevels.length > 0) {
             selectedLevels.forEach(level => {
-                const levelData = window.studylistStats.byLevel[level] || {};
+                const levelData = studylistStats.byLevel[level] || {};
                 Object.keys(levelData).forEach(word => {
                     combined[word] = (combined[word] || 0) + levelData[word];
                 });
             });
         } else {
-            Object.values(window.studylistStats.byLevel).forEach(levelData => {
+            Object.values(studylistStats.byLevel).forEach(levelData => {
                 Object.keys(levelData).forEach(word => {
                     combined[word] = (combined[word] || 0) + levelData[word];
                 });
@@ -435,7 +439,7 @@ function getFilteredTopWords() {
         if (selectedTypes.length > 0) {
             const filtered = {};
             selectedTypes.forEach(type => {
-                const typeData = window.studylistStats.byType[type] || {};
+                const typeData = studylistStats.byType[type] || {};
                 Object.keys(typeData).forEach(word => {
                     if (combined[word]) {
                         filtered[word] = combined[word];
@@ -547,29 +551,8 @@ function initSearchSuggestions() {
     });
 }
 
-const originalToggleFilterItem = toggleFilterItem;
-window.toggleFilterItem = function(filterType, value) {
-    originalToggleFilterItem(filterType, value);
-    setTimeout(() => {
-        const searchInput = document.getElementById('study-search-input');
-        if (searchInput && document.activeElement === searchInput) {
-            showSearchSuggestions();
-        }
-    }, 100);
-};
 
-const originalToggleFilterAll = toggleFilterAll;
-window.toggleFilterAll = function(filterType) {
-    originalToggleFilterAll(filterType);
-    setTimeout(() => {
-        const searchInput = document.getElementById('study-search-input');
-        if (searchInput && document.activeElement === searchInput) {
-            showSearchSuggestions();
-        }
-    }, 100);
-};
-
-function renderFilters() {
+export function renderFilters() {
     const typeContainer = document.getElementById('filter-type-container');
     if (typeContainer) {
         typeContainer.innerHTML = '<span class="filter-label">类型</span>';
@@ -633,7 +616,7 @@ function createFilterChip(label, isActive, onClick) {
     return chip;
 }
 
-function toggleFilterAll(category) {
+export function toggleFilterAll(category) {
     const targetSet = AppState.filterState[category];
     const allItems = category === 'type' ? AppState.allTypes : AppState.allLevels;
 
@@ -645,9 +628,15 @@ function toggleFilterAll(category) {
         allItems.forEach(i => targetSet.add(i));
     }
     renderFilters();
+    setTimeout(() => {
+        const searchInput = document.getElementById('study-search-input');
+        if (searchInput && document.activeElement === searchInput) {
+            showSearchSuggestions();
+        }
+    }, 100);
 }
 
-function toggleFilterItem(category, item) {
+export function toggleFilterItem(category, item) {
     const targetSet = AppState.filterState[category];
     if (targetSet.has(item)) {
         targetSet.delete(item);
@@ -655,9 +644,15 @@ function toggleFilterItem(category, item) {
         targetSet.add(item);
     }
     renderFilters();
+    setTimeout(() => {
+        const searchInput = document.getElementById('study-search-input');
+        if (searchInput && document.activeElement === searchInput) {
+            showSearchSuggestions();
+        }
+    }, 100);
 }
 
-var syncFocusScroll = function () {
+export const syncFocusScroll = function () {
     if (AppState.userScrollingSidebar) return;
 
     const activeTab = document.querySelector('.tab-content.active');
@@ -708,8 +703,6 @@ var syncFocusScroll = function () {
     }
 };
 
-window.generateStudyList = generateStudyList;
-window.renderFilters = renderFilters;
 
 // ============================================================
 // 收藏功能（单词本集成）
@@ -718,14 +711,14 @@ window.renderFilters = renderFilters;
 /**
  * 切换知识点列表项的收藏状态
  */
-var toggleStudyBookmark = async function(btn, word) {
-    if (!window.Wordbook) return;
+export const toggleStudyBookmark = async function(btn, word) {
+    if (!Wordbook) return;
 
-    const isBookmarked = window.Wordbook.isBookmarked(word);
+    const isBookmarked = Wordbook.isBookmarked(word);
     const svg = btn.querySelector('svg');
 
     if (isBookmarked) {
-        await window.Wordbook.removeBookmark(word);
+        await Wordbook.removeBookmark(word);
         btn.classList.remove('bookmarked');
         svg.setAttribute('fill', 'none');
         btn.title = '收藏';
@@ -737,7 +730,7 @@ var toggleStudyBookmark = async function(btn, word) {
         const mediaTitle = document.getElementById('media-title')?.textContent || '';
         const mediaType = _detectMediaType();
 
-        await window.Wordbook.addBookmark(
+        await Wordbook.addBookmark(
             {
                 word: item.vocab_prototype || item.surface,
                 surface: item.surface || item.vocab_orig_text || '',
@@ -782,7 +775,7 @@ function _detectMediaType() {
 /**
  * 切换"已收藏"筛选
  */
-var toggleBookmarkFilter = function() {
+export const toggleBookmarkFilter = function() {
     AppState.filterState.bookmarked = !AppState.filterState.bookmarked;
     renderFilters();
 };
@@ -794,7 +787,7 @@ document.addEventListener('wordbook:changed', () => {
     studyItems.forEach(btn => {
         const word = btn.getAttribute('data-word');
         if (!word) return;
-        const isNowBookmarked = window.Wordbook && window.Wordbook.isBookmarked(word);
+        const isNowBookmarked = Wordbook && Wordbook.isBookmarked(word);
         const svg = btn.querySelector('svg');
         if (isNowBookmarked) {
             btn.classList.add('bookmarked');
@@ -807,11 +800,4 @@ document.addEventListener('wordbook:changed', () => {
         }
     });
 });
-// === 过渡期 window 挂载（Phase 4-6 保留，Phase 7 删除 shared/ 后移除）===
-window.toggleSearchBox = toggleSearchBox;
-window.toggleFilterSection = toggleFilterSection;
-window.toggleFocusMode = toggleFocusMode;
-window.syncFocusScroll = syncFocusScroll;
-window.toggleStudyBookmark = toggleStudyBookmark;
-window.toggleBookmarkFilter = toggleBookmarkFilter;
-window.renderStudyListBatch = renderStudyListBatch;
+

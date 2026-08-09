@@ -1,4 +1,4 @@
-import { AppState, _log } from '../../shared/state.js';
+import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // card-management.js — 懒加载 / 卡片管理
 // ============================================================
@@ -7,8 +7,8 @@ import { AppState, _log } from '../../shared/state.js';
 // 依赖: state.js (AppState 裸变量), subtitle-render.js (_renderSubtitleCards/drawerPanel/repeatBtn), shared/utils.js (formatTime), media-engine.js (mediaEngine), app-state.js (subtitlesContainer)
 // ============================================================
 
-import { formatTime } from '../../shared/utils.js';
-import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME, posColors } from '../../shared/constants.js';
+import { formatTime } from '../../modules/utils.js';
+import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME, posColors } from '../../modules/constants.js';
 import { _renderSubtitleCards, drawerPanel, repeatBtn, toggleEditMode } from './subtitle-render.js';
 import { mediaEngine } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';

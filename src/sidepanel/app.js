@@ -7,10 +7,10 @@ import * as LearningDB from '../modules/learning-db.js';
 import * as NetEaseAPI from '../modules/netease-api.js';
 import * as QQMusicAPI from '../modules/qqmusic-api.js';
 import * as KugouAPI from '../modules/kugou-api.js';
-import { Wordbook } from '../shared/wordbook.js';
+import { Wordbook } from '../modules/wordbook.js';
 import { initSelectionToolbar } from '../modules/selection-toolbar.js';
-import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from '../shared/constants.js';
-import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from '../shared/utils.js';
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from '../modules/constants.js';
+import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from '../modules/utils.js';
 import { initTheme, toggleFullscreen, toggleTheme } from '../player/modules/theme-fullscreen.js';
 import { _renderSubtitleCards, toggleEditMode } from '../player/modules/subtitle-render.js';
 import { initCards, initGlobalScrollListeners, initSubtitles, setRepeatInterval, toggleRepeatMode, updateCardDOM } from '../player/modules/card-management.js';
@@ -18,9 +18,9 @@ import { clearAllHighlights, scrollToCard, setRepeatFromToolbar, switchTab, togg
 import { generateOutline, isInFilteredChapter, mapFilteredToGlobalTime, mapGlobalToFilteredProgress, toggleChapterFilter, toggleChapterFilterMode, updateChapterStatus } from '../player/modules/search-outline.js';
 import { hideTooltip, highlightSameWords, showTooltip, toggleTooltipBookmark } from '../player/modules/tooltip-bookmark.js';
 import { initSpeakerFilter } from '../player/modules/speaker-filter.js';
-import '../shared/subtitle-export.js';
-import '../shared/study-list.js';
-import { AppState, AppConstants, _log, _warn } from '../shared/state.js';
+import { millisecondsToSRT } from '../modules/subtitle-export.js';
+import { renderStudyListBatch } from '../modules/study-list.js';
+import { AppState, AppConstants, _log, _warn } from '../modules/state.js';
 import { mediaEngine, localMediaEngine, switchToLocalEngine, switchToYouTubeEngine, executeInMainWorld, sendToTab, updateUI, updatePlayState, updateSliderBackground, updateMediaInfo, handleMediaEnded, updateVolumeIcon, setPlaybackRate, setupTimePolling as initMediaEngine, _currentEngineType, playBtn, seekBar, currentTimeEl, volumeIcon } from './modules/sidepanel-media-engine.js';
 import { getCaptionTracks, fetchJson3, processSubtitles, processXmlSubtitles, processBilibiliSubtitles, segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData, _initAfterDataLoaded, fetchBilibiliSubtitleTracksFromApi, performSidepanelMusicSearch, escapeHtmlSidepanel, loadMusicLyricOnlyInSidepanel, _applyVerbatimLinesInSidepanel, _buildCharToVerbatimMap, _kataToHira, _applyTranslationContent, loadSubtitleFromLrcText, _normalizeLang, _isChineseLang, _trackLabel, showTrackSelector, loadWebSubtitles, loadYouTubeSubtitles, handleFileUpload, getFileExt, isMediaFile, isSubtitleFile, isVideoFile, openFileStore, parseSubtitleText, _tokenizeSubtitleLines, _detectLangSimple, parseSrtOrVtt, parseLrc, parseAss, parseTimeString, parseAssTime, _sidepanelMusicSource } from './modules/sidepanel-subtitle-fetch.js';
 import { toggleCC } from './modules/sidepanel-cc-inject.js';
@@ -157,10 +157,10 @@ export function initDynamicTags() {
     });
     styleEl.textContent = cssRules;
 
-    renderFilters();
+    renderFiltersSidepanel();
 }
 
-export function renderFilters() {
+export function renderFiltersSidepanel() {
     const typeContainer = document.getElementById('filter-type-container');
     const levelContainer = document.getElementById('filter-level-container');
 
@@ -208,7 +208,7 @@ export function renderFilters() {
         if (checkbox) {
             checkbox.addEventListener('change', (e) => {
                 filterState.bookmarked = e.target.checked;
-                renderFilters();
+                renderFiltersSidepanel();
             });
         }
     }
@@ -788,7 +788,7 @@ const searchToggleBtn = document.getElementById('outline-search-toggle');
 const outlineSearchInput = document.getElementById('outline-search-input');
 const studySearchInput = document.getElementById('study-search-input');
 
-if (searchToggleBtn) searchToggleBtn.addEventListener('click', () => toggleSearchBox('outline'));
+if (searchToggleBtn) searchToggleBtn.addEventListener('click', () => toggleSearchBoxSidepanel('outline'));
 
 if (outlineSearchInput) {
     outlineSearchInput.addEventListener('input', (e) => {
@@ -868,11 +868,11 @@ document.addEventListener('keydown', (e) => {
         toggleDrawer(true);
         const outlineTabBtn = document.querySelector('.tab-btn[onclick*="outline"]');
         if (outlineTabBtn && !outlineTabBtn.classList.contains('active')) switchTab('outline', outlineTabBtn);
-        toggleSearchBox('outline');
+        toggleSearchBoxSidepanel('outline');
     }
 });
 
-function toggleSearchBox(type) {
+export function toggleSearchBoxSidepanel(type) {
     const box = document.getElementById(type + '-search-box');
     if (box) {
         const isHidden = box.style.display === 'none' || getComputedStyle(box).display === 'none';
@@ -884,11 +884,11 @@ function toggleSearchBox(type) {
     }
 }
 
-function toggleFocusMode(btn, type) {
+export function toggleFocusModeSidepanel(btn, type) {
     if (btn) btn.classList.toggle('active');
 }
 
-function toggleFilterSection() {
+export function toggleFilterSectionSidepanel() {
     const section = document.querySelector('.filter-section');
     if (section) section.style.display = section.style.display === 'none' ? 'block' : 'none';
 }
@@ -926,7 +926,6 @@ export function _detectMediaTypeForTooltip() {
     return 'text';
 }
 
-window._syncStudylistBookmarkState = _syncStudylistBookmarkState;
 
 // ============================================================
 // DOMAIN: Study List
@@ -972,14 +971,14 @@ export function renderStudyList() {
     }
 
     AppState.studylistFilteredItems = Array.from(seen.values());
-    window.renderStudyListBatch(container);
+    renderStudyListBatch(container);
     setupStudyListObserver(container);
 }
 
 function setupStudyListObserver(container) {
     if (AppState.studylistObserver) AppState.studylistObserver.disconnect();
     AppState.studylistObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => { if (entry.isIntersecting) window.renderStudyListBatch(container); });
+        entries.forEach(entry => { if (entry.isIntersecting) renderStudyListBatch(container); });
     }, { root: container, rootMargin: '200px' });
 
     if (AppState.studylistSentinel) AppState.studylistSentinel.remove();
@@ -1194,7 +1193,7 @@ function exportAsMarkdownNotes() {
     let md = '# 学习笔记\n\n';
     AppState.subtitlesData.forEach(line => {
         if (!line.translation) return;
-        const time = window.millisecondsToSRT(line.timestamp).split(',')[0];
+        const time = millisecondsToSRT(line.timestamp).split(',')[0];
         md += `## [${time}] ${line.text}\n`;
         md += `> ${line.translation}\n\n`;
     });
@@ -1213,17 +1212,13 @@ function exportAsMarkdownNotes() {
 // ============================================================
 
 // Expose functions to window for inline onclick handlers in sidepanel.html
-window.toggleTheme = toggleTheme;
 window.toggleFullscreen = toggleFullscreen;
 window.toggleDrawer = toggleDrawer;
 window.switchTab = switchTab;
-window.toggleSearchBox = toggleSearchBox;
-window.toggleFocusMode = toggleFocusMode;
-window.toggleFilterSection = toggleFilterSection;
+window.toggleSearchBox = toggleSearchBoxSidepanel;
+window.toggleFocusMode = toggleFocusModeSidepanel;
+window.toggleFilterSection = toggleFilterSectionSidepanel;
 window.toggleChapterFilterMode = toggleChapterFilterMode;
-
-window.getCurrentSourceId = getCurrentSourceId;
-window.restoreOpenlistPairing = restoreOpenlistPairing;
 
 // ============================================================
 // Phase 3: 配对恢复（OpenList / URL 类型）

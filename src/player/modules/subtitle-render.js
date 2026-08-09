@@ -1,4 +1,4 @@
-import { AppState, _log } from '../../shared/state.js';
+import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // subtitle-render.js — 字幕渲染 / 编辑模式
 // ============================================================
@@ -7,12 +7,13 @@ import { AppState, _log } from '../../shared/state.js';
 // 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (mediaEngine/initPiPSettings), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
 // ============================================================
 
-import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../shared/utils.js';
-import { posColors, COLOR_PALETTE, TIMING } from '../../shared/constants.js';
+import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../modules/utils.js';
+import { posColors, COLOR_PALETTE, TIMING } from '../../modules/constants.js';
 import { mediaEngine, initPiPSettings } from './media-engine.js';
 import { initGlobalScrollListeners, initSubtitles, updateCardDOM } from './card-management.js';
 import { generateOutline } from './search-outline.js';
 import { subtitlesContainer } from './app-state.js';
+import { renderFilters } from '../../modules/study-list.js';
 import { initSpeakerFilter } from './speaker-filter.js';
 import { bindGlobalCCSettings } from './cc-overlay.js';
 
@@ -152,7 +153,7 @@ export function _initAfterDataLoaded() {
         initDynamicTags();
         initGlobalScrollListeners();
         generateOutline();
-        window.renderFilters();
+        renderFilters();
     } catch (e) {
         subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
         return;
@@ -281,7 +282,7 @@ function initDynamicTags() {
     styleEl.textContent = cssRules;
 
     // 3. Render Filters
-    window.renderFilters();
+    renderFilters();
 }
 
 // 右侧面板相关元素

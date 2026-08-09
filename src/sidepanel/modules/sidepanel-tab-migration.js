@@ -2,7 +2,7 @@
 // sidepanel-tab-migration.js - Phase 6 extracted module
 // ============================================================
 
-import { AppState, AppConstants, _log, _warn } from '../../shared/state.js';
+import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 
 import { _renderSubtitleCards } from '../../player/modules/subtitle-render.js';
 import * as LearningDB from '../../modules/learning-db.js';

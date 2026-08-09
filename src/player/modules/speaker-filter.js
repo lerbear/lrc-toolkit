@@ -1,4 +1,4 @@
-import { AppState } from '../../shared/state.js';
+import { AppState } from '../../modules/state.js';
 // ============================================================
 // speaker-filter.js — 说话人筛选 / 遮罩
 // ============================================================
@@ -7,7 +7,7 @@ import { AppState } from '../../shared/state.js';
 // 依赖: shared/constants.js (filterState), media-engine.js (mediaEngine)
 // ============================================================
 
-import { filterState } from '../../shared/constants.js';
+import { filterState } from '../../modules/constants.js';
 import { mediaEngine } from './media-engine.js';
 import { toggleChapterFilter } from './search-outline.js';
 

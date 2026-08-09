@@ -2,7 +2,7 @@
 // sidepanel-subtitle-fetch.js - Phase 6 extracted module
 // ============================================================
 
-import { AppState, AppConstants, _log, _warn } from '../../shared/state.js';
+import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 
 import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
 import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from '../../modules/ui-utils.js';
@@ -11,8 +11,8 @@ import * as LearningDB from '../../modules/learning-db.js';
 import * as NetEaseAPI from '../../modules/netease-api.js';
 import * as QQMusicAPI from '../../modules/qqmusic-api.js';
 import * as KugouAPI from '../../modules/kugou-api.js';
-import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from '../../shared/constants.js';
-import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from '../../shared/utils.js';
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, posColors } from '../../modules/constants.js';
+import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, debounce } from '../../modules/utils.js';
 import { _renderSubtitleCards, toggleEditMode } from '../../player/modules/subtitle-render.js';
 import { initCards, initGlobalScrollListeners, initSubtitles, setRepeatInterval, toggleRepeatMode, updateCardDOM } from '../../player/modules/card-management.js';
 import { clearAllHighlights, scrollToCard, setRepeatFromToolbar, switchTab, toggleDrawer, updateSubtitleHighlight } from '../../player/modules/subtitle-navigate.js';
@@ -25,7 +25,7 @@ import { ccActive, activateCC, bindGlobalCCSettings } from './sidepanel-cc-injec
 import { findCompanionVideoTab } from './sidepanel-tab-migration.js';
 import { setStatus, dictManager } from './sidepanel-chrome-bridge.js';
 import { translateAllSubtitles, translationSettings } from './sidepanel-translate.js';
-import { initChapters, initDynamicTags, renderFilters, showPlayer } from '../app.js';
+import { initChapters, initDynamicTags, renderFiltersSidepanel, showPlayer } from '../app.js';
 import { state, OPTIONS_STORAGE_KEY, LANG_FLAGS, MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, FILE_STORE_DB, FILE_STORE_OBJ, subtitlesContainer, SKIP_POS_JA, SKIP_WORDS_JA } from './sidepanel-shared.js';;
 
 export let _sidepanelMusicSource = 'netease';
@@ -748,7 +748,7 @@ export function _initAfterDataLoaded() {
         initDynamicTags();
         initGlobalScrollListeners();
         generateOutline();
-        renderFilters();
+        renderFiltersSidepanel();
     } catch (e) {
         subtitlesContainer.innerHTML = `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}<br><pre>${e.stack}</pre></div>`;
         return;

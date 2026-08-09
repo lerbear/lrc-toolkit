@@ -7,8 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
 const FUNCTION_MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/phase6-function-map.json'), 'utf8'));
-const APP_JS = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
-const PLAYER_JS = fs.readFileSync(path.join(ROOT, 'src/player.js'), 'utf8');
+const APP_JS = fs.readFileSync(path.join(ROOT, 'src/sidepanel/app.js'), 'utf8');
+const PLAYER_JS = fs.readFileSync(path.join(ROOT, 'src/player/player.js'), 'utf8');
 
 function parseImports(src) {
   const ast = acorn.parse(src, { ecmaVersion: 2022, sourceType: 'module', locations: true });
@@ -217,7 +217,7 @@ for (const mod of Object.keys(playerModuleExports)) {
 
 const output = {
   generatedAt: new Date().toISOString(),
-  sourceFiles: ['src/app.js', 'src/player.js', 'src/modules/*.js'],
+  sourceFiles: ['src/sidepanel/app.js', 'src/player/player.js', 'src/modules/*.js'],
   totalFunctions: FUNCTION_MAP.totalFunctions,
   classificationSummary: {
     shared: sharedCount,

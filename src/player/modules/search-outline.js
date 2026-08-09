@@ -1,4 +1,4 @@
-import { AppState, _log } from '../../shared/state.js';
+import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // search-outline.js — 大纲 / 搜索 / 媒体URL / 章节
 // ============================================================
@@ -12,6 +12,7 @@ import { _renderSubtitleCards, mediaUrlInput, mediaFileInput, importFileBtn, res
 import { scrollToCard, toggleDrawer, switchTab, clearAllHighlights, updateMediaInfo } from './subtitle-navigate.js';
 import { toggleRepeatMode, initCards } from './card-management.js';
 import { subtitlesContainer, initApp } from './app-state.js';
+import { renderStudyListBatch, toggleSearchBox } from '../../modules/study-list.js';
 
 
 
@@ -535,7 +536,7 @@ const studySearchInput = document.getElementById('study-search-input');
 
 if (searchToggleBtn) {
     searchToggleBtn.addEventListener('click', () => {
-        window.toggleSearchBox('outline');
+        toggleSearchBox('outline');
     });
 }
 
@@ -620,7 +621,7 @@ if (studySearchInput) {
         // 持续渲染直到覆盖所有匹配项
         function renderUntilAllMatched() {
             if (AppState.studylistRenderedCount <= lastMatchIndex && AppState.studylistRenderedCount < AppState.studylistFilteredItems.length) {
-                window.renderStudyListBatch(container);
+                renderStudyListBatch(container);
                 // 等待DOM更新后继续
                 setTimeout(renderUntilAllMatched, 10);
             } else {
@@ -708,14 +709,14 @@ document.addEventListener('keydown', (e) => {
         const isStudyActive = studyTabBtn && studyTabBtn.classList.contains('active');
 
         if (isStudyActive) {
-            window.toggleSearchBox('study');
+            toggleSearchBox('study');
         } else {
             // Switch to Outline Tab if not active (default behavior)
             const outlineTabBtn = document.querySelector('.tab-btn[onclick*="outline"]');
             if (outlineTabBtn && !outlineTabBtn.classList.contains('active')) {
                 switchTab('outline', outlineTabBtn);
             }
-            window.toggleSearchBox('outline');
+            toggleSearchBox('outline');
         }
     }
 });

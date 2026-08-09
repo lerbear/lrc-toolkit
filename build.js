@@ -91,7 +91,7 @@ await esbuild.build({
 });
 
 // Copy shared base styles (player-base.css) as player-styles.css and merge with extension styles
-const srcStyles = resolve(__dirname, 'src/shared/player-base.css');
+const srcStyles = resolve(__dirname, 'src/player-base.css');
 const extStyles = resolve(__dirname, 'src/extension-styles.css');
 const dstStyles = resolve(__dirname, 'src/player-styles.css');
 

@@ -1,4 +1,4 @@
-import { AppState, _log } from '../../shared/state.js';
+import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // app-state.js — 应用状态 / 布局 / 初始化
 // ============================================================
@@ -7,7 +7,7 @@ import { AppState, _log } from '../../shared/state.js';
 // 依赖: shared/constants.js (BATCH_SIZE 等常量), subtitle-render.js (_initAfterDataLoaded/mediaUrlInput), media-engine.js (mediaEngine)
 // ============================================================
 
-import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../shared/constants.js';
+import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../modules/constants.js';
 import { _initAfterDataLoaded, mediaUrlInput } from './subtitle-render.js';
 import { mediaEngine } from './media-engine.js';
 

@@ -2,16 +2,16 @@
 // sidepanel-chrome-bridge.js - Phase 6 extracted module
 // ============================================================
 
-import { AppState, AppConstants, _log, _warn } from '../../shared/state.js';
+import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 
-import { Wordbook } from '../../shared/wordbook.js';
+import { Wordbook } from '../../modules/wordbook.js';
 import { DictManager } from '../../modules/dict-manager.js';
 import { OpenListClient } from '../../modules/openlist-client.js';
 import * as LearningDB from '../../modules/learning-db.js';
-import { renderMarkdown, escapeRegExp, debounce } from '../../shared/utils.js';
+import { renderMarkdown, escapeRegExp, debounce } from '../../modules/utils.js';
 import { showTooltip, hideTooltip, toggleTooltipBookmark } from '../../player/modules/tooltip-bookmark.js';
 import { formatTime } from '../../modules/ui-utils.js';
-import { filterState } from '../../shared/constants.js';
+import { filterState } from '../../modules/constants.js';
 
 import { getFileExt, isMediaFile, isSubtitleFile, isVideoFile, loadSubtitleFromLrcText, parseSubtitleText, loadYouTubeSubtitles, handleLocalFileImport } from './sidepanel-subtitle-fetch.js';
 import { updateCCSettings, setCcActive, activateCC, deactivateCC, ccFontSize, setCcFontSize } from './sidepanel-cc-inject.js';

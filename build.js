@@ -1,6 +1,6 @@
 import esbuild from 'esbuild';
-import { copyFileSync, readFileSync, writeFileSync, existsSync } from 'fs';
-import { resolve, dirname } from 'path';
+import { copyFileSync, readFileSync, writeFileSync, existsSync, rmSync, readdirSync, statSync, mkdirSync } from 'fs';
+import { resolve, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -117,5 +117,73 @@ try {
   console.warn('Player page may not have correct styles.');
 }
 
+// ========== kuromoji 词典维护 ==========
+
+function cleanupOrphanDic() {
+  const targets = [
+    resolve(__dirname, 'dict'),
+    resolve(__dirname, 'dict/kuromoji'),
+  ];
+  let removed = 0;
+  for (const dir of targets) {
+    if (!existsSync(dir)) continue;
+    let entries;
+    try {
+      entries = readdirSync(dir);
+    } catch (e) {
+      throw new Error(`扫描目录失败: ${dir} ${e.message}`);
+    }
+    for (const name of entries) {
+      if (!name.endsWith('.dic')) continue;
+      const file = join(dir, name);
+      let stat;
+      try {
+        stat = statSync(file);
+      } catch (e) {
+        continue;
+      }
+      if (!stat.isFile()) continue;
+      const sizeMB = Math.round(stat.size / 1024 / 1024);
+      if (Math.abs(sizeMB - 212) > 50) {
+        console.warn(`警告: ${file} 体积 ${sizeMB}MB 与预期 212MB 不符，已删除`);
+      }
+      try {
+        rmSync(file, { force: false });
+        removed++;
+      } catch (e) {
+        throw new Error(`清理孤儿文件失败: ${file} ${e.message}`);
+      }
+    }
+  }
+  if (removed === 0) {
+    console.log('无孤儿文件可清理');
+  } else {
+    console.log(`已清理 ${removed} 个孤儿文件`);
+  }
+}
+
+function syncKuromojiDict() {
+  const srcDir = resolve(__dirname, 'node_modules/@patdx/kuromoji/dict');
+  const dstDir = resolve(__dirname, 'dict/kuromoji');
+  if (!existsSync(srcDir)) {
+    throw new Error('源词典目录不存在: node_modules/@patdx/kuromoji/dict/，请先执行 npm install');
+  }
+  const datFiles = readdirSync(srcDir).filter(f => f.endsWith('.dat.gz'));
+  if (datFiles.length !== 12) {
+    throw new Error(`源词典文件数量异常: 期望 12, 实际 ${datFiles.length}，请检查 @patdx/kuromoji 依赖完整性`);
+  }
+  mkdirSync(dstDir, { recursive: true });
+  for (const f of datFiles) {
+    try {
+      copyFileSync(join(srcDir, f), join(dstDir, f));
+    } catch (e) {
+      throw new Error(`词典同步失败: ${f} ${e.message}`);
+    }
+  }
+  console.log(`Copied ${datFiles.length} dict files`);
+}
+
+cleanupOrphanDic();
+syncKuromojiDict();
 
 console.log('Build complete!');

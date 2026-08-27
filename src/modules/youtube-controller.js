@@ -71,6 +71,9 @@ export class YouTubeController {
 
         let lastTime = 0;
         setInterval(() => {
+          const player = document.querySelector('#movie_player') ||
+            document.querySelector('ytd-player video');
+          if (!player) return;
           const t = player.getCurrentTime ? player.getCurrentTime() : player.currentTime;
           if (Math.abs(t - lastTime) > 0.05) {
             lastTime = t;

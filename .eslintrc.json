@@ -33,9 +33,6 @@
     "src/popup.js",
     "src/sidepanel.js",
     "src/options.js",
-    "src/offscreen-entry.js",
-    "src/modules/",
-    "src/sidepanel/",
-    "src/modules/subtitle-export.js"
+    "src/offscreen-entry.js"
   ]
 }

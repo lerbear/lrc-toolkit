@@ -15,7 +15,7 @@ import { filterState } from '../../modules/constants.js';
 
 import { getFileExt, isMediaFile, isSubtitleFile, isVideoFile, loadSubtitleFromLrcText, parseSubtitleText, loadYouTubeSubtitles, handleLocalFileImport } from './sidepanel-subtitle-fetch.js';
 import { updateCCSettings, setCcActive, activateCC, deactivateCC, ccFontSize, setCcFontSize } from './sidepanel-cc-inject.js';
-import { mediaEngine } from './sidepanel-media-engine.js';
+import { mediaEngine, localMediaEngine } from './sidepanel-media-engine.js';
 import { deserializeAndApplyState } from './sidepanel-tab-migration.js';
 import { _detectMediaTypeForTooltip, renderStudyList } from '../app.js';
 import { state, OPTIONS_STORAGE_KEY } from './sidepanel-shared.js';;
@@ -34,7 +34,7 @@ export const dictManager = new DictManager();
 export let _openListClient = null;
 
 export function getCurrentSourceId() {
-    if (typeof localMediaEngine !== 'undefined' && localMediaEngine && localMediaEngine._currentSourceId) {
+    if (localMediaEngine?._currentSourceId) {
         return localMediaEngine._currentSourceId;
     }
     if (typeof youtubeController !== 'undefined' && youtubeController && youtubeController.videoId) {

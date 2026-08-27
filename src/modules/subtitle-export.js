@@ -1,7 +1,7 @@
 // ============================================================
 // subtitle-export.js - 导出功能模块（从 shared/export.js 迁移）
 // ============================================================
-// state 依赖通过 window 全局代理（过渡期）
+import { AppState } from './state.js';
 
 export function millisecondsToASS(milliseconds) {
     const totalSeconds = milliseconds / 1000;
@@ -296,7 +296,7 @@ function closeCSVExportMenu() {
 }
 
 function exportCSV(selectedColumns) {
-    if (!subtitlesData || subtitlesData.length === 0) {
+    if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         alert('没有可导出的数据');
         return;
     }
@@ -318,7 +318,7 @@ function exportCSV(selectedColumns) {
 
     csv += selectedColumns.map(col => columnLabels[col] || col).join(',') + '\n';
 
-    subtitlesData.forEach((line, index) => {
+    AppState.subtitlesData.forEach((line, index) => {
         const rowData = [];
 
         selectedColumns.forEach(col => {
@@ -354,8 +354,8 @@ function exportCSV(selectedColumns) {
                     value = line.notes || '';
                     break;
                 case 'chapter':
-                    if (line.chapterIndex !== undefined && line.chapterIndex >= 0 && chaptersData && chaptersData.length > 0) {
-                        value = chaptersData[line.chapterIndex].title || '';
+                    if (line.chapterIndex !== undefined && line.chapterIndex >= 0 && AppState.chaptersData && AppState.chaptersData.length > 0) {
+                        value = AppState.chaptersData[line.chapterIndex].title || '';
                     } else {
                         value = '';
                     }
@@ -414,7 +414,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
     }
 
-    subtitlesData.forEach((line, index) => {
+    AppState.subtitlesData.forEach((line, index) => {
         let lineContent = '';
 
         if (format === 'ass') {
@@ -429,7 +429,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         if (!lineContent.trim()) return;
 
-        const nextTimestamp = (index < subtitlesData.length - 1) ? subtitlesData[index + 1].timestamp : (line.timestamp + 2000);
+        const nextTimestamp = (index < AppState.subtitlesData.length - 1) ? AppState.subtitlesData[index + 1].timestamp : (line.timestamp + 2000);
 
         if (format === 'srt') {
             content += `${index + 1}\n`;
@@ -460,7 +460,7 @@ function saveProjectHTML() {
 
     clone.querySelectorAll('script[src*="vflset"], script[src*="www-widgetapi"], [id*="www-widgetapi"]').forEach(el => el.remove());
 
-    const freshData = JSON.stringify(subtitlesData);
+    const freshData = JSON.stringify(AppState.subtitlesData);
     const dataScript = clone.querySelector('#subtitles-data');
     if (dataScript) dataScript.textContent = freshData;
 
@@ -596,7 +596,7 @@ function closeExportMenu() {
 
 function exportRubyTxt() {
     let text = '';
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         line.words.forEach(word => {
             if (word.reading && word.reading.trim() !== '') {
                 text += `${word.surface}[${word.reading}]`;
@@ -612,7 +612,7 @@ function exportRubyTxt() {
 function exportStudylist() {
     const vocabMap = new Map();
 
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         if (line.words) {
             line.words.forEach(word => {
                 if (word.is_vocab) {
@@ -643,7 +643,7 @@ function exportStudylist() {
 
 function exportAsMarkdownNotes() {
     let md = '# 学习笔记\n\n';
-    subtitlesData.forEach(line => {
+    AppState.subtitlesData.forEach(line => {
         if (!line.translation) return;
         const time = millisecondsToSRT(line.timestamp).split(',')[0];
         md += `## [${time}] ${line.text}\n`;

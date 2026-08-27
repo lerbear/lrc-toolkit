@@ -226,7 +226,7 @@ document.addEventListener('wordbook:changed', () => {
     studyItems.forEach(btn => {
         const word = btn.getAttribute('data-word');
         if (!word) return;
-        const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+        const isNowBookmarked = Wordbook?.isBookmarked(word);
         const svg = btn.querySelector('svg');
         if (isNowBookmarked) {
             btn.classList.add('bookmarked');
@@ -951,7 +951,7 @@ export function renderStudyList() {
             const key = word.vocab_prototype || word.dictionaryForm || word.surface;
             if (!seen.has(key)) {
                 // 收藏筛选
-                const bookmarkMatch = !filterState.bookmarked || (window.Wordbook && Wordbook.isBookmarked(key));
+                const bookmarkMatch = !filterState.bookmarked || (Wordbook?.isBookmarked(key));
                 if (!bookmarkMatch) continue;
 
                 seen.set(key, {

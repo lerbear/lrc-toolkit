@@ -44,7 +44,7 @@ export function getCurrentSourceId() {
 }
 
 export async function toggleStudyBookmark(btn, word) {
-    if (!window.Wordbook) return;
+    if (!Wordbook) return;
 
     const isBookmarked = Wordbook.isBookmarked(word);
     const svg = btn.querySelector('svg');
@@ -115,7 +115,7 @@ export function initWordbookUI() {
 
 export function _syncStudylistBookmarkState(word) {
     const btns = document.querySelectorAll(`.study-bookmark-btn[data-word="${word}"]`);
-    const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+    const isNowBookmarked = Wordbook?.isBookmarked(word);
     btns.forEach(btn => {
         const svg = btn.querySelector('svg');
         if (isNowBookmarked) {

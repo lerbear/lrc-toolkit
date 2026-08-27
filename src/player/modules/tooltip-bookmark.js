@@ -1,4 +1,5 @@
 import { AppState } from '../../modules/state.js';
+import { Wordbook } from '../../modules/wordbook.js';
 
 let _tooltipVocabData = null;
 let _tooltipHideTimer = null;
@@ -39,7 +40,7 @@ export function showTooltip(el) {
     }
 
     const displayWord = prototype || origText || '';
-    const isBookmarked = window.Wordbook && displayWord && Wordbook.isBookmarked(displayWord);
+    const isBookmarked = displayWord && Wordbook?.isBookmarked(displayWord);
     const bookmarkFill = isBookmarked ? 'currentColor' : 'none';
     const bookmarkTitle = isBookmarked ? '取消收藏' : '收藏到单词本';
 
@@ -135,7 +136,7 @@ tooltip.addEventListener('mouseleave', () => {
  * 切换 tooltip 中的收藏状态
  */
 export async function toggleTooltipBookmark() {
-    if (!window.Wordbook || !_tooltipVocabData) return;
+    if (!Wordbook || !_tooltipVocabData) return;
 
     const { prototype, origText, reading, meaning, level, pos, el } = _tooltipVocabData;
     const displayWord = prototype || origText || '';
@@ -220,7 +221,7 @@ function _detectMediaTypeForTooltip() {
  */
 export function _syncStudylistBookmarkState(word) {
     const btns = document.querySelectorAll(`.study-bookmark-btn[data-word="${word}"]`);
-    const isNowBookmarked = window.Wordbook && Wordbook.isBookmarked(word);
+    const isNowBookmarked = Wordbook?.isBookmarked(word);
     btns.forEach(btn => {
         const svg = btn.querySelector('svg');
         if (isNowBookmarked) {

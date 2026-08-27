@@ -3,6 +3,7 @@
 // ============================================================
 
 import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
+import { Wordbook } from '../../modules/wordbook.js';
 
 import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentJapaneseSubtitlesAsync, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
 import { createSubtitleCard, formatTime, downloadFile, POS_COLORS, JLPT_COLORS } from '../../modules/ui-utils.js';
@@ -769,8 +770,8 @@ export function _initAfterDataLoaded() {
 
     // 初始化单词本 Dashboard
     try {
-        if (window.Wordbook && window.Wordbook.updateDashboard) {
-            window.Wordbook.updateDashboard();
+        if (Wordbook?.updateDashboard) {
+            Wordbook?.updateDashboard();
         }
     } catch (e) {
         console.error("Init wordbook dashboard error:", e);

@@ -15,6 +15,7 @@ import { parseJson3, detectLanguage, segmentJapaneseSubtitlesAsync, segmentEngli
 import { subtitleSegmenter } from '../modules/subtitle-segmenter.js';
 import { DictManager } from '../modules/dict-manager.js';
 import { initSelectionToolbar } from '../modules/selection-toolbar.js';
+import { _initPlayerTranslation } from './modules/player-translate.js';
 import { OpenListClient } from '../modules/openlist-client.js';
 import * as NetEaseAPI from '../modules/netease-api.js';
 import * as QQMusicAPI from '../modules/qqmusic-api.js';
@@ -3043,6 +3044,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadAndApplySettings();
 
     try { initSelectionToolbar(); } catch(e) { console.warn('[Player] selection toolbar init failed:', e); }
+    try { _initPlayerTranslation(); } catch(e) { console.warn('[Player] translate init failed:', e); }
 
     // Check for YouTube mode (migrated from sidebar)
     const urlParams = new URLSearchParams(window.location.search);

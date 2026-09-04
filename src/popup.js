@@ -86,12 +86,16 @@ translateTargetLangSelect.addEventListener('change', saveTranslationSettings);
 // 翻译按钮：通过 chrome.storage 通知 sidepanel 执行翻译
 btnTranslate.addEventListener('click', async () => {
     saveTranslationSettings();
-    chrome.storage.local.set({
-        lrc_translate_request: {
-            timestamp: Date.now(),
-            forceRetranslate: true
-        }
-    });
+    try {
+        await chrome.storage.local.set({
+            lrc_translate_request: {
+                timestamp: Date.now(),
+                forceRetranslate: true
+            }
+        });
+    } catch (e) {
+        console.warn('[LRC Toolkit] Failed to write translate request:', e);
+    }
     updateTranslateStatus('translating', '翻译请求已发送');
     window.close();
 });
@@ -128,9 +132,10 @@ function updateTranslateStatus(status, detail) {
 }
 
 // 加载当前翻译状态
+const STATUS_VALIDITY_MS = 120000;
 chrome.storage.local.get('lrc_translate_status', (result) => {
     const status = result.lrc_translate_status;
-    if (status && Date.now() - status.timestamp < 60000) {
+    if (status && Date.now() - status.timestamp < STATUS_VALIDITY_MS) {
         updateTranslateStatus(status.status, status.detail);
     }
 });

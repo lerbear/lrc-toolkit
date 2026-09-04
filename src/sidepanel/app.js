@@ -26,7 +26,7 @@ import { getCaptionTracks, fetchJson3, processSubtitles, processXmlSubtitles, pr
 import { toggleCC } from './modules/sidepanel-cc-inject.js';
 import { setMediaEngine } from '../player/modules/media-engine.js';
 import { detectCompanionPlatform, isVideoUrlForPlatform, findCompanionVideoTab, findYouTubeVideoTab, serializeCurrentState, deserializeAndApplyState, migrateToTab, restoreOpenlistPairing } from './modules/sidepanel-tab-migration.js';
-import { _showTranslationStatus, translateAllSubtitles, _initTranslation as initTranslate } from './modules/sidepanel-translate.js';
+import { _showTranslationStatus, translateAllSubtitles, handleTranslateButtonClick, _initTranslation as initTranslate } from './modules/sidepanel-translate.js';
 import { getCurrentSourceId, toggleStudyBookmark, initWordbookUI, _syncStudylistBookmarkState, lookupWord, setupPopupManagement, _escapeHtml, renderRecentWatchList, openRecentItem, syncToggleToStorage, loadAndApplyOptionsSettings, getSidepanelOpenListSettings, isOpenListSubtitleFile, openSidepanelOpenListBrowser, navigateSidepanelOpenList, formatFileSizeSidepanel, loadSidepanelOpenListFile, getOpenListSettings, saveOpenListSettings, initOpenListClient, createOpenListBrowserModal, openListNavigate, updateOpenListSelectionInfo, loadOpenListSelectedFiles, openOpenListBrowser, initLocalViewUI, setStatus, downloadDict, clearDictCache, updateDictUI, dictManager, initChromeMessageListener, _sidepanelOpenListClient, _sidepanelOpenListPath, _sidepanelOpenListSelectedFile, _openListCurrentPath, _openListSelectedFiles } from './modules/sidepanel-chrome-bridge.js';
 import { OPTIONS_STORAGE_KEY, state, LANG_FLAGS, MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, FILE_STORE_DB, FILE_STORE_OBJ, SKIP_POS_JA, SKIP_WORDS_JA, subtitlesContainer, setSubtitlesContainer } from './modules/sidepanel-shared.js';
 
@@ -1245,12 +1245,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // 字幕选词弹窗（仅在 .subtitle-card 内触发）
     initSelectionToolbar();
 
-    // 侧边栏翻译按钮
+    // 侧边栏翻译按钮（双态：翻译/取消）
     const translateBtn = document.getElementById('translate-btn');
     if (translateBtn) {
         translateBtn.addEventListener('click', () => {
             console.log('[LRC Toolkit] Translate button clicked in sidepanel, AppState.subtitlesData length:', AppState.subtitlesData?.length);
-            translateAllSubtitles(true);
+            handleTranslateButtonClick();
         });
     }
 

@@ -38,6 +38,7 @@ export class YouTubeRuntime {
     this._hosting = null;
     this._control = null;
     this._fetcher = null;
+    this._videoId = null;
     this._normalizer = new SubtitleNormalizer();
     this._ready = false;
     this._attached = false;
@@ -90,6 +91,7 @@ export class YouTubeRuntime {
     if (!parentEl) return { status: 'error', reason: 'noMountPoint' };
 
     this._hosting = new YouTubeHostingAdapter();
+    this._videoId = videoRef.videoId;
     const iframe = this._hosting.create(parentEl, videoRef.videoId);
 
     this._control = new YouTubeControlAdapter({ iframe });
@@ -160,23 +162,67 @@ export class YouTubeRuntime {
    */
   async getTranscript(versionId) {
     if (!this._ready) return { status: 'notReady' };
-    const tracksRes = await this._fetcher.fetchCaptionTracks();
-    if (tracksRes.status !== 'ok') return tracksRes;
-    const tracks = tracksRes.result;
-    if (!tracks || tracks.length === 0) return { status: 'ok', result: { noSubtitle: true } };
 
-    const targetTrack = versionId
-      ? tracks.find((t) => `${t.languageCode}-${t.kind || 'manual'}` === versionId) || tracks[0]
-      : tracks[0];
+    let tabId = null;
+    try {
+      const tab = await chrome.tabs.create({
+        url: `https://www.youtube.com/watch?v=${this._videoId}`,
+        active: false,
+      });
+      tabId = tab.id;
 
-    const jsonRes = await this._fetcher.fetchSubtitleJson(targetTrack.baseUrl);
-    if (jsonRes.status !== 'ok') return jsonRes;
+      await this._waitForTabComplete(tabId, 15000);
 
-    const normalized = this._normalizer.normalize(jsonRes.result, 'youtube', targetTrack);
-    if ('parseFailed' in normalized) {
-      return { status: 'error', reason: normalized.reason };
+      const tracksResult = await chrome.tabs.sendMessage(tabId, { type: 'GET_CAPTION_TRACKS' });
+      if (!tracksResult || tracksResult.error) {
+        return { status: 'ok', result: { noSubtitle: true } };
+      }
+
+      const tracks = tracksResult.tracks || tracksResult || [];
+      if (tracks.length === 0) return { status: 'ok', result: { noSubtitle: true } };
+
+      const targetTrack = versionId
+        ? tracks.find((t) => `${t.languageCode}-${t.kind || 'manual'}` === versionId) || tracks[0]
+        : tracks[0];
+
+      const jsonResult = await chrome.tabs.sendMessage(tabId, {
+        type: 'FETCH_JSON3',
+        baseUrl: targetTrack.baseUrl,
+      });
+
+      if (!jsonResult || !jsonResult.data) {
+        return { status: 'error', reason: jsonResult?.error || 'noJson3Data' };
+      }
+
+      const normalized = this._normalizer.normalize(jsonResult.data, 'youtube', targetTrack);
+      if ('parseFailed' in normalized) {
+        return { status: 'error', reason: normalized.reason };
+      }
+      return { status: 'ok', result: normalized };
+    } catch (err) {
+      return { status: 'error', reason: `getTranscript failed: ${err.message}` };
+    } finally {
+      if (tabId != null) {
+        try { await chrome.tabs.remove(tabId); } catch {}
+      }
     }
-    return { status: 'ok', result: normalized };
+  }
+
+  _waitForTabComplete(tabId, timeout) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { cleanup(); resolve(); }, timeout);
+      const listener = (id, info) => {
+        if (id === tabId && info.status === 'complete') {
+          cleanup();
+          setTimeout(resolve, 2000);
+        }
+      };
+      const cleanup = () => {
+        clearTimeout(timer);
+        chrome.tabs.onUpdated.removeListener(listener);
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+    });
   }
 
   /**

@@ -1,10 +1,17 @@
 export class YouTubeController {
-  constructor() {
+  /**
+   * @param {Object} [options]
+   * @param {() => Promise<number|null>} [options.targetResolver] - 自定义目标 tabId 解析器。
+   *   缺省时 fallback 到 chrome.tabs.query({active:true,currentWindow:true})，兼容现有 sidepanel 用法。
+   *   remote-bridge 承载场景下由 YouTubeControlAdapter 注入，返回 Player.html 标签页内 iframe 所在 tab。
+   */
+  constructor(options = {}) {
     this.player = null;
     this.pollingInterval = null;
     this.onTimeUpdate = null;
     this.onStateChange = null;
     this.abRepeat = { start: null, end: null, enabled: false };
+    this.targetResolver = options.targetResolver || null;
   }
 
   async init(tabId) {
@@ -87,8 +94,8 @@ export class YouTubeController {
   }
 
   async _sendCommand(action, params = {}) {
-    const tab = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab[0]) return null;
+    const tabId = await this._resolveTargetTabId();
+    if (tabId == null) return null;
 
     return new Promise((resolve) => {
       const handler = (event) => {
@@ -100,7 +107,7 @@ export class YouTubeController {
       window.addEventListener('__LRC_YT_RESPONSE', handler);
 
       chrome.scripting.executeScript({
-        target: { tabId: tab[0].id },
+        target: { tabId },
         world: 'MAIN',
         func: (action, params) => {
           window.dispatchEvent(new CustomEvent('__LRC_YT_COMMAND', {
@@ -115,6 +122,19 @@ export class YouTubeController {
         resolve(null);
       }, 2000);
     });
+  }
+
+  /**
+   * 解析目标 tabId。优先用 targetResolver（remote-bridge 承载场景），
+   * 否则 fallback 到 active tab（兼容现有 sidepanel 用法）。
+   * @returns {Promise<number|null>}
+   */
+  async _resolveTargetTabId() {
+    if (this.targetResolver) {
+      return await this.targetResolver();
+    }
+    const tab = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab[0]?.id ?? null;
   }
 
   async play() { await this._sendCommand('play'); }

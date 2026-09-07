@@ -2819,9 +2819,11 @@ async function initRemoteMode(urlParams) {
 
     try {
         const transcriptRes = await runtime.getTranscript();
+        console.log('[Player] Remote transcript result:', transcriptRes.status, transcriptRes.reason || '');
         if (transcriptRes.status === 'ok' && !transcriptRes.result.noSubtitle) {
             const transcript = transcriptRes.result;
             const firstVersion = transcript.versions?.[0];
+            console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
             if (firstVersion?.cues?.length > 0) {
                 const subtitlesData = firstVersion.cues.map((cue) => ({
                     start: cue.start,

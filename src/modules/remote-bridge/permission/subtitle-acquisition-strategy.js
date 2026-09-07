@@ -65,7 +65,7 @@ export class SubtitleAcquisitionStrategy {
       case 'webRequest':
         return this._viaWebRequest(videoRef, tabId);
       case 'apiChain':
-        return this._viaApiChain(videoRef);
+        return this._viaApiChain(videoRef, tabId);
       case 'debugger':
         return this._viaDebugger(videoRef, tabId);
       default:
@@ -92,17 +92,42 @@ export class SubtitleAcquisitionStrategy {
 
   /**
    * 途径二：apiChain。经 /x/player/wbi/v2 拿 subtitle list。
+   * 在 bilibili iframe 上下文中执行 fetch，确保 SameSite cookies 被发送。
    */
-  async _viaApiChain(videoRef) {
+  async _viaApiChain(videoRef, tabId) {
     try {
       const params = new URLSearchParams();
       if (videoRef.aid) params.set('aid', String(videoRef.aid));
       if (videoRef.bvid) params.set('bvid', videoRef.bvid);
       params.set('cid', String(videoRef.cid));
+      const apiUrl = `${PLAYER_API}?${params.toString()}`;
 
-      const resp = await fetch(`${PLAYER_API}?${params.toString()}`, { credentials: 'include' });
-      const json = await resp.json();
-      const subtitles = json?.data?.subtitle?.subtitles || [];
+      let json;
+
+      if (tabId != null) {
+        const results = await chrome.scripting.executeScript({
+          target: { tabId, allFrames: true },
+          world: 'MAIN',
+          func: async (url) => {
+            if (!location.hostname.includes('bilibili.com')) return null;
+            try {
+              const resp = await fetch(url, { credentials: 'include' });
+              return await resp.json();
+            } catch {
+              return null;
+            }
+          },
+          args: [apiUrl],
+        });
+        json = results?.find((r) => r.result != null)?.result;
+      }
+
+      if (!json) {
+        const resp = await fetch(apiUrl, { credentials: 'include' });
+        json = await resp.json();
+      }
+
+      const subtitles = json?.data?.subtitle?.subtitles || json?.data?.subtitle?.list || [];
       if (subtitles.length === 0) return { status: 'error', reason: 'noSubtitleInApiChain' };
 
       const tracks = subtitles.map((s) => ({
@@ -113,7 +138,7 @@ export class SubtitleAcquisitionStrategy {
       }));
 
       const firstUrl = this._normalizeUrl(tracks[0].baseUrl);
-      const subtitleJson = await this._fetchSubtitleJson(firstUrl);
+      const subtitleJson = await this._fetchSubtitleJson(firstUrl, tabId);
       return { status: 'ok', result: { tracks, subtitleJson } };
     } catch (err) {
       return { status: 'error', reason: `apiChain failed: ${err.message}` };
@@ -145,10 +170,33 @@ export class SubtitleAcquisitionStrategy {
 
   /**
    * @param {string} url
+   * @param {number} [tabId]
    * @returns {Promise<Object>}
    */
-  async _fetchSubtitleJson(url) {
+  async _fetchSubtitleJson(url, tabId) {
     const normalized = this._normalizeUrl(url);
+
+    if (tabId != null) {
+      try {
+        const results = await chrome.scripting.executeScript({
+          target: { tabId, allFrames: true },
+          world: 'MAIN',
+          func: async (u) => {
+            if (!location.hostname.includes('bilibili.com') && !location.hostname.includes('hdslb.com')) return null;
+            try {
+              const resp = await fetch(u);
+              return await resp.json();
+            } catch {
+              return null;
+            }
+          },
+          args: [normalized],
+        });
+        const json = results?.find((r) => r.result != null)?.result;
+        if (json) return json;
+      } catch {}
+    }
+
     const resp = await fetch(normalized);
     return await resp.json();
   }

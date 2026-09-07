@@ -10,14 +10,12 @@
 
 export { CONTRACT_VERSION, CONTRACT_ACTIONS, CONTRACT_EVENTS, validateContractImplementation } from './contract/media-runtime-contract.js';
 export { RuntimeRegistry } from './contract/runtime-registry.js';
-
-// TM-2~TM-6 交付后在此 re-export：
-// export { YouTubeRuntime } from './runtimes/youtube-runtime.js';
-// export { BilibiliRuntime } from './runtimes/bilibili-runtime.js';
-// export { SubtitleNormalizer } from './normalize/subtitle-normalizer.js';
-// export { HostingContainer } from './hosting/hosting-container.js';
-// export { RemoteBridgeCoordinator } from './hosting/remote-bridge-coordinator.js';
-// export { RemoteMediaEngineAdapter } from './hosting/remote-media-engine-adapter.js';
-// export { SubtitleAcquisitionStrategy } from './permission/subtitle-acquisition-strategy.js';
-// export { PermissionGateway } from './permission/permission-gateway.js';
-// export { DegradationHandler } from './permission/degradation-handler.js';
+export { YouTubeRuntime } from './runtimes/youtube-runtime.js';
+export { BilibiliRuntime } from './runtimes/bilibili-runtime.js';
+export { SubtitleNormalizer } from './normalize/subtitle-normalizer.js';
+export { HostingContainer } from './hosting/hosting-container.js';
+export { RemoteBridgeCoordinator } from './hosting/remote-bridge-coordinator.js';
+export { adapt as adaptRemoteRuntime } from './hosting/remote-media-engine-adapter.js';
+export { SubtitleAcquisitionStrategy } from './permission/subtitle-acquisition-strategy.js';
+export { PermissionGateway } from './permission/permission-gateway.js';
+export { DegradationHandler } from './permission/degradation-handler.js';

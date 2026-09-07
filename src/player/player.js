@@ -924,6 +924,8 @@ import '../modules/wordbook.js';
 
 import { escapeRegExp } from '../modules/utils.js';
 import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
+import { RemoteBridgeCoordinator } from '../modules/remote-bridge/hosting/remote-bridge-coordinator.js';
+import { adapt as adaptRemoteRuntime } from '../modules/remote-bridge/hosting/remote-media-engine-adapter.js';
 import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
 import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn } from './modules/subtitle-render.js';
 import { initSpeakerFilter } from './modules/speaker-filter.js';
@@ -2771,6 +2773,77 @@ function setupPlayerPopups() {
 // ============================================================
 // 11b. YouTube Mode (Migrated from Sidebar)
 // ============================================================
+async function initRemoteMode(urlParams) {
+    const platform = urlParams.get('platform');
+    const videoRefRaw = urlParams.get('videoRef');
+    if (!platform || !videoRefRaw) {
+        console.warn('[Player] Remote mode requires platform and videoRef params');
+        return;
+    }
+
+    console.log(`[Player] Initializing remote mode: platform=${platform}`);
+
+    const videoRef = {};
+    if (platform === 'youtube') {
+        videoRef.videoId = videoRefRaw;
+    } else if (platform === 'bilibili') {
+        if (videoRefRaw.startsWith('BV')) videoRef.bvid = videoRefRaw;
+        else if (videoRefRaw.startsWith('av')) videoRef.avid = videoRefRaw.slice(2);
+        else videoRef.bvid = videoRefRaw;
+    }
+
+    const coordinator = new RemoteBridgeCoordinator();
+    const offState = coordinator.onState((state) => {
+        console.log('[Player] Remote bridge state:', state.phase);
+        if (state.phase === 'degraded') {
+            console.warn('[Player] Remote bridge degraded:', state.mode, state.reason);
+        }
+    });
+
+    const result = await coordinator.host({ platform, videoRef });
+    if (result.status !== 'ok' && result.status !== 'degraded') {
+        console.error('[Player] Remote bridge failed:', result.reason);
+        offState();
+        return;
+    }
+
+    const runtime = coordinator.getRuntime();
+    if (!runtime) {
+        console.error('[Player] No runtime available after host');
+        offState();
+        return;
+    }
+
+    const remoteMediaEngine = adaptRemoteRuntime(runtime);
+    setMediaEngine(remoteMediaEngine);
+
+    try {
+        const transcriptRes = await runtime.getTranscript();
+        if (transcriptRes.status === 'ok' && !transcriptRes.result.noSubtitle) {
+            const transcript = transcriptRes.result;
+            const firstVersion = transcript.versions?.[0];
+            if (firstVersion?.cues?.length > 0) {
+                const subtitlesData = firstVersion.cues.map((cue) => ({
+                    start: cue.start,
+                    end: cue.end,
+                    text: cue.text,
+                    language: firstVersion.language,
+                }));
+                if (typeof _setSubtitlesData === 'function') {
+                    _setSubtitlesData(subtitlesData);
+                }
+                if (typeof _renderSubtitleCards === 'function') {
+                    _renderSubtitleCards();
+                }
+            }
+        }
+    } catch (err) {
+        console.warn('[Player] Failed to load remote subtitles:', err);
+    }
+
+    window.__remoteBridgeCoordinator = coordinator;
+}
+
 async function initYouTubeMode() {
     console.log('[Player] Initializing YouTube mode...');
 
@@ -3052,6 +3125,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (isYouTubeMode) {
         await initYouTubeMode();
+    }
+
+    // Check for remote bridge mode (remote-source-bridge)
+    const isRemoteMode = urlParams.get('mode') === 'remote';
+    if (isRemoteMode) {
+        await initRemoteMode(urlParams);
     }
 
     // Load files from URL params (IndexedDB staging)

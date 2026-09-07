@@ -100,7 +100,7 @@
     switch (message.type) {
       case 'PING': {
         sendToMainWorld('LRC_PING').then(result => {
-          sendResponse({ bridgeReady: true, mainWorld: result });
+          sendResponse({ bridgeReady: true, mainWorld: result, frameId: sender.frameId, inIframe: window !== window.top });
         });
         return true;
       }

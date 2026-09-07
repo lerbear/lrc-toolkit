@@ -9,6 +9,7 @@
  */
 
 import { CONTRACT_VERSION } from '../contract/media-runtime-contract.js';
+import { SubtitleNormalizer } from '../normalize/subtitle-normalizer.js';
 import { YouTubeHostingAdapter } from './youtube/youtube-hosting-adapter.js';
 import { YouTubeControlAdapter } from './youtube/youtube-control-adapter.js';
 import { YouTubeSubtitleFetcher } from './youtube/youtube-subtitle-fetcher.js';
@@ -37,6 +38,7 @@ export class YouTubeRuntime {
     this._hosting = null;
     this._control = null;
     this._fetcher = null;
+    this._normalizer = new SubtitleNormalizer();
     this._ready = false;
     this._attached = false;
     /** @type {Set<(event: RuntimeEvent) => void>} */
@@ -170,15 +172,11 @@ export class YouTubeRuntime {
     const jsonRes = await this._fetcher.fetchSubtitleJson(targetTrack.baseUrl);
     if (jsonRes.status !== 'ok') return jsonRes;
 
-    return {
-      status: 'ok',
-      result: {
-        platform: 'youtube',
-        contractVersion: this.contractVersion,
-        _rawJson: jsonRes.result,
-        _track: targetTrack,
-      },
-    };
+    const normalized = this._normalizer.normalize(jsonRes.result, 'youtube', targetTrack);
+    if ('parseFailed' in normalized) {
+      return { status: 'error', reason: normalized.reason };
+    }
+    return { status: 'ok', result: normalized };
   }
 
   /**
@@ -232,7 +230,10 @@ export class YouTubeRuntime {
    */
   async seek(timeSeconds) {
     if (!this._ready) return { status: 'notReady' };
-    return this._control.seekTo(timeSeconds);
+    const durRes = await this._control.getDuration();
+    const dur = durRes.status === 'ok' ? durRes.result : Infinity;
+    const clamped = Math.max(0, Math.min(timeSeconds, dur));
+    return this._control.seekTo(clamped);
   }
 
   /**

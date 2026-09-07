@@ -9,6 +9,7 @@
  */
 
 import { CONTRACT_VERSION } from '../contract/media-runtime-contract.js';
+import { SubtitleNormalizer } from '../normalize/subtitle-normalizer.js';
 import { BilibiliVideoRefResolver } from './bilibili/bilibili-video-ref-resolver.js';
 import { BilibiliHostingAdapter } from './bilibili/bilibili-hosting-adapter.js';
 import { BilibiliControlAdapter } from './bilibili/bilibili-control-adapter.js';
@@ -38,6 +39,7 @@ export class BilibiliRuntime {
     this._hosting = null;
     this._control = null;
     this._fetcher = new BilibiliSubtitleFetcher();
+    this._normalizer = new SubtitleNormalizer();
     this._ready = false;
     this._attached = false;
     /** @type {Set<(event: RuntimeEvent) => void>} */
@@ -148,15 +150,13 @@ export class BilibiliRuntime {
     const tabId = tab?.id ?? null;
     const fetchRes = await this._fetcher.fetchSubtitle(this._resolved, tabId);
     if (fetchRes.status !== 'ok') return fetchRes;
-    return {
-      status: 'ok',
-      result: {
-        platform: 'bilibili',
-        contractVersion: this.contractVersion,
-        _rawJson: fetchRes.result.subtitleJson,
-        _tracks: fetchRes.result.tracks,
-      },
-    };
+
+    const track = fetchRes.result.tracks?.[0] || {};
+    const normalized = this._normalizer.normalize(fetchRes.result.subtitleJson, 'bilibili', track);
+    if ('parseFailed' in normalized) {
+      return { status: 'error', reason: normalized.reason };
+    }
+    return { status: 'ok', result: normalized };
   }
 
   async getCurrentSubtitle() {
@@ -186,7 +186,10 @@ export class BilibiliRuntime {
 
   async seek(timeSeconds) {
     if (!this._ready) return { status: 'notReady' };
-    return this._control.seekTo(timeSeconds);
+    const durRes = await this._control.getDuration();
+    const dur = durRes.status === 'ok' ? durRes.result : Infinity;
+    const clamped = Math.max(0, Math.min(timeSeconds, dur));
+    return this._control.seekTo(clamped);
   }
 
   async setPlaybackRate(rate) {

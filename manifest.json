@@ -13,11 +13,7 @@
     "alarms",
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
-    "webRequest",
-    "webRequestBlocking"
-  ],
-  "optional_permissions": [
-    "debugger"
+    "webRequest"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",

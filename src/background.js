@@ -275,6 +275,39 @@ chrome.runtime.onStartup.addListener(() => {
 // 注意: onStartup 也会触发 SW 加载，所以不需要在 onStartup 中重复调用
 setupQQMusicRefererRules();
 
+// ============================================================
+// 哔哩哔哩 Embed Player Referer DNR 规则
+// player.bilibili.com/player.html 检测 Referer，非 bilibili.com 来源时
+// 显示"回到bilibili更高清"而非正常播放。用 DNR 伪造 Referer。
+// ============================================================
+const BILI_REFERER_RULE_ID = 9401;
+
+async function setupBilibiliRefererRules() {
+    const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const removeRuleIds = existingRules.filter(r => r.id === BILI_REFERER_RULE_ID).map(r => r.id);
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+
+    const biliRule = {
+        id: BILI_REFERER_RULE_ID,
+        priority: 1,
+        action: {
+            type: 'modifyHeaders',
+            requestHeaders: [
+                { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' }
+            ]
+        },
+        condition: {
+            urlFilter: '||player.bilibili.com',
+            resourceTypes: ['sub_frame']
+        }
+    };
+
+    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [biliRule] });
+    console.log('[BG] Bilibili Embed Player Referer DNR rule installed');
+}
+
+setupBilibiliRefererRules();
+
 // 显式禁用侧边栏自动打开，确保 popup 正常显示
 // （之前设置过 openPanelOnActionClick: true，Chrome 会持久化，必须显式关闭）
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });

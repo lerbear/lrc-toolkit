@@ -35,6 +35,9 @@ export class BilibiliHostingAdapter {
       cid: String(cid),
       high_quality: '1',
       autoplay: '0',
+      as_wide: '1',
+      page: '1',
+      danmaku: '0',
     });
 
     const iframe = document.createElement('iframe');

@@ -8,6 +8,22 @@ console.log('[BG] streamDictLookup loaded:', typeof streamDictLookup);
 
 console.log('[BG] background.js loaded, message handlers registered');
 
+// ============================================================
+// Remote Source Bridge - 哔哩哔哩字幕 webRequest 监听
+// ============================================================
+const biliSubtitleUrls = new Map();
+
+if (chrome.webRequest) {
+  chrome.webRequest.onBeforeRequest.addListener(
+    (details) => {
+      if (details.url && details.url.includes('aisubtitle.hdslb.com')) {
+        biliSubtitleUrls.set(details.tabId, { subtitleUrl: details.url, ts: Date.now() });
+      }
+    },
+    { urls: ['https://*.hdslb.com/*'] }
+  );
+}
+
 const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen.html';
 let creating = null;
 
@@ -236,15 +252,22 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // ============================================================
 chrome.runtime.onInstalled.addListener(() => {
     console.log('[LRC Toolkit] Extension installed');
-    // 安装时初始化 UA 规则
     refreshUARulesFromStorage();
-    // 安装时设置 QQ 音乐 Referer 规则 (模块加载时已调用，这里不重复)
-    // 安装时启动学习数据 TTL
     setupLearningTTL();
+    probeGoogleEndpoint().then(reachable => {
+        endpointReachable = reachable;
+        defaultProvider = reachable ? 'google' : 'microsoft';
+        console.log('[LRC Toolkit] Endpoint probe (onInstalled)', { reachable, defaultProvider });
+    });
 });
 
 chrome.runtime.onStartup.addListener(() => {
     setupLearningTTL();
+    probeGoogleEndpoint().then(reachable => {
+        endpointReachable = reachable;
+        defaultProvider = reachable ? 'google' : 'microsoft';
+        console.log('[LRC Toolkit] Endpoint probe (onStartup)', { reachable, defaultProvider });
+    });
 });
 
 // Service worker 每次加载时设置 QQ 音乐 Referer 规则
@@ -274,90 +297,382 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // ============================================================
 const translationCache = new Map();
 
-async function translateWithGoogle(texts, sourceLang, targetLang) {
-    // Google Translate 非官方 API（免费，无需 API Key）
-    const sl = sourceLang === 'auto' ? 'auto' : sourceLang;
-    const tl = targetLang;
-    const results = [];
+const GOOGLE_RETRY_INIT_DELAY_MS = 500;
+const GOOGLE_RETRY_MAX_TIMES = 3;
+const GOOGLE_RETRY_TOTAL_TIMEOUT_MS = 30000;
+const GOOGLE_PARALLEL_CONCURRENCY = 5;
+const GOOGLE_BATCH_TEXT_LIMIT = 50;
+const GOOGLE_BATCH_CHAR_LIMIT = 5000;
+const TRANSLATE_FETCH_TIMEOUT_MS = 10000;
 
-    // 逐条翻译
-    for (const text of texts) {
-        if (!text || !text.trim()) {
-            results.push('');
-            continue;
+const GOOGLE_TRANSLATE_HTML_ENDPOINT = 'https://translate-pa.googleapis.com/v1/translateHtml';
+const GOOGLE_TRANSLATE_HTML_API_KEY = 'AIzaSyATBXajvzQLTDHEQbcpq0Ihe0vWDHmO520';
+const GOOGLE_TRANSLATE_HTML_CLIENT = 'wt_lib';
+const GOOGLE_TRANSLATE_HTML_CONTENT_TYPE = 'application/json+protobuf';
+const ENDPOINT_PROBE_TIMEOUT_MS = 3000;
+
+const MICROSOFT_TRANSLATE_TEXT_ENDPOINT = 'https://edge.microsoft.com/translate/translatetext';
+
+const RATE_LIMIT_BASE_PAUSE_MS = 5000;
+
+function escapeTextForTranslate(text) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+const HTML_NAMED_ENTITIES = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0',
+    copy: '\u00A9', reg: '\u00AE', trade: '\u2122', hellip: '\u2026',
+    mdash: '\u2014', ndash: '\u2013', lsquo: '\u2018', rsquo: '\u2019',
+    ldquo: '\u201C', rdquo: '\u201D', deg: '\u00B0', para: '\u00B6',
+    middot: '\u00B7', laquo: '\u00AB', raquo: '\u00BB', times: '\u00D7',
+    divide: '\u00F7', plusmn: '\u00B1', micro: '\u00B5', sup2: '\u00B2',
+    sup3: '\u00B3', frac12: '\u00BD', frac14: '\u00BC', frac34: '\u00BE',
+    aacute: '\u00E1', eacute: '\u00E9', iacute: '\u00ED', oacute: '\u00F3',
+    uacute: '\u00FA', agrave: '\u00E0', egrave: '\u00E8', igrave: '\u00EC',
+    ograve: '\u00F2', ugrave: '\u00F9', acirc: '\u00E2', ecirc: '\u00EA',
+    icirc: '\u00EE', ocirc: '\u00F4', ucirc: '\u00FB', atilde: '\u00E3',
+    ntilde: '\u00F1', ccedil: '\u00E7', auml: '\u00E4', euml: '\u00EB',
+    iuml: '\u00EF', ouml: '\u00F6', uuml: '\u00FC', szlig: '\u00DF',
+    aring: '\u00E5', elig: '\u00E6', oslash: '\u00F8',
+};
+
+function decodeHTMLStrictFromTranslate(text) {
+    return text.replace(
+        /&(?:([a-zA-Z]+)|#(\d+)|#x([0-9a-fA-F]+));/g,
+        (match, named, dec, hex) => {
+            if (named) return HTML_NAMED_ENTITIES[named] ?? match;
+            if (dec) return String.fromCodePoint(parseInt(dec, 10));
+            if (hex) return String.fromCodePoint(parseInt(hex, 16));
+            return match;
         }
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
+    );
+}
+const MAX_CONSECUTIVE_RATE_LIMIT_PAUSES = 5;
+
+let endpointReachable = null;
+let defaultProvider = 'google';
+
+const translationQueue = {
+    paused: false,
+    resumeAt: 0,
+    pendingResolvers: [],
+    consecutiveRateLimits: 0,
+};
+
+function pauseQueue(pauseMs) {
+    translationQueue.paused = true;
+    translationQueue.resumeAt = Date.now() + pauseMs;
+    translationQueue.consecutiveRateLimits++;
+    console.warn('[LRC Toolkit] Translation queue paused', {
+        pauseMs,
+        consecutive: translationQueue.consecutiveRateLimits,
+        pending: translationQueue.pendingResolvers.length,
+    });
+    setTimeout(() => {
+        translationQueue.paused = false;
+        const resolvers = translationQueue.pendingResolvers.splice(0);
+        console.log('[LRC Toolkit] Translation queue resumed', { resolved: resolvers.length });
+        resolvers.forEach(fn => fn());
+    }, pauseMs);
+}
+
+function waitForQueueResume() {
+    if (!translationQueue.paused) return Promise.resolve();
+    return new Promise(resolve => {
+        translationQueue.pendingResolvers.push(resolve);
+    });
+}
+
+async function probeGoogleEndpoint(options) {
+    const timeoutMs = options?.timeoutMs ?? ENDPOINT_PROBE_TIMEOUT_MS;
+    try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), timeoutMs);
+        const resp = await fetch(GOOGLE_TRANSLATE_HTML_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': GOOGLE_TRANSLATE_HTML_CONTENT_TYPE,
+                'X-Goog-API-Key': GOOGLE_TRANSLATE_HTML_API_KEY,
+            },
+            body: JSON.stringify([[['hello'], 'en', 'zh-CN'], GOOGLE_TRANSLATE_HTML_CLIENT]),
+            signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        if (!resp.ok) return false;
+        const result = await resp.json();
+        return Array.isArray(result) && Array.isArray(result[0]) && typeof result[0][0] === 'string' && result[0][0].trim().length > 0;
+    } catch {
+        return false;
+    }
+}
+
+function resolveEffectiveProvider(provider) {
+    return provider;
+}
+
+async function translateWithGoogleRetry(text, sl, tl, signal) {
+    while (true) {
+        if (signal?.aborted) {
+            return { translation: '', errorType: 'aborted' };
+        }
+
+        await waitForQueueResume();
+
+        if (signal?.aborted) {
+            return { translation: '', errorType: 'aborted' };
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), TRANSLATE_FETCH_TIMEOUT_MS);
+        const onExternalAbort = () => controller.abort();
+        if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
+
         try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 10000);
-            const resp = await fetch(url, { signal: controller.signal });
+            const escapedText = escapeTextForTranslate(text);
+            const resp = await fetch(GOOGLE_TRANSLATE_HTML_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': GOOGLE_TRANSLATE_HTML_CONTENT_TYPE,
+                    'X-Goog-API-Key': GOOGLE_TRANSLATE_HTML_API_KEY,
+                },
+                body: JSON.stringify([[[escapedText], sl, tl], GOOGLE_TRANSLATE_HTML_CLIENT]),
+                signal: controller.signal,
+            });
             clearTimeout(timeout);
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const data = await resp.json();
-            if (data && data[0]) {
-                const translated = data[0].map(item => item[0]).join('');
-                results.push(translated || '');
-            } else {
-                results.push('');
+            if (signal) signal.removeEventListener('abort', onExternalAbort);
+
+            if (resp.ok) {
+                const result = await resp.json();
+                if (Array.isArray(result) && Array.isArray(result[0]) && typeof result[0][0] === 'string') {
+                    const translated = decodeHTMLStrictFromTranslate(result[0][0]);
+                    return { translation: translated || '', errorType: translated ? undefined : 'empty' };
+                }
+                return { translation: '', errorType: 'empty' };
             }
+
+            if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
+                console.warn(`[LRC Toolkit] Google Translate ${resp.status}, no retry (endpoint_auth)`);
+                endpointReachable = false;
+                return { translation: '', errorType: 'endpoint_auth', statusCode: resp.status };
+            }
+
+            if (resp.status === 429 || resp.status === 503) {
+                if (translationQueue.consecutiveRateLimits >= MAX_CONSECUTIVE_RATE_LIMIT_PAUSES) {
+                    return { translation: '', errorType: 'rate_limit' };
+                }
+                const pauseMs = RATE_LIMIT_BASE_PAUSE_MS * 2 ** translationQueue.consecutiveRateLimits;
+                pauseQueue(pauseMs);
+                continue;
+            }
+
+            console.error(`[LRC Toolkit] Google Translate HTTP ${resp.status}, no retry`);
+            return { translation: '', errorType: 'unknown' };
         } catch (e) {
+            clearTimeout(timeout);
+            if (signal) signal.removeEventListener('abort', onExternalAbort);
+
+            if (signal?.aborted) {
+                return { translation: '', errorType: 'aborted' };
+            }
             console.error('[LRC Toolkit] Google Translate error:', e.message);
-            results.push('');
+            endpointReachable = false;
+            return { translation: '', errorType: 'network' };
         }
     }
+}
+
+async function runParallelBatches(tasks, concurrency, worker, signal) {
+    const results = new Array(tasks.length);
+    let cursor = 0;
+
+    async function runNext() {
+        while (cursor < tasks.length) {
+            if (signal?.aborted) return;
+            const idx = cursor++;
+            results[idx] = await worker(tasks[idx], idx);
+        }
+    }
+
+    const workerCount = Math.min(concurrency, tasks.length);
+    await Promise.all(Array.from({ length: workerCount }, () => runNext()));
     return results;
 }
 
-async function translateWithMicrosoft(texts, sourceLang, targetLang) {
-    // Microsoft Translator 非官方 API（免费，无需 API Key）
-    const results = [];
+async function translateWithGoogle(texts, sourceLang, targetLang, signal) {
+    const sl = sourceLang === 'auto' ? 'auto' : sourceLang;
+    const tl = targetLang;
+    const results = new Array(texts.length).fill('');
 
-    try {
-        // Step 1: 获取 token
-        const tokenController = new AbortController();
-        const tokenTimeout = setTimeout(() => tokenController.abort(), 10000);
-        const tokenResp = await fetch('https://edge.microsoft.com/translate/auth', {
-            signal: tokenController.signal
-        });
-        clearTimeout(tokenTimeout);
-        if (!tokenResp.ok) throw new Error(`Token HTTP ${tokenResp.status}`);
-        const jwtToken = await tokenResp.text();
+    const nonEmptyTasks = [];
+    for (let i = 0; i < texts.length; i++) {
+        if (texts[i] && texts[i].trim()) {
+            nonEmptyTasks.push({ text: texts[i], idx: i });
+        }
+    }
 
-        // Step 2: 翻译
-        const body = texts.map(text => ({ Text: text }));
-        const transController = new AbortController();
-        const transTimeout = setTimeout(() => transController.abort(), 15000);
-        const translateResp = await fetch(
-            `https://api.cognitive.microsofttranslator.com/translate?from=${sourceLang === 'auto' ? '' : sourceLang}&to=${targetLang}&api-version=3.0`,
-            {
+    if (nonEmptyTasks.length === 0) return results;
+
+    const subBatches = [];
+    let currentBatch = [];
+    let currentChars = 0;
+
+    for (const task of nonEmptyTasks) {
+        const textLen = task.text.length;
+        if (currentBatch.length >= GOOGLE_BATCH_TEXT_LIMIT || currentChars + textLen > GOOGLE_BATCH_CHAR_LIMIT) {
+            if (currentBatch.length > 0) subBatches.push(currentBatch);
+            currentBatch = [];
+            currentChars = 0;
+        }
+        currentBatch.push(task);
+        currentChars += textLen;
+    }
+    if (currentBatch.length > 0) subBatches.push(currentBatch);
+
+    console.log(`[LRC Toolkit] Google batch: ${nonEmptyTasks.length} texts → ${subBatches.length} requests`);
+
+    await runParallelBatches(
+        subBatches,
+        GOOGLE_PARALLEL_CONCURRENCY,
+        async (batch) => {
+            const batchTexts = batch.map(t => t.text);
+            const batchResults = await translateWithGoogleBatch(batchTexts, sl, tl, signal);
+            for (let j = 0; j < batch.length; j++) {
+                results[batch[j].idx] = batchResults[j];
+            }
+        },
+        signal
+    );
+
+    return results;
+}
+
+async function translateWithGoogleBatch(texts, sl, tl, signal) {
+    const empty = () => new Array(texts.length).fill('');
+
+    while (true) {
+        if (signal?.aborted) return empty();
+        await waitForQueueResume();
+        if (signal?.aborted) return empty();
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), TRANSLATE_FETCH_TIMEOUT_MS);
+        const onExternalAbort = () => controller.abort();
+        if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
+
+        try {
+            const escapedTexts = texts.map(t => escapeTextForTranslate(t));
+            const resp = await fetch(GOOGLE_TRANSLATE_HTML_ENDPOINT, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${jwtToken}`,
-                    'Content-Type': 'application/json',
+                    'Content-Type': GOOGLE_TRANSLATE_HTML_CONTENT_TYPE,
+                    'X-Goog-API-Key': GOOGLE_TRANSLATE_HTML_API_KEY,
                 },
-                body: JSON.stringify(body),
-                signal: transController.signal
+                body: JSON.stringify([[escapedTexts, sl, tl], GOOGLE_TRANSLATE_HTML_CLIENT]),
+                signal: controller.signal,
+            });
+            clearTimeout(timeout);
+            if (signal) signal.removeEventListener('abort', onExternalAbort);
+
+            if (resp.ok) {
+                const result = await resp.json();
+                if (Array.isArray(result) && Array.isArray(result[0]) && result[0].length === texts.length) {
+                    return result[0].map(t => typeof t === 'string' ? decodeHTMLStrictFromTranslate(t) : '');
+                }
+                if (Array.isArray(result) && Array.isArray(result[0])) {
+                    return result[0].map(t => typeof t === 'string' ? decodeHTMLStrictFromTranslate(t) : '');
+                }
+                console.warn('[LRC Toolkit] Google batch: unexpected response format');
+                return empty();
+            }
+
+            if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
+                console.warn(`[LRC Toolkit] Google batch ${resp.status} (endpoint_auth)`);
+                endpointReachable = false;
+                return empty();
+            }
+
+            if (resp.status === 429 || resp.status === 503) {
+                if (translationQueue.consecutiveRateLimits >= MAX_CONSECUTIVE_RATE_LIMIT_PAUSES) {
+                    return empty();
+                }
+                const pauseMs = RATE_LIMIT_BASE_PAUSE_MS * 2 ** translationQueue.consecutiveRateLimits;
+                pauseQueue(pauseMs);
+                continue;
+            }
+
+            console.error(`[LRC Toolkit] Google batch HTTP ${resp.status}`);
+            return empty();
+        } catch (e) {
+            clearTimeout(timeout);
+            if (signal) signal.removeEventListener('abort', onExternalAbort);
+            if (signal?.aborted) return empty();
+            console.error('[LRC Toolkit] Google batch error:', e.message);
+            endpointReachable = false;
+            return empty();
+        }
+    }
+}
+
+async function translateWithMicrosoft(texts, sourceLang, targetLang, signal) {
+    const results = new Array(texts.length).fill('');
+    const nonEmptyTasks = [];
+    for (let i = 0; i < texts.length; i++) {
+        if (texts[i] && texts[i].trim()) {
+            nonEmptyTasks.push({ text: texts[i], idx: i });
+        }
+    }
+    if (nonEmptyTasks.length === 0) return results;
+
+    const effectiveFromLang = sourceLang === 'auto' ? '' : sourceLang;
+    const escapedTexts = nonEmptyTasks.map(t => escapeTextForTranslate(t.text));
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TRANSLATE_FETCH_TIMEOUT_MS);
+    const onExternalAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
+
+    try {
+        const resp = await fetch(
+            `${MICROSOFT_TRANSLATE_TEXT_ENDPOINT}?from=${encodeURIComponent(effectiveFromLang)}&to=${encodeURIComponent(targetLang)}&isEnterpriseClient=false`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(escapedTexts),
+                signal: controller.signal,
             }
         );
-        clearTimeout(transTimeout);
-        if (!translateResp.ok) throw new Error(`Translate HTTP ${translateResp.status}`);
-        const data = await translateResp.json();
+        clearTimeout(timeout);
+        if (signal) signal.removeEventListener('abort', onExternalAbort);
 
-        for (const item of data) {
-            if (item.translations && item.translations[0]) {
-                results.push(item.translations[0].text);
-            } else {
-                results.push('');
+        if (!resp.ok) throw new Error(`Microsoft Translate HTTP ${resp.status}`);
+        const data = await resp.json();
+
+        if (!Array.isArray(data) || data.length !== nonEmptyTasks.length) {
+            throw new Error(`Microsoft Translate response mismatch: expected ${nonEmptyTasks.length}, got ${Array.isArray(data) ? data.length : 'non-array'}`);
+        }
+
+        for (let j = 0; j < nonEmptyTasks.length; j++) {
+            const item = data[j];
+            const raw = item?.translations?.[0]?.text;
+            if (typeof raw === 'string') {
+                results[nonEmptyTasks[j].idx] = decodeHTMLStrictFromTranslate(raw);
             }
         }
     } catch (e) {
-        console.error('[LRC Toolkit] Microsoft Translate error:', e);
-        return texts.map(() => '');
+        clearTimeout(timeout);
+        if (signal) signal.removeEventListener('abort', onExternalAbort);
+        if (signal?.aborted) return results;
+        console.error('[LRC Toolkit] Microsoft Translate error:', e.message);
     }
     return results;
 }
 
-async function translateTexts(texts, sourceLang, targetLang, provider) {
+async function translateTexts(texts, sourceLang, targetLang, provider, abortId, signal) {
     // 检查缓存
     const cacheKey = (text, prov) => `${prov}:${sourceLang}:${targetLang}:${text}`;
     const cached = [];
@@ -366,8 +681,9 @@ async function translateTexts(texts, sourceLang, targetLang, provider) {
 
     for (let i = 0; i < texts.length; i++) {
         const key = cacheKey(texts[i], provider);
-        if (translationCache.has(key)) {
-            cached[i] = translationCache.get(key);
+        const hit = translationCache.get(key);
+        if (typeof hit === 'string' && hit.length > 0) {
+            cached[i] = hit;
         } else {
             cached[i] = null;
             toTranslate.push(texts[i]);
@@ -376,26 +692,35 @@ async function translateTexts(texts, sourceLang, targetLang, provider) {
     }
 
     if (toTranslate.length > 0) {
+        const effectiveProvider = resolveEffectiveProvider(provider);
+        if (effectiveProvider !== provider) {
+            console.warn('[LRC Toolkit] Provider fallback', { original: provider, effective: effectiveProvider, abortId });
+        }
+
         let translated;
-        if (provider === 'microsoft') {
-            translated = await translateWithMicrosoft(toTranslate, sourceLang, targetLang);
-        } else if (provider === 'glm') {
+        if (effectiveProvider === 'microsoft') {
+            translated = await translateWithMicrosoft(toTranslate, sourceLang, targetLang, signal);
+        } else if (effectiveProvider === 'glm') {
             const settings = await chrome.storage.local.get('lrc_translation_settings');
             const apiKey = settings?.lrc_translation_settings?.glmApiKey;
             const model = settings?.lrc_translation_settings?.glmModel || 'glm-4-flash';
             if (!apiKey) {
                 throw new Error('未配置 GLM API Key，请在选项页设置');
             }
-            translated = await translateWithGLM(toTranslate, sourceLang, targetLang, apiKey, model);
+            translated = await translateWithGLM(toTranslate, sourceLang, targetLang, apiKey, model, signal);
         } else {
-            translated = await translateWithGoogle(toTranslate, sourceLang, targetLang);
+            translated = await translateWithGoogle(toTranslate, sourceLang, targetLang, signal);
         }
+
 
         for (let j = 0; j < toTranslate.length; j++) {
             const idx = toTranslateIndices[j];
             cached[idx] = translated[j];
-            const key = cacheKey(toTranslate[j], provider);
-            translationCache.set(key, translated[j]);
+            const value = translated[j];
+            if (typeof value === 'string' && value.length > 0) {
+                const key = cacheKey(toTranslate[j], provider);
+                translationCache.set(key, value);
+            }
         }
     }
 
@@ -405,6 +730,28 @@ async function translateTexts(texts, sourceLang, targetLang, provider) {
 // ============================================================
 // 消息路由
 // ============================================================
+const abortControllerMap = new Map();
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+    const prefix = `${tabId}:`;
+    for (const [key, controller] of abortControllerMap) {
+        if (key.startsWith(prefix)) {
+            controller.abort();
+            abortControllerMap.delete(key);
+            console.debug('[LRC Toolkit] Tab closed, aborted translate', { tabId, abortId: key });
+        }
+    }
+});
+
+function classifyTranslateError(err) {
+    const msg = err?.message || String(err || '');
+    if (/429|503|限流|rate.?limit/i.test(msg)) return 'rate_limit';
+    if (/401|403|404|endpoint.?auth|不可达|unreachable/i.test(msg)) return 'endpoint_auth';
+    if (/API Key|未配置|no.?api.?key/i.test(msg)) return 'no_api_key';
+    if (/网络|network|fetch|abort/i.test(msg)) return 'network';
+    return 'unknown';
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.target === 'background') {
         return false;
@@ -449,18 +796,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    // 翻译取消
+    if (message.type === 'TRANSLATE_ABORT') {
+        const { abortId } = message;
+        const controller = abortControllerMap.get(abortId);
+        if (controller) {
+            controller.abort();
+            abortControllerMap.delete(abortId);
+            console.debug('[LRC Toolkit BG] TRANSLATE_ABORT: aborted', abortId);
+        } else {
+            console.warn('[LRC Toolkit BG] TRANSLATE_ABORT: abortId not found', abortId);
+        }
+        sendResponse();
+        return false;
+    }
+
     // 翻译消息
     if (message.type === 'TRANSLATE') {
-        const { texts, sourceLang, targetLang, provider } = message;
-        console.log('[LRC Toolkit BG] TRANSLATE request:', { textCount: texts?.length, sourceLang, targetLang, provider });
-        translateTexts(texts || [], sourceLang || 'auto', targetLang || 'zh-CN', provider || 'google')
+        const { texts, sourceLang, targetLang, provider, abortId } = message;
+        console.log('[LRC Toolkit BG] TRANSLATE request:', { textCount: texts?.length, sourceLang, targetLang, provider, abortId });
+
+        let bgSignal = undefined;
+        if (abortId) {
+            const bgController = new AbortController();
+            abortControllerMap.set(abortId, bgController);
+            bgSignal = bgController.signal;
+        }
+
+        translateTexts(texts || [], sourceLang || 'auto', targetLang || 'zh-CN', provider || 'google', abortId, bgSignal)
             .then(results => {
                 console.log('[LRC Toolkit BG] TRANSLATE result:', results.length, 'translations, first:', results[0]);
                 sendResponse({ translations: results });
             })
             .catch(err => {
                 console.error('[LRC Toolkit BG] TRANSLATE error:', err);
-                sendResponse({ error: err.message, translations: texts.map(() => '') });
+                const errorType = classifyTranslateError(err);
+                sendResponse({ error: { type: errorType, message: err.message }, translations: (texts || []).map(() => '') });
+            })
+            .finally(() => {
+                if (abortId) abortControllerMap.delete(abortId);
             });
         return true;
     }
@@ -777,6 +1151,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 sendResponse({ ok: false, error: err.message });
             });
         return true;
+    }
+
+    // ============================================================
+    // Remote Source Bridge - 哔哩哔哩字幕 URL 查询
+    // ============================================================
+    if (message.type === 'GET_BILI_SUBTITLE_URL') {
+        const entry = biliSubtitleUrls.get(message.tabId);
+        sendResponse(entry || { subtitleUrl: null });
+        return false;
     }
 
     return false;

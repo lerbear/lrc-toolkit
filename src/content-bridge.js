@@ -121,6 +121,18 @@
         return true;
       }
 
+      case 'FETCH_URL': {
+        fetch(message.url, { credentials: 'include' })
+          .then(async resp => {
+            const text = await resp.text();
+            sendResponse({ ok: resp.ok, status: resp.status, text });
+          })
+          .catch(err => {
+            sendResponse({ ok: false, error: err.message });
+          });
+        return true;
+      }
+
       case 'GET_CHAPTERS': {
         sendToMainWorld('LRC_GET_CHAPTERS').then(result => {
           sendResponse(result);

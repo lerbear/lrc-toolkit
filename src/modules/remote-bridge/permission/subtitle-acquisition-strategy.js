@@ -1,10 +1,11 @@
 /**
  * @fileoverview SubtitleAcquisitionStrategy - 字幕获取策略编排器
  *
- * 按优先级 ['webRequest','apiChain','debugger'] 编排三途径：
+ * 按优先级 ['hiddenTab','webRequest','apiChain','debugger'] 编排四途径：
+ * - hiddenTab：打开 bilibili 视频页，经 content.js 提取字幕（同站 cookies）
  * - webRequest：background 监听 aisubtitle.hdslb.com 捕获 subtitle_url 后 fetch
  * - apiChain：接口链兜底（/x/player/wbi/v2 拿 subtitle list → fetch）
- * - debugger：attach 监听 Network.responseReceived 拿响应体
+ * - debugger：attach 监听 Network.responseReceived 拿响应体（MV3 不可用）
  *
  * 权限不足途径自动跳过降级（spec §5.3.1 规则 7）。
  * 对应 design.md §2.1.3 流程图与 §2.2.2 SubtitleAcquisitionStrategy。
@@ -17,7 +18,7 @@ import { PermissionGateway } from './permission-gateway.js';
  */
 
 const PLAYER_API = 'https://api.bilibili.com/x/player/wbi/v2';
-const DEFAULT_PRIORITY = ['webRequest', 'apiChain', 'debugger'];
+const DEFAULT_PRIORITY = ['hiddenTab', 'webRequest', 'apiChain', 'debugger'];
 
 /**
  * 字幕获取策略编排器。
@@ -62,6 +63,8 @@ export class SubtitleAcquisitionStrategy {
    */
   async _tryMethod(method, videoRef, tabId) {
     switch (method) {
+      case 'hiddenTab':
+        return this._viaHiddenTab(videoRef);
       case 'webRequest':
         return this._viaWebRequest(videoRef, tabId);
       case 'apiChain':
@@ -71,6 +74,99 @@ export class SubtitleAcquisitionStrategy {
       default:
         return { status: 'error', reason: `unknownMethod:${method}` };
     }
+  }
+
+  /**
+   * 途径零：hiddenTab。打开 bilibili 视频页，经 content.js 提取字幕。
+   * 利用已有的 content.js extractBilibiliCaptionTracks 逻辑，
+   * 在 bilibili 页面上下文中执行（同站 cookies 正常发送）。
+   */
+  async _viaHiddenTab(videoRef) {
+    const bvid = videoRef.bvid;
+    if (!bvid) return { status: 'error', reason: 'noBvid' };
+
+    let tabId = null;
+    try {
+      const tab = await chrome.tabs.create({
+        url: `https://www.bilibili.com/video/${bvid}`,
+        active: false,
+      });
+      tabId = tab.id;
+
+      await this._waitForTabComplete(tabId, 15000);
+
+      const trackResult = await chrome.tabs.sendMessage(tabId, { type: 'GET_CAPTION_TRACKS' });
+      if (!trackResult || trackResult.error) {
+        return { status: 'error', reason: `hiddenTab extract failed: ${trackResult?.error || 'noResult'}` };
+      }
+
+      const tracks = trackResult.tracks || [];
+      if (tracks.length === 0) return { status: 'error', reason: 'noTracksInHiddenTab' };
+
+      const firstTrack = tracks[0];
+      const subtitleUrl = firstTrack.url || firstTrack.subtitle_url;
+      if (!subtitleUrl) return { status: 'error', reason: 'noSubtitleUrl' };
+
+      const normalizedUrl = this._normalizeUrl(subtitleUrl);
+      const subtitleJson = await this._fetchSubtitleJsonViaTab(tabId, normalizedUrl);
+
+      return {
+        status: 'ok',
+        result: {
+          tracks: tracks.map((t) => ({
+            baseUrl: t.url || t.subtitle_url,
+            languageCode: t.languageCode || t.lan,
+            name: t.name || t.lan_doc || t.lan,
+            kind: t.kind || (t.type ? String(t.type) : 'manual'),
+          })),
+          subtitleJson,
+        },
+      };
+    } catch (err) {
+      return { status: 'error', reason: `hiddenTab failed: ${err.message}` };
+    } finally {
+      if (tabId != null) {
+        try { await chrome.tabs.remove(tabId); } catch {}
+      }
+    }
+  }
+
+  /**
+   * 等待标签页加载完成。
+   */
+  _waitForTabComplete(tabId, timeout) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { cleanup(); resolve(); }, timeout);
+      const listener = (id, info) => {
+        if (id === tabId && info.status === 'complete') {
+          cleanup();
+          setTimeout(resolve, 1000);
+        }
+      };
+      const cleanup = () => {
+        clearTimeout(timer);
+        chrome.tabs.onUpdated.removeListener(listener);
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+    });
+  }
+
+  /**
+   * 经标签页 content-bridge fetch 字幕 JSON（同站 cookies）。
+   */
+  async _fetchSubtitleJsonViaTab(tabId, url) {
+    try {
+      const result = await chrome.tabs.sendMessage(tabId, {
+        type: 'FETCH_URL',
+        url,
+      });
+      if (result && result.ok && result.text) {
+        return JSON.parse(result.text);
+      }
+    } catch {}
+
+    const resp = await fetch(url);
+    return await resp.json();
   }
 
   /**

@@ -24,7 +24,6 @@ export class OverlayContainer {
             mountPoint = document.querySelector(selector);
         }
         if (!mountPoint) {
-            console.warn('[OverlayContainer] 挂载点未找到，降级至 host 元素');
             mountPoint = host || document.body;
         }
         if (!mountPoint) {
@@ -38,8 +37,13 @@ export class OverlayContainer {
         }
 
         try {
-            this._root = mountPoint.attachShadow({ mode: 'open' });
-            this._hostElement = mountPoint;
+            const wrapper = document.createElement('div');
+            wrapper.id = 'lrc-overlay-wrapper';
+            wrapper.style.cssText = 'all: initial; position: static;';
+            mountPoint.appendChild(wrapper);
+
+            this._root = wrapper.attachShadow({ mode: 'open' });
+            this._hostElement = wrapper;
 
             const resetStyle = document.createElement('style');
             resetStyle.textContent = `
@@ -89,7 +93,7 @@ export class OverlayContainer {
     destroy() {
         if (this._root && this._hostElement) {
             try {
-                this._hostElement.shadowRoot?.remove();
+                this._hostElement.remove();
             } catch (e) {
                 console.warn('[OverlayContainer] destroy 异常:', e);
             }

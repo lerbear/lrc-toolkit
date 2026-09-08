@@ -10,6 +10,7 @@ import { AppState, _log } from '../../modules/state.js';
 import { formatTime } from '../../modules/utils.js';
 import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../modules/constants.js';
 import { createWordElement, updateCardTranslationNotes } from '../../modules/card-render-core.js';
+import { createABLoopState } from '../../modules/ab-loop.js';
 import { _renderSubtitleCards, drawerPanel, repeatBtn, toggleEditMode } from './subtitle-render.js';
 import { mediaEngine } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
@@ -18,6 +19,8 @@ import { isInFilteredChapter } from './search-outline.js';
 import { scrollToCard } from './subtitle-navigate.js';
 
 let allOriginalCards = null;
+
+export const abLoopState = createABLoopState();
 
 
 // DOMAIN: Lazy Loading / Card Management (懒加载 / 卡片管理)
@@ -459,19 +462,20 @@ export function toggleRepeatMode() {
     const repeatBadge = document.getElementById('repeat-timer-badge');
 
     if (AppState.isRepeatMode) {
-        // 开启复读模式
         if (repeatBadge) repeatBadge.style.display = 'block';
 
-        // 默认将当前播放时间设置为开始点
         const hasMedia = mediaEngine.hasMedia();
-        AppState.repeatStart = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
-        AppState.repeatEnd = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
+        const startTime = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
+        const endTime = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
+        abLoopState.setDuration(endTime);
+        abLoopState.enable(startTime, endTime);
+        const state = abLoopState.getState();
+        AppState.repeatStart = state.a;
+        AppState.repeatEnd = state.b;
         updateRepeatInfo();
     } else {
-        // 关闭复读模式
+        abLoopState.disable();
         if (repeatBadge) repeatBadge.style.display = 'none';
-
-        // 清除所有卡片的repeat-mode类
         AppState.cachedCards.forEach(card => card.classList.remove('repeat-mode'));
     }
 }
@@ -499,20 +503,22 @@ function updateRepeatInfo() {
 
 // 设置复读区间
 export function setRepeatInterval(start, end, cardIndex) {
-    // 1. 设定区间
-    AppState.repeatStart = start;
-    AppState.repeatEnd = end;
+    const duration = mediaEngine.hasMedia() ? mediaEngine.getDuration() * 1000 : 0;
+    abLoopState.setDuration(duration);
+    abLoopState.enable(start, end);
+    const state = abLoopState.getState();
+    AppState.repeatStart = state.a;
+    AppState.repeatEnd = state.b;
     AppState.repeatCardIndex = cardIndex;
 
-    _log(`[复读模式] 设置AB点: A=${(start/1000).toFixed(2)}s, B=${(end/1000).toFixed(2)}s, 卡片索引=${cardIndex}`);
-    _log(`[复读模式] 时长: ${((end-start)/1000).toFixed(2)}s`);
+    _log(`[复读模式] 设置AB点: A=${(state.a/1000).toFixed(2)}s, B=${(state.b/1000).toFixed(2)}s, 卡片索引=${cardIndex}`);
+    _log(`[复读模式] 时长: ${((state.b-state.a)/1000).toFixed(2)}s`);
 
     updateRepeatInfo();
 
     // 2.【关键】立即改变当前媒体的进度 (不要等待！)
     if (mediaEngine.hasMedia()) {
-        // 转换为秒
-        mediaEngine.setCurrentTime(start / 1000);
+        mediaEngine.setCurrentTime(state.a / 1000);
 
         // 3.【关键】立即强制开始播放 (接管播放状态)
         mediaEngine.play();
@@ -523,10 +529,6 @@ export function setRepeatInterval(start, end, cardIndex) {
             const activeWords = AppState.cachedCards[AppState.lastActiveLineIndex].querySelectorAll(".word.active");
             activeWords.forEach(w => w.classList.remove("active"));
         }
-
-        // 5.【优化】不立即调用updateSubtitleHighlight，避免重复滚动
-        // 让自然的媒体更新流程来处理高亮和滚动，这样更平滑
-        // 媒体引擎会在时间更新时自动触发高亮更新
     }
 
     // 6. 添加repeat-mode类到对应卡片

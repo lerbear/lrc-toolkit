@@ -13,7 +13,7 @@ import { _renderSubtitleCards, moreBtn, drawerPanel, drawerOverlay, repeatBtn, t
 import { mediaEngine, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
 import { isInFilteredChapter } from './search-outline.js';
-import { setRepeatInterval, initCards } from './card-management.js';
+import { setRepeatInterval, initCards, abLoopState } from './card-management.js';
 
 
 // DOMAIN: Scroll / Highlight (滚动 / 高亮)
@@ -531,7 +531,7 @@ export function updateSubtitleHighlight() {
 
 
     // 复读模式逻辑：如果到达复读结束时间，跳回复读开始时间
-    if (AppState.isRepeatMode && currentTime >= AppState.repeatEnd) {
+    if (AppState.isRepeatMode && abLoopState.checkAndLoop(currentTime)) {
         let lastCard = subtitlesContainer.querySelector(`.subtitle-card[data-line-index="${AppState.lastActiveLineIndex}"]`);
         if (!lastCard && AppState.lastActiveLineIndex >= 0 && AppState.lastActiveLineIndex < AppState.cachedCards.length) {
             lastCard = AppState.cachedCards[AppState.lastActiveLineIndex];

@@ -7,29 +7,31 @@
 // ============================================================
 
 import { OverlayController } from './modules/overlay-controller.js';
+import { YouTubeAdapter } from './modules/youtube-adapter.js';
+import { BilibiliAdapter } from './modules/bilibili-adapter.js';
 
 const ctrl = new OverlayController();
 let initialized = false;
 
-function detectPlatform() {
+function createAdapter() {
     const hostname = location.hostname;
     if (hostname.includes('youtube.com')) {
-        return 'youtube';
+        return new YouTubeAdapter();
     }
     if (hostname.includes('bilibili.com')) {
-        return 'bilibili';
+        return new BilibiliAdapter();
     }
     return null;
 }
 
 async function ensureInitialized() {
     if (initialized) return;
-    const platform = detectPlatform();
-    if (!platform) {
+    const adapter = createAdapter();
+    if (!adapter) {
         console.warn('[content-overlay] 非目标平台，不注入');
         return;
     }
-    await ctrl.init(null, document.body);
+    await ctrl.init(adapter, document.body);
     initialized = true;
 }
 

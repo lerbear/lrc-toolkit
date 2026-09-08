@@ -4,13 +4,14 @@ import { AppState } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Document PiP(4682-4811) + CC覆盖 IIFE(4842-5602)
-// 依赖: state.js (subtitlesData 裸变量), media-engine.js (mediaEngine), tooltip-bookmark.js (showTooltip/hideTooltip/highlightSameWords), app-state.js (updateResizeHandleVisibility/stageElement)
+// 依赖: state.js (subtitlesData 裸变量), media-engine.js (mediaEngine), tooltip-bookmark.js (showTooltip/hideTooltip/highlightSameWords), app-state.js (updateResizeHandleVisibility/stageElement), shared/cc-render-core.js
 // ============================================================
 
 import { mediaEngine } from './media-engine.js';
 import { showTooltip, hideTooltip, highlightSameWords } from './tooltip-bookmark.js';
 import { updateResizeHandleVisibility, stageElement } from './app-state.js';
 import { syncPiPBodyClasses } from './search-outline.js';
+import { findActiveLineIndex, composeCCContent, isWordActive } from '../../modules/cc-render-core.js';
 
 let isResizingHorizontal = false;
 
@@ -703,25 +704,9 @@ export function updateCCOverlayContent(time) {
 
     if (!AppState.subtitlesData) return;
 
-    // Data is in ms, time is in seconds.
-    // But we likely navigate by index or timestamps.
-    // subtitlesData usually has line objects. We need to find the active line.
-    // Lines often have 'timestamp' (start time in ms) and duration or next line start.
-    // Let's assume standard behavior: find the line where current time fits.
-
-    // We need to convert player time (seconds) to ms for comparison with data
-    const timeMs = time * 1000;
-
-    const idx = AppState.subtitlesData.findIndex((line, i) => {
-        const nextLine = AppState.subtitlesData[i + 1];
-        const start = line.timestamp || 0; // ms
-        const end = nextLine ? nextLine.timestamp : (start + 5000); // ms, fallback duration
-        return timeMs >= start && timeMs < end;
-    });
+    const idx = findActiveLineIndex(AppState.subtitlesData, time);
 
     if (idx === -1) {
-        // Optionally clear text if long gap?
-        // textArea.innerHTML = '';
         return;
     }
 
@@ -729,60 +714,7 @@ export function updateCCOverlayContent(time) {
     const currentLineIdx = textArea.dataset.lineIndex;
 
     if (currentLineIdx != idx) {
-        // Build New HTML
-        let html = '';
-
-        // Japanese Line
-        html += '<div class="cc-jp-line">';
-        if (line.words && Array.isArray(line.words)) {
-            line.words.forEach(word => {
-                // Check if active (highlight)
-                // Word timestamp is in ms
-                const wStart = word.timestamp || 0;
-                // We don't strictly have word End Time in this structure usually, 
-                // but we might approximate or it might be in data? 
-                // USER did not specify word duration data availability.
-                // Common approach: highlight if timeMs >= wStart && timeMs < nextWordStart
-                // For now, simple "current word" logic might be complex without duration.
-                // Let's try simple exact match or just highlight the line?
-                // USER REQUESTED: "playback highlighting for the active word"
-                // We will assume words are ordered and we can simple-highlight based on start time.
-
-                // Knowledge Point & Data Injection
-                // Fix: Use correct fields matching JSON data (is_vocab, vocab_meaning, vocab_level)
-                const isKP = (word.is_vocab || word.knowledgeId) ? 'knowledge-point' : '';
-                const meaning = word.vocab_meaning || word.meaning || word.gloss || '';
-                const level = word.vocab_level || word.level || word.jlpt || '';
-                const dataAttr = `data-kid="${word.knowledgeId || ''}" data-meaning="${meaning}" data-level="${level}" data-prototype="${word.prototype || word.surface}"`;
-                const wTimeAttr = `data-start="${wStart}"`;
-
-                // Start Token (Flex Container)
-                html += `<span class="cc-word ${isKP}" ${dataAttr} ${wTimeAttr}>`;
-
-                // Flexbox Ruby Logic
-                // Use divs/spans instead of <ruby>
-                // 只要reading字段有值就显示注音（日文）
-                const rubyContent = (showRuby && word.reading) ? word.reading : '';
-                html += `<span class="cc-ruby">${rubyContent}</span>`;
-                html += `<span class="cc-surface">${word.surface}</span>`;
-
-                html += '</span>';
-            });
-        } else {
-            // Fallback
-            html += `<span class="cc-word"><span class="cc-surface">${line.text || ''}</span></span>`;
-        }
-
-        html += '</div>';
-
-        // Translation Line (只显示第一行，不显示notes)
-        if (line.translation) {
-            // 只显示翻译的第一行
-            const firstLine = line.translation.split('\n')[0];
-            html += `<div class="cc-translation-line">${firstLine}</div>`;
-        }
-
-        textArea.innerHTML = html;
+        textArea.innerHTML = composeCCContent(line, { showRuby, showTranslation });
         textArea.dataset.lineIndex = idx;
 
         // Bind Interactivity
@@ -803,7 +735,6 @@ export function updateCCOverlayContent(time) {
             });
 
             // Tooltip & Hover
-            // Only for knowledge points or words with meaning
             if (el.classList.contains('knowledge-point') || el.getAttribute('data-meaning')) {
                 el.addEventListener('mouseenter', () => {
                     showTooltip(el);
@@ -818,9 +749,9 @@ export function updateCCOverlayContent(time) {
     }
 
     // Update Highlight (run every frame)
-    // We do this by checking all words in the current line
     const words = textArea.querySelectorAll('.cc-word');
     const lineWords = line.words || [];
+    const timeMs = time * 1000;
 
     words.forEach((span, wIdx) => {
         const word = lineWords[wIdx];
@@ -828,10 +759,9 @@ export function updateCCOverlayContent(time) {
 
         const wStart = word.timestamp || 0;
         const nextWord = lineWords[wIdx + 1];
-        // If end time is not known, assume until next word or +1 sec
-        const wEnd = nextWord ? (nextWord.timestamp) : (wStart + 1000); // 1s default duration
+        const nextStart = nextWord ? (nextWord.timestamp) : null;
 
-        if (timeMs >= wStart && timeMs < wEnd) {
+        if (isWordActive(wStart, nextStart, timeMs)) {
             span.classList.add('active-word');
         } else {
             span.classList.remove('active-word');

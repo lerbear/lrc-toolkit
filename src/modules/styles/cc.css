@@ -1,0 +1,256 @@
+/* ============================================================
+ * cc.css — CC 覆盖字幕共享样式（shared 层）
+ * ============================================================
+ * 从 player-base.css 提取的 CC overlay 相关样式。
+ * player 与 overlay 均引用此片段。
+ * ============================================================ */
+
+/* --- CC 容器 --- */
+.cc-container {
+    background: rgba(0, 0, 0, 0.65);
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    transition: font-size 0.2s;
+    position: relative;
+}
+
+.cc-container::before {
+    content: '';
+    position: absolute;
+    top: -70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    height: 70px;
+    pointer-events: auto;
+}
+
+/* --- CC 拖拽按钮 --- */
+.cc-drag-btn {
+    cursor: grab;
+}
+
+.cc-drag-btn:active {
+    cursor: grabbing;
+}
+
+/* --- CC 内容区 --- */
+.cc-content {
+    color: #fff;
+    text-align: center;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    font-family: inherit;
+}
+
+body.fullscreen-mode #cc-overlay .cc-content {
+    font-size: var(--cc-fullscreen-size, 36px) !important;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* --- CC Word（Flexbox Ruby） --- */
+.cc-word {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    vertical-align: bottom;
+    margin: 0 2px;
+    position: relative;
+}
+
+/* --- CC 注音 --- */
+.cc-ruby {
+    font-size: 0.5em;
+    line-height: 1;
+    margin-bottom: 0px;
+    color: rgba(255, 255, 255, 0.85);
+    white-space: nowrap;
+    display: block;
+    height: 1em;
+    overflow: hidden;
+}
+
+.cc-ruby:empty::before {
+    display: none;
+}
+
+/* --- CC Surface --- */
+.cc-surface {
+    font-size: 1em;
+    line-height: 1.2;
+    padding-bottom: 2px;
+    position: relative;
+    white-space: nowrap;
+}
+
+/* --- 知识点标记 --- */
+.cc-content .knowledge-point .cc-surface {
+    position: relative;
+    z-index: 0;
+    cursor: pointer;
+    border-bottom: none;
+    padding-bottom: 0px;
+    background-image: none;
+    display: inline-block;
+}
+
+.cc-content .knowledge-point .cc-surface::before {
+    content: '';
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 1px;
+    height: 0.6em;
+    background-color: var(--marker-color, rgba(255, 255, 255, 0.5));
+    opacity: 0.35;
+    z-index: -1;
+    border-radius: 2px;
+    transition: opacity 0.2s, height 0.2s;
+}
+
+.cc-container.hide-marker .knowledge-point .cc-surface::before {
+    display: none;
+}
+
+.cc-content .knowledge-point:hover .cc-surface::before {
+    opacity: 0.6;
+    height: 0.8em;
+}
+
+/* --- 播放高亮 --- */
+.cc-content .active-word .cc-surface::after {
+    content: '';
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 0;
+    top: 0;
+    border: 2px solid #60a5fa;
+    border-radius: 4px;
+    box-shadow: 0 0 4px rgba(96, 165, 250, 0.5);
+    pointer-events: none;
+}
+
+.cc-content .active-word::after {
+    display: none;
+}
+
+/* --- CC 翻译行 --- */
+.cc-translation-line {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.8em;
+    color: rgba(255, 255, 255, 0.8);
+    border-top: none;
+    padding-top: 0;
+    line-height: 1.4;
+}
+
+.cc-translation-line.hidden {
+    display: none;
+}
+
+/* --- CC 工具栏 --- */
+.cc-toolbar {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(30, 30, 35, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 6px 10px;
+    display: none;
+    flex-direction: row;
+    gap: 8px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+    z-index: 10000;
+    pointer-events: auto;
+    align-items: center;
+}
+
+.cc-toolbar.show {
+    display: flex !important;
+}
+
+/* --- CC 图标按钮 --- */
+.cc-icon-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    font-size: 14px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.cc-icon-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.cc-icon-btn.active {
+    color: #60a5fa;
+    background: rgba(96, 165, 250, 0.05);
+}
+
+/* --- CC 状态切换 --- */
+.cc-container.hide-ruby .cc-ruby {
+    display: none;
+}
+
+.cc-container.hide-ruby .cc-word {
+    justify-content: center;
+    vertical-align: middle;
+}
+
+.cc-container.hide-highlight .active-word .cc-surface::after {
+    display: none;
+}
+
+.cc-container.hide-translation .cc-translation-line {
+    display: none;
+}
+
+/* --- CC JLPT 等级 --- */
+.cc-word[data-level="N1"] {
+    --marker-color: rgba(239, 68, 68, 0.5);
+}
+
+.cc-word[data-level="N2"] {
+    --marker-color: rgba(249, 115, 22, 0.5);
+}
+
+.cc-word[data-level="N3"] {
+    --marker-color: rgba(234, 179, 8, 0.5);
+}
+
+.cc-word[data-level="N4"] {
+    --marker-color: rgba(34, 197, 94, 0.5);
+}
+
+.cc-word[data-level="N5"] {
+    --marker-color: rgba(59, 130, 246, 0.5);
+}
+
+/* --- CC 笔记 --- */
+.cc-note-line {
+    margin-top: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+    font-size: 12px;
+    color: #059669;
+    line-height: 1.4;
+    padding-left: 8px;
+    border-left: 2px solid #059669;
+}

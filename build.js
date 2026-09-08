@@ -90,6 +90,28 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// Build overlay bundle (content script for YouTube/Bilibili overlay UI)
+// format: 'iife' — content script 不支持 ESM type:module
+await esbuild.build({
+  entryPoints: ['src/overlay/content-overlay.js'],
+  bundle: true,
+  outfile: 'dist/overlay-bundle.js',
+  format: 'iife',
+  platform: 'browser',
+  target: 'chrome120',
+  define: {
+    'process.env.NODE_ENV': '"production"'
+  },
+  alias: {
+    'node:fs': './src/shims/node-fs.js',
+    'node:fs/promises': './src/shims/node-fs-promises.js',
+    'node:path': './src/shims/node-path.js',
+    'node:url': './src/shims/node-url.js',
+    'node:util': './src/shims/node-util.js',
+  },
+  logLevel: 'info',
+});
+
 // Copy shared base styles (player-base.css) as player-styles.css and merge with extension styles
 const srcStyles = resolve(__dirname, 'src/player-base.css');
 const extStyles = resolve(__dirname, 'src/extension-styles.css');

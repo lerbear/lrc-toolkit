@@ -1,0 +1,101 @@
+// ============================================================
+// overlay-container.js — Shadow DOM 容器（overlay 专用）
+// ============================================================
+// design.md §2.2.2 B 节
+// 职责：Shadow DOM 创建、样式注入、挂载点查找与降级、资源清理。
+// ============================================================
+
+export class OverlayContainer {
+    constructor() {
+        this._root = null;
+        this._hostElement = null;
+        this._styleNode = null;
+    }
+
+    /**
+     * 查找挂载点并创建 Shadow DOM。
+     * @param {HTMLElement} host - 宿主页面元素（降级用）
+     * @param {string} selector - 挂载点选择器（优先）
+     * @returns {ShadowRoot | null} Shadow Root，失败返回 null
+     */
+    mount(host, selector) {
+        let mountPoint = null;
+        if (selector) {
+            mountPoint = document.querySelector(selector);
+        }
+        if (!mountPoint) {
+            console.warn('[OverlayContainer] 挂载点未找到，降级至 host 元素');
+            mountPoint = host || document.body;
+        }
+        if (!mountPoint) {
+            console.error('[OverlayContainer] 无可用挂载点');
+            return null;
+        }
+
+        if (typeof mountPoint.attachShadow !== 'function') {
+            console.error('[OverlayContainer] 当前环境不支持 attachShadow');
+            return null;
+        }
+
+        try {
+            this._root = mountPoint.attachShadow({ mode: 'open' });
+            this._hostElement = mountPoint;
+
+            const resetStyle = document.createElement('style');
+            resetStyle.textContent = `
+                :host, :root {
+                    all: initial;
+                    color: initial;
+                    font-family: initial;
+                    font-size: initial;
+                    line-height: initial;
+                }
+            `;
+            this._root.appendChild(resetStyle);
+            this._styleNode = resetStyle;
+
+            return this._root;
+        } catch (e) {
+            console.error('[OverlayContainer] attachShadow 失败:', e);
+            return null;
+        }
+    }
+
+    /**
+     * 注入样式到 Shadow Root。
+     * @param {string} css - CSS 字符串
+     */
+    injectStyles(css) {
+        if (!this._root) {
+            console.warn('[OverlayContainer] Shadow Root 未就绪，无法注入样式');
+            return;
+        }
+        const styleEl = document.createElement('style');
+        styleEl.textContent = css;
+        this._root.appendChild(styleEl);
+    }
+
+    /**
+     * 获取 Shadow Root。
+     * @returns {ShadowRoot | null}
+     */
+    getRoot() {
+        return this._root;
+    }
+
+    /**
+     * 销毁 Shadow Root 并释放引用。
+     */
+    destroy() {
+        if (this._root && this._hostElement) {
+            try {
+                this._hostElement.shadowRoot?.remove();
+            } catch (e) {
+                console.warn('[OverlayContainer] destroy 异常:', e);
+            }
+        }
+        this._root = null;
+        this._hostElement = null;
+        this._styleNode = null;
+    }
+}

@@ -107,7 +107,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["dict/*", "dicts/*", "src/pageScript.js"],
+      "resources": ["dict/*", "dicts/*", "src/pageScript.js", "src/overlay/overlay.css", "dist/shared-styles.css"],
       "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"]
     },
     {

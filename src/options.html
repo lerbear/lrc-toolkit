@@ -256,6 +256,24 @@
                 </div>
 
                 <div class="setting-card">
+                    <h3 class="card-title">学习按钮行为</h3>
+                    <p class="card-desc">点击扩展图标「学习」按钮时的行为</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">行为模式</div>
+                            <div class="setting-hint">在 YouTube/哔哩哔哩页面时，叠加 UI 直接在视频页内学习；否则打开侧边栏</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="opt-learn-button-behavior" class="setting-select">
+                                <option value="sidepanel">打开侧边栏（默认）</option>
+                                <option value="overlay">页面叠加 UI</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
                     <h3 class="card-title">生词标注等级</h3>
                     <p class="card-desc">只标注所选等级及以上的生词，未选中的等级不会显示生词标注</p>
 
@@ -411,6 +429,38 @@
                                 <option value="glm">GLM-4（AI 翻译，更智能）</option>
                                 <option value="google">Google Translate（免费快速）</option>
                                 <option value="microsoft">Microsoft Translator（免费）</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3 class="card-title">字幕翻译</h3>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">翻译源</div>
+                            <div class="setting-hint">字幕翻译使用的服务（影响 sidepanel 与 player）</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="opt-subtitle-translate-provider" class="setting-select">
+                                <option value="google">Google Translate（免费快速）</option>
+                                <option value="microsoft">Microsoft Translator（免费）</option>
+                                <option value="glm">GLM-4（AI 翻译，更智能）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">目标语言</div>
+                            <div class="setting-hint">字幕翻译的目标语言</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="opt-subtitle-translate-target-lang" class="setting-select">
+                                <option value="zh-CN">中文（简体）</option>
+                                <option value="zh-TW">中文（繁体）</option>
+                                <option value="en">English</option>
+                                <option value="ko">한국어</option>
+                                <option value="ja">日本語</option>
                             </select>
                         </div>
                     </div>

@@ -31,6 +31,17 @@ import { toggleFilterSection, toggleFocusMode, toggleSearchBox } from '../module
 //     if null, will query last record.position for auto-restore.
 // ============================================================
 function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, seekTo = null) {
+    // MV3 CSP blocks loading https://www.youtube.com/iframe_api in extension pages.
+    // Redirect YouTube URLs to remote-bridge mode (iframe + postMessage, no iframe_api needed).
+    const ytMatch = url?.match?.(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
+    const ytId = (ytMatch && ytMatch[2].length === 11) ? ytMatch[2] : null;
+    if (ytId) {
+        console.log('[Player] YouTube URL detected, redirecting to remote-bridge mode: videoId=' + ytId);
+        const params = new URLSearchParams({ platform: 'youtube', videoRef: ytId });
+        initRemoteMode(params);
+        return;
+    }
+
     // Call original loadMedia first (synchronous, creates nativeEl)
     mediaEngine.loadMedia(url, title, file, autoplay);
 
@@ -2493,6 +2504,14 @@ function setupLoadButton() {
                     }
                 }
             } else if (_mediaUrlValue) {
+                const lowerUrl = _mediaUrlValue.toLowerCase();
+                if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be') ||
+                    lowerUrl.includes('bilibili.com') || lowerUrl.includes('b23.tv')) {
+                    chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _mediaUrlValue });
+                    loadBtn.textContent = '加载';
+                    loadBtn.disabled = false;
+                    return;
+                }
                 if (mediaEngine) {
                     const sourceInfo = {
                         source_type: LearningDB.SOURCE_TYPES.OPENLIST,

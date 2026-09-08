@@ -94,6 +94,7 @@ async function init() {
 
     initNavigation();
     initAppearance(settings);
+    initLearnButtonBehavior();
     initCCSubtitles(settings);
     initMask(settings);
     initDictionary();
@@ -344,6 +345,19 @@ function initAppearance(settings) {
     initAIDictConfig();
 }
 
+function initLearnButtonBehavior() {
+    const select = document.getElementById('opt-learn-button-behavior');
+    if (!select) return;
+
+    chrome.storage.local.get('learn_button_behavior', (result) => {
+        select.value = result.learn_button_behavior || 'sidepanel';
+    });
+
+    select.addEventListener('change', async () => {
+        await chrome.storage.local.set({ learn_button_behavior: select.value });
+    });
+}
+
 function initAIDictConfig() {
     const PRESET_GLM = { endpoint: 'https://open.bigmodel.cn/api/paas/v4/chat/completions', model: 'glm-4-flash' };
 
@@ -495,6 +509,31 @@ function initAITranslate() {
         ts.translateProvider = providerSelect.value;
         await chrome.storage.local.set({ lrc_translation_settings: ts });
     });
+
+    const subtitleProviderSelect = document.getElementById('opt-subtitle-translate-provider');
+    const subtitleTargetLangSelect = document.getElementById('opt-subtitle-translate-target-lang');
+
+    if (subtitleProviderSelect && subtitleTargetLangSelect) {
+        chrome.storage.local.get('lrc_translation_settings', (result) => {
+            const ts = result.lrc_translation_settings || {};
+            subtitleProviderSelect.value = ts.provider || 'google';
+            subtitleTargetLangSelect.value = ts.targetLang || 'zh-CN';
+        });
+
+        subtitleProviderSelect.addEventListener('change', async () => {
+            const result = await chrome.storage.local.get('lrc_translation_settings');
+            const ts = result.lrc_translation_settings || {};
+            ts.provider = subtitleProviderSelect.value;
+            await chrome.storage.local.set({ lrc_translation_settings: ts });
+        });
+
+        subtitleTargetLangSelect.addEventListener('change', async () => {
+            const result = await chrome.storage.local.get('lrc_translation_settings');
+            const ts = result.lrc_translation_settings || {};
+            ts.targetLang = subtitleTargetLangSelect.value;
+            await chrome.storage.local.set({ lrc_translation_settings: ts });
+        });
+    }
 }
 
 function initMask(settings) {

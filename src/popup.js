@@ -1,6 +1,24 @@
 document.getElementById('btn-study').addEventListener('click', async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab) {
+    if (!tab) {
+        window.close();
+        return;
+    }
+
+    const { learn_button_behavior } = await chrome.storage.local.get('learn_button_behavior');
+    const behavior = learn_button_behavior || 'sidepanel';
+
+    const hostname = tab.url ? new URL(tab.url).hostname : '';
+    const isTarget = hostname.includes('youtube.com') || hostname.includes('bilibili.com');
+
+    if (behavior === 'overlay' && isTarget) {
+        try {
+            await chrome.tabs.sendMessage(tab.id, { type: 'OVERLAY_ACTIVATE', activate: true });
+        } catch (e) {
+            console.warn('[popup] OVERLAY_ACTIVATE 失败，降级至 sidepanel:', e);
+            await chrome.sidePanel.open({ tabId: tab.id });
+        }
+    } else {
         await chrome.storage.session.set({ autoLoadSubtitles: true });
         await chrome.sidePanel.open({ tabId: tab.id });
     }
@@ -56,96 +74,3 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     }
 });
 
-// ============================================================
-// 翻译设置
-// ============================================================
-const translateProviderSelect = document.getElementById('translate-provider-select');
-const translateTargetLangSelect = document.getElementById('translate-target-lang-select');
-const btnTranslate = document.getElementById('btn-translate');
-const translateStatusEl = document.getElementById('translate-status');
-
-// 从 storage 加载设置
-chrome.storage.local.get('lrc_translation_settings', (result) => {
-    const settings = result.lrc_translation_settings || {};
-    translateProviderSelect.value = settings.provider || 'google';
-    translateTargetLangSelect.value = settings.targetLang || 'zh-CN';
-});
-
-// 保存设置到 storage
-function saveTranslationSettings() {
-    const settings = {
-        provider: translateProviderSelect.value,
-        targetLang: translateTargetLangSelect.value,
-    };
-    chrome.storage.local.set({ lrc_translation_settings: settings });
-}
-
-translateProviderSelect.addEventListener('change', saveTranslationSettings);
-translateTargetLangSelect.addEventListener('change', saveTranslationSettings);
-
-// 翻译按钮：通过 chrome.storage 通知 sidepanel 执行翻译
-btnTranslate.addEventListener('click', async () => {
-    saveTranslationSettings();
-    try {
-        await chrome.storage.local.set({
-            lrc_translate_request: {
-                timestamp: Date.now(),
-                forceRetranslate: true
-            }
-        });
-    } catch (e) {
-        console.warn('[LRC Toolkit] Failed to write translate request:', e);
-    }
-    updateTranslateStatus('translating', '翻译请求已发送');
-    window.close();
-});
-
-// ============================================================
-// 翻译状态显示
-// ============================================================
-function updateTranslateStatus(status, detail) {
-    if (!translateStatusEl) return;
-
-    translateStatusEl.className = 'translate-status';
-
-    if (status === 'translating') {
-        const text = detail ? `⏳ ${detail}` : '⏳ 翻译中...';
-        translateStatusEl.textContent = text;
-        translateStatusEl.classList.add('translating');
-    } else if (status === 'done') {
-        translateStatusEl.textContent = '✅ 翻译完成';
-        translateStatusEl.classList.add('done');
-        setTimeout(() => {
-            translateStatusEl.textContent = '';
-            translateStatusEl.className = 'translate-status';
-        }, 3000);
-    } else if (status === 'error') {
-        translateStatusEl.textContent = '❌ 翻译失败';
-        translateStatusEl.classList.add('error');
-        setTimeout(() => {
-            translateStatusEl.textContent = '';
-            translateStatusEl.className = 'translate-status';
-        }, 3000);
-    } else {
-        translateStatusEl.textContent = '';
-    }
-}
-
-// 加载当前翻译状态
-const STATUS_VALIDITY_MS = 120000;
-chrome.storage.local.get('lrc_translate_status', (result) => {
-    const status = result.lrc_translate_status;
-    if (status && Date.now() - status.timestamp < STATUS_VALIDITY_MS) {
-        updateTranslateStatus(status.status, status.detail);
-    }
-});
-
-// 监听翻译状态变化
-chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes.lrc_translate_status) {
-        const status = changes.lrc_translate_status.newValue;
-        if (status) {
-            updateTranslateStatus(status.status, status.detail);
-        }
-    }
-});

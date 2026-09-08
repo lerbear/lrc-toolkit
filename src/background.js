@@ -811,6 +811,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return false;
     }
 
+    if (message.type === 'OPEN_REMOTE_VIDEO') {
+        chrome.tabs.create({ url: message.url });
+        sendResponse({ success: true });
+        return false;
+    }
+
     if (message.type === 'INJECT_PAGE_SCRIPT') {
         const tabId = message.tabId;
         if (!tabId) {

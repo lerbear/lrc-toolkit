@@ -4,11 +4,12 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Subtitle Rendering(1353-1721) + Edit Mode(1722-2073)
-// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (mediaEngine/initPiPSettings), shared/utils.js (renderMarkdown/insertMarkdownSyntax/escapeRegExp)
+// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (, shared/utils.js, shared/card-render-core.js
 // ============================================================
 
 import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../modules/utils.js';
-import { posColors, COLOR_PALETTE, TIMING } from '../../modules/constants.js';
+import { COLOR_PALETTE, TIMING } from '../../modules/constants.js';
+import { buildAllCardsHTML } from '../../modules/card-render-core.js';
 import { mediaEngine, initPiPSettings } from './media-engine.js';
 import { initGlobalScrollListeners, initSubtitles, updateCardDOM } from './card-management.js';
 import { generateOutline } from './search-outline.js';
@@ -16,6 +17,8 @@ import { subtitlesContainer } from './app-state.js';
 import { renderFilters } from '../../modules/study-list.js';
 import { initSpeakerFilter } from './speaker-filter.js';
 import { bindGlobalCCSettings } from './cc-overlay.js';
+import { maybeAutoTranslateOnLoad } from '../../modules/translate-auto.js';
+import { translateAllSubtitles, initTranslateCoordinator } from './player-translate.js';
 
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
@@ -28,123 +31,11 @@ export function _renderSubtitleCards() {
     if (!container) {
         return;
     }
-    const htmlParts = [];
-    let lastSpeaker = null;
-
-    for (let lineIdx = 0; lineIdx < AppState.subtitlesData.length; lineIdx++) {
-        const line = AppState.subtitlesData[lineIdx];
-        const lineTimestamp = line.timestamp || 0;
-        const speaker = line.speaker;
-
-        let hasTag = false;
-        let displaySpeaker = null;
-        const effectiveSpeaker = speaker || '-';
-
-        if (effectiveSpeaker !== '-' && effectiveSpeaker !== lastSpeaker) {
-            hasTag = true;
-            displaySpeaker = effectiveSpeaker;
-            lastSpeaker = effectiveSpeaker;
-        } else if (effectiveSpeaker === '-') {
-            lastSpeaker = '-';
-        } else {
-            lastSpeaker = effectiveSpeaker;
-        }
-
-        let cardClass = 'subtitle-card';
-        if (hasTag) cardClass += ' has-tag';
-        if (displaySpeaker === '-') cardClass += ' narrator-card';
-
-        htmlParts.push(`<div class="${cardClass}" data-timestamp="${lineTimestamp}" data-line-index="${lineIdx}" data-lang="${AppState.currentLanguage || 'ja'}">`);
-
-        if (hasTag && displaySpeaker) {
-            htmlParts.push(`<div class="speaker-tag">${displaySpeaker}</div>`);
-        }
-
-        htmlParts.push('<div class="subtitle-words">');
-
-        const words = line.words || [];
-        if (!words.length) {
-            htmlParts.push(`<span class="word" style="padding: 2px 4px;">${line.text || ''}</span>`);
-        } else {
-            for (let wordIdx = 0; wordIdx < words.length; wordIdx++) {
-                const word = words[wordIdx];
-                if (typeof word !== 'object') continue;
-
-                const surface = word.surface || '';
-                const reading = word.reading || '';
-                const pos = word.pos || 'その他';
-                const timestamp = word.timestamp !== undefined ? word.timestamp : lineTimestamp;
-
-                const classes = ['word'];
-                if (surface.length === 1) classes.push('single-char');
-
-                const isVocab = word.is_vocab || false;
-                if (isVocab) classes.push('ai-vocab');
-                if (word.is_grammar) classes.push('grammar-tag');
-
-                const jlpt = word.jlpt || word.vocab_level;
-                if (jlpt && jlpt !== '0' && jlpt !== 'Unknown') {
-                    classes.push(`jlpt-${jlpt.toLowerCase()}`);
-                }
-
-                let attrs = `class="${classes.join(' ')}" data-timestamp="${timestamp}" data-line-index="${lineIdx}" data-word-index="${wordIdx}" data-pos="${pos}"`;
-
-                if (isVocab) {
-                    if (word.vocab_meaning) attrs += ` data-meaning="${word.vocab_meaning}"`;
-                    if (word.vocab_prototype) attrs += ` data-prototype="${word.vocab_prototype}"`;
-                    if (word.vocab_orig_text) attrs += ` data-orig-text="${word.vocab_orig_text}"`;
-                    if (word.vocab_level) attrs += ` data-level="${word.vocab_level}"`;
-                    if (word.vocab_reading) attrs += ` data-reading="${word.vocab_reading}"`;
-                }
-
-                htmlParts.push(`<span ${attrs}>`);
-
-                if (reading) {
-                    htmlParts.push(`<span class="reading">${reading}</span>`);
-                }
-
-                let bgStyle = '';
-                if (pos !== 'EN' && pos !== 'Punctuation') {
-                    const bgColor = posColors[pos] || posColors['その他'];
-                    bgStyle = ` style="background-color: ${bgColor};"`;
-                }
-                htmlParts.push(`<span class="pos-bg"${bgStyle}>`);
-                htmlParts.push(`<span class="surface">${surface}</span>`);
-                htmlParts.push('</span>');
-                htmlParts.push('</span>');
-
-                if (wordIdx < words.length - 1) {
-                    htmlParts.push('<span class="word-space"> </span>');
-                }
-            }
-        }
-
-        htmlParts.push('</div>');
-
-        const translation = line.translation || '';
-        const notes = line.notes || '';
-        const contentParts = [];
-
-        if (translation) {
-            contentParts.push(`<div class="subtitle-translation">${renderMarkdown(translation)}</div>`);
-        }
-        if (notes) {
-            contentParts.push(`<div class="subtitle-notes">${renderMarkdown(notes)}</div>`);
-        }
-
-        if (contentParts.length > 0) {
-            htmlParts.push('<div class="subtitle-translation-box">');
-            htmlParts.push(...contentParts);
-            htmlParts.push('</div>');
-        }
-
-        htmlParts.push('</div>');
-    }
-
-    container.innerHTML = htmlParts.join('');
+    container.innerHTML = buildAllCardsHTML(AppState.subtitlesData, AppState.currentLanguage);
 }
 
-export function _initAfterDataLoaded() {
+
+export async function _initAfterDataLoaded() {
     if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
         return;
     }
@@ -173,6 +64,10 @@ export function _initAfterDataLoaded() {
     } catch (e) {
         console.error("Init settings error:", e);
     }
+
+    initTranslateCoordinator(subtitlesContainer);
+
+    await maybeAutoTranslateOnLoad('player', AppState.subtitlesData, translateAllSubtitles);
 }
 
 export function _setSubtitlesData(data) { AppState.subtitlesData = data; }

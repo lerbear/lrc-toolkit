@@ -8,7 +8,8 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 
 import { formatTime } from '../../modules/utils.js';
-import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME, posColors } from '../../modules/constants.js';
+import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../modules/constants.js';
+import { createWordElement, updateCardTranslationNotes } from '../../modules/card-render-core.js';
 import { _renderSubtitleCards, drawerPanel, repeatBtn, toggleEditMode } from './subtitle-render.js';
 import { mediaEngine } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
@@ -382,9 +383,9 @@ export function updateCardDOM(lineIndex) {
     if (!wordsEl) {
         wordsEl = document.createElement('div');
         wordsEl.className = 'subtitle-words';
-        card.prepend(wordsEl); // Should be before translation
+        card.prepend(wordsEl);
     }
-    wordsEl.innerHTML = ''; // Clear old
+    wordsEl.innerHTML = '';
 
     if (!line.words || line.words.length === 0) {
         const textEl = document.createElement("span");
@@ -393,193 +394,13 @@ export function updateCardDOM(lineIndex) {
         textEl.style.padding = "2px 4px";
         wordsEl.appendChild(textEl);
     } else {
-
         line.words.forEach((word, wordIndex) => {
-            const wordEl = document.createElement("span");
-            wordEl.className = "word";
-            if (word.surface && word.surface.length === 1) wordEl.classList.add("single-char");
-
-            const timestamp = word.timestamp || line.timestamp;
-            wordEl.dataset.timestamp = timestamp;
-            wordEl.dataset.lineIndex = lineIndex;
-            wordEl.dataset.wordIndex = wordIndex;
-
-            if (word.is_vocab) {
-                wordEl.classList.add('ai-vocab');
-                if (word.vocab_meaning) wordEl.setAttribute('data-meaning', word.vocab_meaning);
-                if (word.vocab_prototype) wordEl.setAttribute('data-prototype', word.vocab_prototype);
-                if (word.vocab_level) wordEl.setAttribute('data-level', word.vocab_level);
-            }
-            if (word.jlpt && word.jlpt !== '0' && word.jlpt !== 'Unknown') wordEl.classList.add('jlpt-' + word.jlpt.toLowerCase());
-            if (word.is_grammar) wordEl.classList.add('grammar-tag');
-
-            // 注音显示：日语显示，英文不显示
-            // 英文的音标存储在 vocab_reading 中，作为知识点显示，不作为注音
-            if (word.reading && (window.currentLanguage === 'ja' || window.currentLanguage === undefined)) {
-                const readingEl = document.createElement("span");
-                readingEl.className = "reading";
-                readingEl.textContent = word.reading;
-                wordEl.appendChild(readingEl);
-            }
-
-            const posBgEl = document.createElement("span");
-            posBgEl.className = "pos-bg";
-            // 英文的词性底色透明
-            if (window.currentLanguage === 'en' || word.pos === 'EN' || word.pos === 'Punctuation') {
-                posBgEl.style.backgroundColor = 'transparent';
-            } else {
-                posBgEl.style.backgroundColor = posColors[word.pos] || posColors["その他"];
-            }
-
-            const surfaceEl = document.createElement("span");
-            surfaceEl.className = "surface";
-            surfaceEl.textContent = word.surface;
-            posBgEl.appendChild(surfaceEl);
-
-            wordEl.appendChild(posBgEl);
-            wordsEl.appendChild(wordEl);
+            wordsEl.appendChild(createWordElement(word, lineIndex, wordIndex, line.timestamp, window.currentLanguage));
         });
     }
 
-    // 2. Update Translation and Notes (Match Python structure)
-
-        // Simple markdown parser for JS side (client-side matching Python)
-
-        function simpleMarkdown(text) {
-            if (!text) return "";
-            let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            // 先处理代码和标记，避免符号冲突
-            html = html.replace(/`(.*?)`/g, '<span class="md-code">$1</span>');
-            html = html.replace(/==(.*?)==/g, '<span class="md-highlight">$1</span>');
-            html = html.replace(/\*\*(.*?)\*\*/g, '<span class="md-bold">$1</span>');
-            html = html.replace(/\*(.*?)\*/g, '<span class="md-italic">$1</span>');
-            html = html.replace(/__(.*?)__/g, '<u>$1</u>');
-            return html;
-        }
-
-    
-
-        // 查找或创建翻译笔记容器
-
-        let translationBox = card.querySelector('.subtitle-translation-box');
-
-    
-
-        // 移除旧的单独translation元素（如果存在）
-
-        const oldTranslationEl = card.querySelector('.subtitle-translation:not(.subtitle-translation-box .subtitle-translation)');
-
-        if (oldTranslationEl && !translationBox) {
-
-            oldTranslationEl.remove();
-
-        }
-
-    
-
-        // 如果没有容器，创建它
-
-        if (!translationBox) {
-
-            translationBox = document.createElement('div');
-
-            translationBox.className = 'subtitle-translation-box';
-
-            card.appendChild(translationBox);
-
-        }
-
-    
-
-        // 更新翻译
-
-        let translationEl = translationBox.querySelector('.subtitle-translation');
-
-        if (!translationEl) {
-
-            translationEl = document.createElement('div');
-
-            translationEl.className = 'subtitle-translation';
-
-            translationBox.appendChild(translationEl);
-
-        }
-
-        if (line.translation) {
-
-            translationEl.innerHTML = simpleMarkdown(line.translation);
-
-        } else {
-
-            translationEl.innerHTML = '';
-
-        }
-
-    
-
-        // 更新笔记
-
-        let notesEl = translationBox.querySelector('.subtitle-notes');
-
-        if (line.notes) {
-
-            if (!notesEl) {
-
-                notesEl = document.createElement('div');
-
-                notesEl.className = 'subtitle-notes';
-
-                translationBox.appendChild(notesEl);
-
-            }
-
-            // 清空并重新生成笔记行
-
-            notesEl.innerHTML = '';
-
-            const noteLines = line.notes.split('\n');
-
-            noteLines.forEach(noteLine => {
-
-                if (noteLine.trim()) {
-
-                    const noteLineEl = document.createElement('div');
-
-                    noteLineEl.className = 'note-line';
-
-                    noteLineEl.innerHTML = simpleMarkdown(noteLine);
-
-                    notesEl.appendChild(noteLineEl);
-
-                }
-
-            });
-
-        } else {
-
-            // 如果没有笔记，移除notes元素
-
-            if (notesEl) {
-
-                notesEl.remove();
-
-            }
-
-        }
-
-    
-
-        // 如果翻译和笔记都没有，移除整个容器
-
-        if (!line.translation && !line.notes) {
-
-            if (translationBox) {
-
-                translationBox.remove();
-
-            }
-
-        }
+    // 2. Update Translation and Notes
+    updateCardTranslationNotes(card, line);
 }
 
 

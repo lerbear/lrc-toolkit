@@ -123,6 +123,9 @@ export class OverlayController {
                 if (resp.ok) {
                     const css = await resp.text();
                     this._container.injectStyles(css);
+                    console.log(`[OverlayController] 样式注入成功: ${url.split('/').pop()}`);
+                } else {
+                    console.warn(`[OverlayController] 样式 HTTP ${resp.status}: ${url}`);
                 }
             } catch (e) {
                 console.warn(`[OverlayController] 样式注入失败: ${url}`, e);
@@ -137,17 +140,32 @@ export class OverlayController {
     _createPanelStructure(root) {
         this._panelEl = document.createElement('div');
         this._panelEl.className = 'overlay-panel';
+        this._panelEl.style.cssText = `
+            position: fixed; top: 0; right: 0; width: 400px; height: 100vh;
+            background: #ffffff; border-left: 2px solid #FF6B35;
+            box-shadow: -4px 0 12px rgba(0,0,0,0.15); z-index: 2147483646;
+            display: flex; flex-direction: column; overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px; color: #1f2937;
+        `;
 
         const header = document.createElement('div');
         header.className = 'overlay-header';
+        header.style.cssText = `
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 14px; border-bottom: 1px solid #f3f4f6;
+            background: #f9fafb; flex-shrink: 0;
+        `;
 
         const title = document.createElement('span');
         title.className = 'overlay-title';
         title.textContent = `LRC Toolkit — ${this._platform.getSite()}`;
+        title.style.cssText = 'font-size: 13px; font-weight: 600; color: #6b7280;';
 
         const closeBtn = document.createElement('button');
         closeBtn.className = 'overlay-close-btn';
         closeBtn.textContent = '×';
+        closeBtn.style.cssText = 'background: none; border: none; cursor: pointer; font-size: 20px; color: #9ca3af; padding: 0 6px;';
         closeBtn.addEventListener('click', () => {
             this.deactivate();
         });
@@ -157,11 +175,15 @@ export class OverlayController {
 
         this._contentEl = document.createElement('div');
         this._contentEl.className = 'overlay-content';
-        this._contentEl.innerHTML = '<div class="overlay-loading">等待视频元素就绪…</div>';
+        this._contentEl.style.cssText = 'flex: 1; overflow-y: auto; padding: 8px;';
+        this._contentEl.innerHTML = '<div class="overlay-loading" style="display:flex;align-items:center;justify-content:center;height:100%;color:#9ca3af;font-size:13px;">等待视频元素就绪…</div>';
 
         this._panelEl.appendChild(header);
         this._panelEl.appendChild(this._contentEl);
         root.appendChild(this._panelEl);
+
+        const rect = this._panelEl.getBoundingClientRect();
+        console.log(`[OverlayController] 面板已创建 | ${rect.width}x${rect.height} | visible=${rect.width > 0 && rect.height > 0}`);
     }
 
     /**

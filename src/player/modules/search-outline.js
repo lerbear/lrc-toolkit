@@ -13,6 +13,7 @@ import { scrollToCard, toggleDrawer, switchTab, clearAllHighlights, updateMediaI
 import { toggleRepeatMode, initCards } from './card-management.js';
 import { subtitlesContainer, initApp } from './app-state.js';
 import { renderStudyListBatch, toggleSearchBox } from '../../modules/study-list.js';
+import { filterSubtitles } from '../../modules/subtitle-filter.js';
 
 
 
@@ -543,15 +544,17 @@ if (searchToggleBtn) {
 // Outline Search Filtering
 if (outlineSearchInput) {
     outlineSearchInput.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase();
-        // Only target items in outline container
+        const query = e.target.value;
         const container = document.getElementById('outline-container');
         if (!container) return;
-        const items = container.querySelectorAll('.outline-item');
 
+        const matchedIndices = filterSubtitles(AppState.subtitlesData, query, { searchInTranslation: true });
+        const matchedSet = new Set(matchedIndices);
+
+        const items = container.querySelectorAll('.outline-item');
         items.forEach(item => {
-            const text = item.textContent.toLowerCase();
-            if (text.includes(query)) {
+            const lineIdx = parseInt(item.id.replace('outline-line-', ''));
+            if (matchedSet.has(lineIdx)) {
                 item.style.display = '';
                 item.classList.remove('hidden');
             } else {

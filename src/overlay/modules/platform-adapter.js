@@ -54,4 +54,13 @@ export class PlatformAdapter {
     getSite() {
         throw new Error('NotImplementedError: getSite() must be implemented by subclass');
     }
+
+    /**
+     * 获取页面级样式（隐藏杂项 + 调整布局）。
+     * 注入到 document <head>，不影响 Shadow DOM 内部。
+     * @returns {string} CSS 字符串
+     */
+    getPageStyles() {
+        return '';
+    }
 }

@@ -10,6 +10,7 @@ export class OverlayContainer {
         this._root = null;
         this._hostElement = null;
         this._styleNode = null;
+        this._pageStyleNode = null;
     }
 
     /**
@@ -80,6 +81,22 @@ export class OverlayContainer {
     }
 
     /**
+     * 注入页面级样式（隐藏杂项 + 布局调整）到 document.head。
+     * @param {string} css - CSS 字符串
+     */
+    injectPageStyles(css) {
+        if (!css) return;
+        let styleEl = document.getElementById('lrc-overlay-page-style');
+        if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.id = 'lrc-overlay-page-style';
+            (document.head || document.documentElement).appendChild(styleEl);
+        }
+        styleEl.textContent = css;
+        this._pageStyleNode = styleEl;
+    }
+
+    /**
      * 获取 Shadow Root。
      * @returns {ShadowRoot | null}
      */
@@ -97,6 +114,10 @@ export class OverlayContainer {
             } catch (e) {
                 console.warn('[OverlayContainer] destroy 异常:', e);
             }
+        }
+        if (this._pageStyleNode) {
+            this._pageStyleNode.remove();
+            this._pageStyleNode = null;
         }
         this._root = null;
         this._hostElement = null;

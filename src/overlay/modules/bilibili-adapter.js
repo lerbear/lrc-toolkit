@@ -113,4 +113,20 @@ export class BilibiliAdapter extends PlatformAdapter {
             }
         };
     }
+
+    /**
+     * 页面级样式：隐藏视频信息/简介/评论/右侧推荐。
+     * @returns {string}
+     */
+    getPageStyles() {
+        return `
+            .video-info-container { display: none !important; }
+            .video-desc-container { display: none !important; }
+            .video-toolbar { display: none !important; }
+            .video-page-special { display: none !important; }
+            #commentapp, .bili-comment-container, .reply-warp { display: none !important; }
+            .right-container { display: none !important; }
+            .left-container { padding-right: 500px !important; box-sizing: border-box !important; }
+        `;
+    }
 }

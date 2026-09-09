@@ -78,6 +78,7 @@ export class OverlayController {
                 throw new Error('Shadow DOM 挂载失败');
             }
 
+            this._container.injectPageStyles(this._platform.getPageStyles());
             await this._injectStyles(root);
             this._createPanelStructure(root);
 
@@ -141,7 +142,7 @@ export class OverlayController {
         this._panelEl = document.createElement('div');
         this._panelEl.className = 'overlay-panel';
         this._panelEl.style.cssText = `
-            position: fixed; top: 0; right: 0; width: 400px; height: 100vh;
+            position: fixed; top: 0; right: 0; width: 480px; height: 100vh;
             background: #ffffff; border-left: 2px solid #FF6B35;
             box-shadow: -4px 0 12px rgba(0,0,0,0.15); z-index: 2147483646;
             display: flex; flex-direction: column; overflow: hidden;

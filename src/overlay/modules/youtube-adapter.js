@@ -90,4 +90,19 @@ export class YouTubeAdapter extends PlatformAdapter {
             window.removeEventListener('yt-navigate-finish', handler);
         };
     }
+
+    /**
+     * 页面级样式：隐藏右侧推荐/评论区，给播放器腾出空间。
+     * @returns {string}
+     */
+    getPageStyles() {
+        return `
+            #secondary { display: none !important; }
+            #comments { display: none !important; }
+            ytd-comments { display: none !important; }
+            #related { display: none !important; }
+            ytd-watch-flexy #columns { max-width: 100% !important; padding-right: 500px !important; }
+            ytd-watch-flexy #primary { max-width: 100% !important; }
+        `;
+    }
 }

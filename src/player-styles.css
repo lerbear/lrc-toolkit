@@ -4,25 +4,6 @@
             box-sizing: border-box;
         }
 
-        /* Remote Source Bridge 承载容器 - 无感隐藏 */
-        #remote-host-mount {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            opacity: 0;
-            pointer-events: none;
-            z-index: -1;
-            top: 0;
-            left: 0;
-        }
-
-        #remote-host-mount iframe {
-            border: 0;
-            width: 100%;
-            height: 100%;
-        }
-
         html {
             height: 100%;
         }

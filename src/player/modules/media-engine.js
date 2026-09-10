@@ -29,38 +29,12 @@ let lastVolume = 1.0;
 // DOMAIN: YouTube API (YouTube API 加载)
 // ============================================================
 function loadYouTubeAPI(callback) {
-    if (youtubeApiLoaded) {
-        if (callback) callback();
-        return;
-    }
-
-    if (callback) {
-        youtubeApiCallbacks.push(callback);
-    }
-
-    if (!window.onYouTubeIframeAPIReady) {
-        window.onYouTubeIframeAPIReady = function () {
-            youtubeApiLoaded = true;
-            youtubeApiCallbacks.forEach(cb => cb());
-            youtubeApiCallbacks = [];
-        };
-
-        const tag = document.createElement('script');
-        tag.src = "https://www.youtube.com/iframe_api";
-        tag.async = true;
-        tag.onerror = function() {
-            console.error('YouTube IFrame API 加载失败，可能被网络或广告拦截器阻止');
-            alert('YouTube API 加载失败。请检查网络连接或关闭广告拦截器后重试。');
-        };
-        document.body.appendChild(tag);
-
-        setTimeout(function() {
-            if (!youtubeApiLoaded) {
-                console.warn('YouTube API 加载超时（10秒），可能被阻止');
-            }
-        }, 10000);
-    }
+    // MV3 CSP blocks remote scripts (script-src 'self'). YouTube IFrame API cannot be loaded
+    // in extension pages. YouTube playback is handled by remote-bridge mode (iframe + postMessage).
+    console.warn('[media-engine] loadYouTubeAPI is a no-op in MV3 (CSP blocks remote scripts). Use remote-bridge mode.');
+    if (callback) callback();
 }
+
 
 // --- 辅助函数：从URL提取YouTube ID ---
 function getYouTubeID(url) {
@@ -124,97 +98,48 @@ export let mediaEngine = {
 
         if (ytId) {
             // --- YouTube 模式 ---
+            // MV3 CSP blocks iframe_api. YouTube playback is handled by remote-bridge mode.
+            // loadMediaWithLearning intercepts YouTube URLs and redirects to initRemoteMode.
+            // This branch is a safety net — should not be reached.
+            console.warn('[media-engine] YouTube loadMedia should be intercepted by loadMediaWithLearning. Falling back to no-op.');
             this.type = 'youtube';
             this.mediaTitle = title;
-
-            _log(`YouTube 模式: videoId=${ytId}, 开始加载 API...`);
-
-            loadYouTubeAPI(() => {
-                _log('YouTube API 已就绪，创建播放器...');
-                const ytDiv = document.createElement('div');
-                ytDiv.id = 'yt-player';
-                ytDiv.style.width = "100%";
-                ytDiv.style.height = "100%";
-                stage.appendChild(ytDiv);
-                stage.classList.add('has-video');
-
-                // 初始化 Player
-                this.ytPlayer = new YT.Player('yt-player', {
-                    height: '100%',
-                    width: '100%',
-                    videoId: ytId,
-                    playerVars: {
-                        'playsinline': 1,
-                        'autoplay': autoplay ? 1 : 0, // 根据参数决定是否自动播放
-                        'enablejsapi': 1,
-                        'controls': 1 // 显示YouTube原生控件
-                    },
-                    events: {
-                        'onReady': (event) => {
-                            this._duration = event.target.getDuration();
-                            updateMediaInfo();
-                            this.setVolume(this._volume);
-                            // 根据参数决定是否自动播放
-                            if (autoplay) {
-                                event.target.playVideo();
-                            }
-                        },
-                        'onStateChange': (event) => {
-                            // YT.PlayerState.PLAYING = 1, PAUSED = 2, ENDED = 0
-                            if (event.data === YT.PlayerState.PLAYING) {
-                                this._paused = false;
-                                this.startYTPolling();
-                                updatePlayState();
-                            } else if (event.data === YT.PlayerState.PAUSED) {
-                                this._paused = true;
-                                this.stopYTPolling();
-                                updatePlayState();
-                            } else if (event.data === YT.PlayerState.ENDED) {
-                                this._paused = true;
-                                this.stopYTPolling();
-                                updatePlayState();
-                                handleMediaEnded();
-                            }
-                        }
-                    }
-                });
-            });
-
-        } else {
-            // --- Native 模式 (Video/Audio) ---
-            this.type = 'native';
-            this.mediaTitle = title;
-
-            let mediaEl;
-            // 判断是否是音频文件：通过file.type或URL扩展名
-            const isAudio = (file && file.type.startsWith('audio')) ||
-                (!file && /\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/i.test(url));
-
-            if (isAudio) {
-                mediaEl = document.createElement('audio');
-                mediaEl.preload = 'metadata'; // 确保浏览器正确加载时长信息
-                stage.classList.remove('has-video');
-                stage.classList.add('audio-mode');
-                // stage.style.display = 'none';
-                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
-            } else {
-                mediaEl = document.createElement('video');
-                mediaEl.style.width = '100%';
-                mediaEl.style.height = '100%';
-                mediaEl.style.objectFit = 'contain'; // 保持样式
-                mediaEl.controls = true; // 使用自定义控件
-                stage.classList.add('has-video');
-                stage.style.display = '';
-                typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
-            }
-
-            mediaEl.src = url;
-            mediaEl.autoplay = autoplay; // 根据参数决定是否自动播放
-            stage.appendChild(mediaEl);
-            this.nativeEl = mediaEl;
-
-            this.setupNativeListeners();
+            return;
         }
+
+        // --- Native 模式 (Video/Audio) ---
+        this.type = 'native';
+        this.mediaTitle = title;
+
+        let mediaEl;
+        // 判断是否是音频文件：通过file.type或URL扩展名
+        const isAudio = (file && file.type.startsWith('audio')) ||
+            (!file && /\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/i.test(url));
+
+        if (isAudio) {
+            mediaEl = document.createElement('audio');
+            mediaEl.preload = 'metadata'; // 确保浏览器正确加载时长信息
+            stage.classList.remove('has-video');
+            stage.classList.add('audio-mode');
+            // stage.style.display = 'none';
+            typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
+        } else {
+            mediaEl = document.createElement('video');
+            mediaEl.style.width = '100%';
+            mediaEl.style.height = '100%';
+            mediaEl.style.objectFit = 'contain'; // 保持样式
+            mediaEl.controls = true; // 使用自定义控件
+            stage.classList.add('has-video');
+            stage.style.display = '';
+            typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
+        }
+
+        mediaEl.src = url;
+        mediaEl.autoplay = autoplay; // 根据参数决定是否自动播放
+        stage.appendChild(mediaEl);
+        this.nativeEl = mediaEl;
+
+        this.setupNativeListeners();
 
         // document.getElementById('media-title').textContent = title;
         // document.title = title;
@@ -448,7 +373,21 @@ export let mediaEngine = {
         } else if (this.type === 'youtube' && this.ytPlayer && this.ytPlayer.setPlaybackRate) {
             this.ytPlayer.setPlaybackRate(rate);
         }
-    }
+    },
+
+    getVideoElement: function () {
+        if (this.type === 'native') return this.nativeEl;
+        return null;
+    },
+
+    getPlaybackRate: function () {
+        if (this.type === 'native' && this.nativeEl) {
+            return this.nativeEl.playbackRate || 1;
+        } else if (this.type === 'youtube' && this.ytPlayer && this.ytPlayer.getPlaybackRate) {
+            return this.ytPlayer.getPlaybackRate() || 1;
+        }
+        return 1;
+    },
 };
 
 export function setMediaEngine(engine) {

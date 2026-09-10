@@ -85,6 +85,8 @@ export const mediaEngine = {
     hasMedia() { return this._tabId !== null; },
     getVolume() { return this._volume; },
     getMuted() { return this._muted; },
+    getVideoElement() { return null; },
+    getPlaybackRate() { return this._playbackRate || 1; },
 
     async setCurrentTime(time) {
         await this._executeInMainWorld((t) => {
@@ -303,6 +305,8 @@ export const localMediaEngine = {
     hasMedia() { return this._mediaLoaded; },
     getVolume() { return this._volume; },
     getMuted() { return this._muted; },
+    getVideoElement() { return this._element; },
+    getPlaybackRate() { return this._playbackRate || 1; },
 
     async setCurrentTime(time) {
         if (this._element) {
@@ -396,6 +400,8 @@ export function switchToLocalEngine() {
     mediaEngine.setMuted = localMediaEngine.setMuted.bind(localMediaEngine);
     mediaEngine.setPlaybackRate = localMediaEngine.setPlaybackRate.bind(localMediaEngine);
     mediaEngine.refreshState = localMediaEngine.refreshState.bind(localMediaEngine);
+    mediaEngine.getVideoElement = localMediaEngine.getVideoElement.bind(localMediaEngine);
+    mediaEngine.getPlaybackRate = localMediaEngine.getPlaybackRate.bind(localMediaEngine);
     console.log('[LRC Toolkit] Switched to local media engine');
 }
 
@@ -415,6 +421,8 @@ const _youtubeEngineMethods = {
     setMuted: mediaEngine.setMuted.bind(mediaEngine),
     setPlaybackRate: mediaEngine.setPlaybackRate.bind(mediaEngine),
     refreshState: mediaEngine.refreshState.bind(mediaEngine),
+    getVideoElement: mediaEngine.getVideoElement.bind(mediaEngine),
+    getPlaybackRate: mediaEngine.getPlaybackRate.bind(mediaEngine),
 };
 
 export function switchToYouTubeEngine() {
@@ -436,6 +444,8 @@ export function switchToYouTubeEngine() {
     mediaEngine.setMuted = _youtubeEngineMethods.setMuted;
     mediaEngine.setPlaybackRate = _youtubeEngineMethods.setPlaybackRate;
     mediaEngine.refreshState = _youtubeEngineMethods.refreshState;
+    mediaEngine.getVideoElement = _youtubeEngineMethods.getVideoElement;
+    mediaEngine.getPlaybackRate = _youtubeEngineMethods.getPlaybackRate;
     console.log('[LRC Toolkit] Switched to YouTube media engine');
 }
 

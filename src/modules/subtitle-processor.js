@@ -362,6 +362,33 @@ export function parseJson3(data, langHint) {
   return { wordsWithTime: wordsWithTime, language: language, lineBreakWordIndices: lineBreakWordIndices };
 }
 
+/**
+ * 将 bilibili 字幕 JSON 归一化为 json3 格式，供 parseJson3 消费。
+ * bilibili 格式：{ body: [{ from, to, content }] }（时间单位：秒）
+ * json3 格式：{ events: [{ tStartMs, dDurationMs, segs: [{ utf8 }] }] }（时间单位：毫秒）
+ * 兜底规则：from 缺失按 0、to 缺失按 from、content 缺失按 ''；全空行（content 空串且 duration 0）跳过。
+ * @param {Object} bilibiliJson - bilibili 字幕 JSON
+ * @returns {{ events: Array }} json3 格式对象；body 缺失/非数组时返回 { events: [] }
+ */
+export function bilibiliJsonToJson3(bilibiliJson) {
+  const body = Array.isArray(bilibiliJson?.body) ? bilibiliJson.body : [];
+  const events = [];
+  for (const item of body) {
+    const from = Number(item?.from ?? 0);
+    const to = Number(item?.to ?? from);
+    const content = String(item?.content ?? '');
+    const tStartMs = Math.max(0, Math.round(from * 1000));
+    const dDurationMs = Math.max(0, Math.round((to - from) * 1000));
+    if (content === '' && dDurationMs === 0) continue;
+    events.push({
+      tStartMs,
+      dDurationMs,
+      segs: [{ utf8: content }],
+    });
+  }
+  return { events };
+}
+
 export function detectLanguage(parseResult) {
   return parseResult.language || 'en';
 }

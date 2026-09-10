@@ -4,15 +4,15 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: State/Data(178-183) + Display Settings(184-187) + Speaker Filter 声明(188-195) + Focus/Repeat(196-200) + Scroll(201-209) + Layout(210-277) + App Init(1299-1352) + setLayout(4815-4854)
-// 依赖: shared/constants.js (BATCH_SIZE 等常量), subtitle-render.js (_initAfterDataLoaded/mediaUrlInput), media-engine.js (mediaEngine)
+// 依赖: shared/constants.js (BATCH_SIZE 等常量), subtitle-render.js (_initAfterDataLoaded/mediaUrlInput), ports/playback-control-port (经入口注入 _playbackPort)
 // ============================================================
 
 import { BATCH_SIZE, MAX_CARDS, COLOR_PALETTE, SCROLL_LOCK_TIME, SCROLL_THROTTLE, TIMING, RERENDER_COOLDOWN, filterState, focusState, posColors } from '../../modules/constants.js';
 import { _initAfterDataLoaded, mediaUrlInput } from './subtitle-render.js';
-import { mediaEngine } from './media-engine.js';
 
 
 let isResizing; // 原隐式全局变量，此处显式声明（仅本模块使用）
+let _playbackPort = null;
 export let subtitlesContainer = null; // 跨模块共享，单点初始化由 initApp() 赋值
 
 export function setSubtitlesContainer(value) {
@@ -109,7 +109,8 @@ export function updateResizeHandleVisibility() {
 // ============================================================
 // DOMAIN: App Init (应用初始化)
 // ============================================================
-export function initApp() {
+export function initApp({ playbackPort } = {}) {
+    _playbackPort = playbackPort;
     subtitlesContainer = document.getElementById("subtitles-container");
 
 
@@ -138,7 +139,7 @@ export function initApp() {
             }
             if (mediaInfo && mediaInfo.default_media_src) {
                 _log('Auto-loading default media:', mediaInfo.default_media_src);
-                mediaEngine.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
+                _playbackPort.loadMedia(mediaInfo.default_media_src, titleNoExt, null, false);
             } else {
                 if (mediaUrlInput) {
                     mediaUrlInput.value = "";

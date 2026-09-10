@@ -45,6 +45,8 @@ export { PLAYBACK_CONTROL_PORT };
  * @property {(url: string, title: string, file?: File|null, autoplay?: boolean) => void} loadMedia - 加载媒体
  * @property {() => MediaMeta} getMediaMeta - 获取媒体元信息聚合
  * @property {() => HTMLVideoElement|HTMLAudioElement|null} getVideoElement - 获取底层 video/audio 元素
+ * @property {(url: string|null) => void} setBlobUrl - 设置当前 Blob URL（用于内存管理）
+ * @property {() => string|null} getBlobUrl - 获取当前 Blob URL
  * @property {() => void} stop - 停止播放并清理
  * @property {(callback: (state: {paused: boolean, currentTime: number, duration: number}) => void) => () => void} subscribe - 订阅播放状态变化，返回取消订阅函数
  */
@@ -56,5 +58,6 @@ export const PLAYBACK_CONTROL_PORT_METHODS = Object.freeze([
     'setPlaybackRate', 'getPlaybackRate',
     'setVolume', 'getVolume', 'setMuted', 'isMuted',
     'loadMedia', 'getMediaMeta', 'getVideoElement',
+    'setBlobUrl', 'getBlobUrl',
     'stop', 'subscribe',
 ]);

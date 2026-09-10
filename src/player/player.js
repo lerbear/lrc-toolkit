@@ -935,16 +935,17 @@ import '../modules/wordbook.js';
 
 import { escapeRegExp } from '../modules/utils.js';
 import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
+import { createMediaEngineAdapter } from './adapters/media-engine-adapter.js';
 import { RemoteBridgeCoordinator } from '../modules/remote-bridge/hosting/remote-bridge-coordinator.js';
 import { adapt as adaptRemoteRuntime } from '../modules/remote-bridge/hosting/remote-media-engine-adapter.js';
 import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
-import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn } from './modules/subtitle-render.js';
+import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn, initSubtitleRender } from './modules/subtitle-render.js';
 import { initSpeakerFilter } from './modules/speaker-filter.js';
 import { initApp, setLayout, updateResizeHandleVisibility, stageElement, subtitlesContainer } from './modules/app-state.js';
 import { initCards, initSubtitles, updateCardDOM, initGlobalScrollListeners, toggleRepeatMode, setRepeatInterval, initCardManagement } from './modules/card-management.js';
 import { toggleDrawer, switchTab, setRepeatFromToolbar, clearAllHighlights, updateMediaInfo, handleMediaEnded, updateSubtitleHighlight, scrollToCard, initSubtitleNavigate } from './modules/subtitle-navigate.js';
 import { applySearchFilter, generateOutline, updateMediaUrlDisplay, syncPiPBodyClasses, toggleChapterFilterMode, toggleChapterFilter, initSearchOutline } from './modules/search-outline.js';
-import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent } from './modules/cc-overlay.js';
+import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent, initCCOverlay } from './modules/cc-overlay.js';
 import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullscreen.js';
 
 // shared/study-list.js 兼容挂载（study-list.js 通过 window 访问这些接口）
@@ -954,10 +955,13 @@ window.scrollToCard = scrollToCard;
 Object.defineProperty(window, 'mediaEngine', { get: () => mediaEngine, configurable: true });
 
 // 应用初始化（所有模块已求值完毕，DOM 已就绪）
-initApp();
-initSubtitleNavigate();
-initSearchOutline();
-initCardManagement();
+const playbackPort = createMediaEngineAdapter(mediaEngine);
+initSubtitleRender({ playbackPort, initPiPSettingsFn: initPiPSettings });
+initApp({ playbackPort });
+initSubtitleNavigate({ playbackPort, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners });
+initSearchOutline({ playbackPort, setPlaybackRate, updateUI });
+initCardManagement({ playbackPort });
+initCCOverlay({ playbackPort });
 
 // ============================================================
 // 5. Extension-specific: Settings, OpenList, File Import
@@ -3138,7 +3142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadAndApplySettings();
 
     try { initSelectionToolbar(); } catch(e) { console.warn('[Player] selection toolbar init failed:', e); }
-    try { _initPlayerTranslation(); } catch(e) { console.warn('[Player] translate init failed:', e); }
+    try { _initPlayerTranslation({ playbackPort }); } catch(e) { console.warn('[Player] translate init failed:', e); }
 
     // Check for YouTube mode (migrated from sidebar)
     const urlParams = new URLSearchParams(window.location.search);

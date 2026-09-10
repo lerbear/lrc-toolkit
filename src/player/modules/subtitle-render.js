@@ -4,13 +4,12 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Subtitle Rendering(1353-1721) + Edit Mode(1722-2073)
-// 依赖: state.js (AppState/AppConstants 裸变量), media-engine.js (, shared/utils.js, shared/card-render-core.js
+// 依赖: state.js (AppState/AppConstants 裸变量), ports/playback-control-port (经入口注入 _playbackPort), media-engine.js (initPiPSettings 经入口注入), shared/utils.js, shared/card-render-core.js
 // ============================================================
 
 import { renderMarkdown, insertMarkdownSyntax, escapeRegExp } from '../../modules/utils.js';
 import { COLOR_PALETTE, TIMING } from '../../modules/constants.js';
 import { buildAllCardsHTML } from '../../modules/card-render-core.js';
-import { mediaEngine, initPiPSettings } from './media-engine.js';
 import { initGlobalScrollListeners, initSubtitles, updateCardDOM } from './card-management.js';
 import { generateOutline } from './search-outline.js';
 import { subtitlesContainer } from './app-state.js';
@@ -19,6 +18,14 @@ import { initSpeakerFilter } from './speaker-filter.js';
 import { bindGlobalCCSettings } from './cc-overlay.js';
 import { maybeAutoTranslateOnLoad } from '../../modules/translate-auto.js';
 import { translateAllSubtitles, initTranslateCoordinator } from './player-translate.js';
+
+let _playbackPort = null;
+let _initPiPSettingsFn = null;
+
+export function initSubtitleRender({ playbackPort, initPiPSettingsFn } = {}) {
+    _playbackPort = playbackPort;
+    _initPiPSettingsFn = initPiPSettingsFn;
+}
 
 
 // DOMAIN: Subtitle Rendering (字幕渲染)
@@ -52,7 +59,7 @@ export async function _initAfterDataLoaded() {
 
     try {
         initSubtitles();
-        initSpeakerFilter();
+        initSpeakerFilter({ playbackPort: _playbackPort });
     } catch (e) {
         console.error("Init subtitles error:", e);
         subtitlesContainer.innerHTML += `<div style='color: red; padding: 20px;'>错误: 初始化失败: ${e.message}</div>`;
@@ -60,7 +67,7 @@ export async function _initAfterDataLoaded() {
 
     try {
         bindGlobalCCSettings();
-        initPiPSettings();
+        if (typeof _initPiPSettingsFn === 'function') _initPiPSettingsFn();
     } catch (e) {
         console.error("Init settings error:", e);
     }
@@ -246,8 +253,8 @@ export function toggleEditMode(card = null) {
     }
 
     // 自动暂停播放（如果有媒体的话）
-    if (mediaEngine.hasMedia()) {
-        mediaEngine.pause();
+    if (_playbackPort && _playbackPort.hasMedia()) {
+        _playbackPort.pause();
     }
 
     // 移除其他卡片上的编辑器

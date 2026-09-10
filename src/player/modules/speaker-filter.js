@@ -4,12 +4,13 @@ import { AppState } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Speaker Filter(5610-6035)
-// 依赖: shared/constants.js (filterState), media-engine.js (mediaEngine)
+// 依赖: shared/constants.js (filterState), ports/playback-control-port (经入口注入 _playbackPort)
 // ============================================================
 
 import { filterState } from '../../modules/constants.js';
-import { mediaEngine } from './media-engine.js';
 import { toggleChapterFilter } from './search-outline.js';
+
+let _playbackPort = null;
 
 // DOMAIN: Speaker Filter (说话人筛选)
 // ============================================================
@@ -111,7 +112,8 @@ function toggleSpeakerFilter(speaker) {
     updateSpeakerVisibility();
 }
 
-export function initSpeakerFilter() {
+export function initSpeakerFilter({ playbackPort } = {}) {
+    _playbackPort = playbackPort;
     // 1. Extract speakers
     const speakers = new Set();
     AppState.subtitlesData.forEach(line => {
@@ -366,9 +368,9 @@ function updateSpeakerVisibility() {
                     toggleChapterFilter(index);
                 } else {
                     // Normal mode: seek to chapter
-                    if (mediaEngine) {
-                        mediaEngine.seekTo(timeSec);
-                        mediaEngine.play();
+                    if (_playbackPort) {
+                        _playbackPort.seekTo(timeSec);
+                        _playbackPort.play();
                     }
                 }
                 chapterPopup.classList.remove('show');

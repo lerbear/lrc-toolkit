@@ -85,6 +85,9 @@ export function createMediaEngineAdapter(mediaEngine) {
             return _safeCall(() => mediaEngine.getVideoElement?.(), null);
         },
 
+        setBlobUrl(url) { mediaEngine.currentBlobUrl = url; },
+        getBlobUrl() { return mediaEngine.currentBlobUrl ?? null; },
+
         stop() { mediaEngine.stop(); },
 
         subscribe(callback) {

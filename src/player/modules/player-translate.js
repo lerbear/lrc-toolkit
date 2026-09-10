@@ -4,7 +4,7 @@
 
 import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 import { renderMarkdown } from '../../modules/utils.js';
-import { mediaEngine } from './media-engine.js';
+
 import { subtitlesContainer } from './app-state.js';
 import { loadTranslateBehavior, saveTranslateBehavior } from '../../modules/translate-behavior.js';
 import { createTranslateCoordinator } from '../../modules/translate-coordinator.js';
@@ -15,6 +15,8 @@ import {
     isBatchAllEmpty, translateTextsBatch, translateApiCaller,
     createAbortController, abortTranslation, createTranslateFlowState, createAbortId,
 } from '../../modules/translate-core.js';
+
+let _playbackPort = null;
 
 let flowState = createTranslateFlowState();
 export function getFlowState() { return flowState; }
@@ -42,8 +44,8 @@ export function initTranslateCoordinator(container) {
         coordinator.stop();
     }
     coordinator = createTranslateCoordinator({
-        getVideoElement: () => mediaEngine.getVideoElement?.() ?? null,
-        getMediaEngine: () => mediaEngine,
+        getVideoElement: () => _playbackPort?.getVideoElement?.() ?? null,
+        getMediaEngine: () => _playbackPort,
         getSubtitlesData: () => AppState.subtitlesData,
         getSettings: () => getTranslateSettings(),
         onTranslated: (indices, translations) => updateCardTranslation(indices),
@@ -250,7 +252,8 @@ export function handleTranslateButtonClick() {
     }
 }
 
-export function _initPlayerTranslation() {
+export function _initPlayerTranslation({ playbackPort } = {}) {
+    _playbackPort = playbackPort;
     console.log('[Player] _initPlayerTranslation() called');
     chrome.storage.local.get('lrc_translation_settings', (result) => {
         const settings = result.lrc_translation_settings || {};

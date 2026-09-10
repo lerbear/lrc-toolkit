@@ -4,7 +4,7 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Lazy Loading/Card Management(2074-2795)
-// 依赖: state.js (AppState 裸变量), subtitle-render.js (_renderSubtitleCards/drawerPanel/repeatBtn), shared/utils.js (formatTime), media-engine.js (mediaEngine), app-state.js (subtitlesContainer)
+// 依赖: state.js (AppState 裸变量), subtitle-render.js (_renderSubtitleCards/drawerPanel/repeatBtn), shared/utils.js (formatTime), ports/playback-control-port (经入口注入 _playbackPort), app-state.js (subtitlesContainer)
 // ============================================================
 
 import { formatTime } from '../../modules/utils.js';
@@ -12,12 +12,12 @@ import { BATCH_SIZE, MAX_CARDS, SCROLL_LOCK_TIME } from '../../modules/constants
 import { createWordElement, updateCardTranslationNotes } from '../../modules/card-render-core.js';
 import { createABLoopState } from '../../modules/ab-loop.js';
 import { _renderSubtitleCards, drawerPanel, repeatBtn, toggleEditMode } from './subtitle-render.js';
-import { mediaEngine } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
 import { showTooltip, hideTooltip, highlightSameWords } from './tooltip-bookmark.js';
 import { isInFilteredChapter } from './search-outline.js';
 import { scrollToCard } from './subtitle-navigate.js';
 
+let _playbackPort = null;
 let allOriginalCards = null;
 
 export const abLoopState = createABLoopState();
@@ -55,7 +55,7 @@ export function initCards() {
                 cardEndTime = parseInt(originalAllCards[originalIndex + 1].getAttribute('data-timestamp')) / 1000;
             } else {
                 // Last card: use chapter end time or total duration
-                const duration = mediaEngine ? mediaEngine.getDuration() : 0;
+                const duration = _playbackPort ? _playbackPort.getDuration() : 0;
                 cardEndTime = AppState.chapterEndTime > 0 ? AppState.chapterEndTime : duration;
             }
 
@@ -206,14 +206,14 @@ export function initSubtitles() {
             if (AppState.isRepeatMode) {
                 const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
                     AppState.subtitlesData[lineIndex + 1].timestamp :
-                    (mediaEngine.getDuration() || 0) * 1000;
+                    (_playbackPort.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (mediaEngine && mediaEngine.hasMedia()) {
-                    mediaEngine.setCurrentTime(timestamp / 1000);
-                    mediaEngine.play();
+                if (_playbackPort && _playbackPort.hasMedia()) {
+                    _playbackPort.setCurrentTime(timestamp / 1000);
+                    _playbackPort.play();
                 }
             }
             return;
@@ -232,7 +232,7 @@ export function initSubtitles() {
             if (AppState.isRepeatMode) {
                 const endTime = (lineIndex < AppState.subtitlesData.length - 1) ?
                     AppState.subtitlesData[lineIndex + 1].timestamp :
-                    (mediaEngine.getDuration() || 0) * 1000;
+                    (_playbackPort.getDuration() || 0) * 1000;
                 setRepeatInterval(timestamp, endTime, lineIndex);
             } else {
                 // Check if this card's speaker is filtered out
@@ -279,8 +279,8 @@ export function initSubtitles() {
                             if (AppState.filterState.selectedSpeakers.has(nextSpk)) {
                                 // Found visible card in cachedCards
                                 _log(`[说话人筛选] 跳过被筛选的卡片，跳转到cachedCards索引 ${nextCardIndex}`);
-                                mediaEngine.setCurrentTime(nextCardTime / 1000);
-                                mediaEngine.play();
+                                _playbackPort.setCurrentTime(nextCardTime / 1000);
+                                _playbackPort.play();
                                 return;
                             }
                         }
@@ -324,9 +324,9 @@ export function initSubtitles() {
                 }
 
                 scrollToCard(scrollIndex, true);
-                if (mediaEngine && mediaEngine.hasMedia()) {
-                    mediaEngine.setCurrentTime(timestamp / 1000);
-                    mediaEngine.play();
+                if (_playbackPort && _playbackPort.hasMedia()) {
+                    _playbackPort.setCurrentTime(timestamp / 1000);
+                    _playbackPort.play();
                 }
             }
         }
@@ -464,9 +464,9 @@ export function toggleRepeatMode() {
     if (AppState.isRepeatMode) {
         if (repeatBadge) repeatBadge.style.display = 'block';
 
-        const hasMedia = mediaEngine.hasMedia();
-        const startTime = hasMedia ? mediaEngine.getCurrentTime() * 1000 : 0;
-        const endTime = hasMedia ? mediaEngine.getDuration() * 1000 : 0;
+        const hasMedia = _playbackPort.hasMedia();
+        const startTime = hasMedia ? _playbackPort.getCurrentTime() * 1000 : 0;
+        const endTime = hasMedia ? _playbackPort.getDuration() * 1000 : 0;
         abLoopState.setDuration(endTime);
         abLoopState.enable(startTime, endTime);
         const state = abLoopState.getState();
@@ -503,7 +503,7 @@ function updateRepeatInfo() {
 
 // 设置复读区间
 export function setRepeatInterval(start, end, cardIndex) {
-    const duration = mediaEngine.hasMedia() ? mediaEngine.getDuration() * 1000 : 0;
+    const duration = _playbackPort.hasMedia() ? _playbackPort.getDuration() * 1000 : 0;
     abLoopState.setDuration(duration);
     abLoopState.enable(start, end);
     const state = abLoopState.getState();
@@ -517,11 +517,11 @@ export function setRepeatInterval(start, end, cardIndex) {
     updateRepeatInfo();
 
     // 2.【关键】立即改变当前媒体的进度 (不要等待！)
-    if (mediaEngine.hasMedia()) {
-        mediaEngine.setCurrentTime(state.a / 1000);
+    if (_playbackPort.hasMedia()) {
+        _playbackPort.setCurrentTime(state.a / 1000);
 
         // 3.【关键】立即强制开始播放 (接管播放状态)
-        mediaEngine.play();
+        _playbackPort.play();
 
         // 4.【关键】清除之前的高亮状态
         if (AppState.lastActiveLineIndex !== -1 && AppState.cachedCards[AppState.lastActiveLineIndex]) {
@@ -545,7 +545,8 @@ export function setRepeatInterval(start, end, cardIndex) {
 // ============================================================
 
 // 顶层初始化（由 player.js 调用，避免循环依赖导致导入变量未就绪）
-export function initCardManagement() {
+export function initCardManagement({ playbackPort } = {}) {
+    _playbackPort = playbackPort;
     if (drawerPanel) {
         drawerPanel.addEventListener('scroll', () => {
             if (window.activeOutline) {

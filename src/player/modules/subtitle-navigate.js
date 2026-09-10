@@ -4,16 +4,21 @@ import { AppState, _log } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Scroll/Highlight(2796-3374) + toggleDrawer/switchTab(3377-3415) + setRepeatFromToolbar(3920-3947) + jumpToSentence(3948-4086) + showKeyboardIndicator(4087-4102) + updateSelectedCard(4103-4231)
-// 依赖: subtitle-render.js (_renderSubtitleCards/moreBtn/drawerPanel/drawerOverlay/repeatBtn), media-engine.js (mediaEngine/muteBtn/volumeSlider/updateVolumeIcon/setupSidebarScrollListeners), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN), app-state.js (subtitlesContainer)
+// 依赖: subtitle-render.js (_renderSubtitleCards/moreBtn/drawerPanel/drawerOverlay/repeatBtn), ports/playback-control-port (经入口注入 _playbackPort), media-engine.js (muteBtn/volumeSlider/updateVolumeIcon/setupSidebarScrollListeners 经入口注入), shared/constants.js (SCROLL_THROTTLE/RERENDER_COOLDOWN), app-state.js (subtitlesContainer)
 // ============================================================
 
 import { SCROLL_THROTTLE, RERENDER_COOLDOWN } from '../../modules/constants.js';
 import { formatTime } from '../../modules/utils.js';
 import { _renderSubtitleCards, moreBtn, drawerPanel, drawerOverlay, repeatBtn, toggleEditMode } from './subtitle-render.js';
-import { mediaEngine, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
 import { isInFilteredChapter } from './search-outline.js';
 import { setRepeatInterval, initCards, abLoopState } from './card-management.js';
+
+let _playbackPort = null;
+let _muteBtn = null;
+let _volumeSlider = null;
+let _updateVolumeIcon = null;
+let _setupSidebarScrollListeners = null;
 
 
 // DOMAIN: Scroll / Highlight (滚动 / 高亮)
@@ -224,10 +229,10 @@ export function clearAllHighlights() {
 
 // 更新字幕高亮
 export function updateSubtitleHighlight() {
-    if (!mediaEngine.hasMedia()) return;
+    if (!_playbackPort.hasMedia()) return;
     if (!subtitlesContainer) return;
 
-    const currentTime = mediaEngine.getCurrentTime() * 1000;
+    const currentTime = _playbackPort.getCurrentTime() * 1000;
 
     let activeLineIndex = -1;
     let activeWordIndex = -1;
@@ -252,7 +257,7 @@ export function updateSubtitleHighlight() {
         // Check if this line is filtered out (not in selected speakers and not in mask mode)
         if (!AppState.filterState.selectedSpeakers.has(spk) && !AppState.isSpeakerMaskMode) {
             // Only skip if playing
-            if (!mediaEngine.isPaused()) {
+            if (!_playbackPort.isPaused()) {
                 // Add cooldown: only skip if we haven't skipped recently
                 if (!window.speakerFilterSkipTime || (currentTime - window.speakerFilterSkipTime) > 500) {
                     // Find the current card in cachedCards
@@ -295,8 +300,8 @@ export function updateSubtitleHighlight() {
                                 // Found visible card in cachedCards
                                 _log(`[说话人筛选] 跳转: cachedCards索引 ${currentCardIndex} -> ${nextCardIndex} (${nextSpk})`);
                                 window.speakerFilterSkipTime = currentTime; // Set cooldown
-                                mediaEngine.setCurrentTime(nextCardTime / 1000);
-                                mediaEngine.play();
+                                _playbackPort.setCurrentTime(nextCardTime / 1000);
+                                _playbackPort.play();
                                 return; // Exit update for this frame
                             }
                         }
@@ -305,7 +310,7 @@ export function updateSubtitleHighlight() {
 
                     // If no next visible line found, pause
                     _log('[说话人筛选] 没有找到可见的卡片，暂停播放');
-                    mediaEngine.pause();
+                    _playbackPort.pause();
                 }
             }
             // Don't highlight hidden card
@@ -416,49 +421,49 @@ export function updateSubtitleHighlight() {
                     // Wait, if we are moving from Masked -> Masked, we should maintain mute.
                     // But the simplified logic "If Unmuted -> Mute" is safe for "Entered Masked".
 
-                    if (!mediaEngine.isMuted()) {
-                        mediaEngine.setMuted(true);
+                    if (!_playbackPort.isMuted()) {
+                        _playbackPort.setMuted(true);
                         AppState.isMutedByMask = true;
                         // Update Volume Slider UI if needed?
                         // The 'input' listener isn't triggered by setMuted, but icon update is handled?
-                        // mediaEngine.setMuted handles UI update usually? 
-                        // Let's check mediaEngine.setMuted implementation or listeners.
+                        // _playbackPort.setMuted handles UI update usually? 
+                        // Let's check _playbackPort.setMuted implementation or listeners.
                         // Usually we need to sync slider if volume changes, but mute is separate.
-                        if (muteBtn) {
+                        if (_muteBtn) {
                             // muteBtn listener toggles, but we are setting state directly.
-                            // We should probably rely on mediaEngine internal state or update UI manually?
+                            // We should probably rely on _playbackPort internal state or update UI manually?
                             // Let's check updateVolumeIcon call.
-                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(mediaEngine.getVolume(), true);
-                            if (volumeSlider) volumeSlider.value = 0; // Visual feedback? Or keep value?
+                            typeof _updateVolumeIcon === 'function' && _updateVolumeIcon(_playbackPort.getVolume(), true);
+                            if (_volumeSlider) _volumeSlider.value = 0; // Visual feedback? Or keep value?
                             // If we set value to 0, we lose the previous volume level for restoration!
                             // Better to keep slider at volume level, just show mute icon.
                             // But native mute often sets slider to 0? 
                             // Existing muteBtn logic:
-                            // if (isMuted) mediaEngine.setMuted(false); setVolume(lastVolume);
-                            // else mediaEngine.setMuted(true); setVolume(0); 
+                            // if (isMuted) _playbackPort.setMuted(false); setVolume(lastVolume);
+                            // else _playbackPort.setMuted(true); setVolume(0); 
                             // It seems existing logic zeroes the slider. 
                             // If we want to restore, we need 'lastVolume'.
                             // 'lastVolume' is global. safely accessible.
-                            if (volumeSlider) volumeSlider.value = 0;
+                            if (_volumeSlider) _volumeSlider.value = 0;
                         }
                     }
                 } else {
                     // Entering a Normal (Unmasked) Card OR Auto-Mute Disabled
                     // If we were muted BY MASK, we should unmute.
                     if (AppState.isMutedByMask) {
-                        mediaEngine.setMuted(false);
+                        _playbackPort.setMuted(false);
                         AppState.isMutedByMask = false;
 
                         // Restore UI
                         if (AppState.lastVolume > 0) {
-                            mediaEngine.setVolume(AppState.lastVolume);
-                            if (volumeSlider) volumeSlider.value = AppState.lastVolume;
-                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(AppState.lastVolume, false);
+                            _playbackPort.setVolume(AppState.lastVolume);
+                            if (_volumeSlider) _volumeSlider.value = AppState.lastVolume;
+                            typeof _updateVolumeIcon === 'function' && _updateVolumeIcon(AppState.lastVolume, false);
                         } else {
                             // Fallback
-                            mediaEngine.setVolume(0.5);
-                            if (volumeSlider) volumeSlider.value = 0.5;
-                            typeof updateVolumeIcon === 'function' && updateVolumeIcon(0.5, false);
+                            _playbackPort.setVolume(0.5);
+                            if (_volumeSlider) _volumeSlider.value = 0.5;
+                            typeof _updateVolumeIcon === 'function' && _updateVolumeIcon(0.5, false);
                         }
                     }
                 }
@@ -544,11 +549,11 @@ export function updateSubtitleHighlight() {
 
         _log(`[复读模式] 跳转: ${(currentTime/1000).toFixed(2)}s -> ${(AppState.repeatStart/1000).toFixed(2)}s (结束点: ${(AppState.repeatEnd/1000).toFixed(2)}s)`);
 
-        mediaEngine.setCurrentTime(AppState.repeatStart / 1000);
+        _playbackPort.setCurrentTime(AppState.repeatStart / 1000);
 
         // 确保跳转后继续播放
-        if (mediaEngine.isPaused()) {
-            mediaEngine.play();
+        if (_playbackPort.isPaused()) {
+            _playbackPort.play();
         }
 
         // 延迟更新高亮状态到A点，确保媒体时间已更新
@@ -559,8 +564,8 @@ export function updateSubtitleHighlight() {
 // 更新媒体信息
 export function updateMediaInfo() {
     // 媒体加载完成后，更新相关信息
-    if (!mediaEngine.hasMedia()) return;
-    const duration = mediaEngine.getDuration();
+    if (!_playbackPort.hasMedia()) return;
+    const duration = _playbackPort.getDuration();
 
     // 更新总时间显示 - 支持筛选模式
     if (AppState.filteredChapterIndex >= 0 && AppState.chapterEndTime > 0) {
@@ -636,7 +641,7 @@ export function setRepeatFromToolbar(startTimestampMs, endTimestampMs, lineIndex
         const li = lineIndex || 0;
         endTime = (li < AppState.subtitlesData.length - 1) ?
             AppState.subtitlesData[li + 1].timestamp :
-            (mediaEngine.getDuration() || 0) * 1000;
+            (_playbackPort.getDuration() || 0) * 1000;
     }
 
     setRepeatInterval(startTimestampMs, endTime, lineIndex || 0);
@@ -650,11 +655,11 @@ export function setRepeatFromToolbar(startTimestampMs, endTimestampMs, lineIndex
 
 // 辅助函数：根据时间跳转句子
 function jumpToSentence(direction) {
-    if (!mediaEngine.hasMedia()) return;
-    const duration = mediaEngine.getDuration();
+    if (!_playbackPort.hasMedia()) return;
+    const duration = _playbackPort.getDuration();
     if (!duration || !AppState.subtitlesData) return;
 
-    const currentTime = mediaEngine.getCurrentTime() * 1000; // ms
+    const currentTime = _playbackPort.getCurrentTime() * 1000; // ms
     let currentIndex = -1;
 
     // 查找当前所在的句子索引
@@ -737,7 +742,7 @@ function jumpToSentence(direction) {
         // 跳转
         const targetIndex = visibleIndices[targetPosition];
         const targetTime = AppState.subtitlesData[targetIndex].timestamp / 1000;
-        mediaEngine.setCurrentTime(targetTime);
+        _playbackPort.setCurrentTime(targetTime);
 
         // 在筛选模式下，使用cachedCards的索引来更新选中状态
         const cardIndexToUse = AppState.filteredChapterIndex >= 0 ? targetPosition : targetIndex;
@@ -754,7 +759,7 @@ function jumpToSentence(direction) {
 
         // 跳转
         const targetTime = AppState.subtitlesData[targetIndex].timestamp / 1000;
-        mediaEngine.setCurrentTime(targetTime);
+        _playbackPort.setCurrentTime(targetTime);
 
         // 更新高亮
         updateSelectedCard(targetIndex);
@@ -843,7 +848,7 @@ document.addEventListener("keydown", function (e) {
         } else {
             // 焦点不在输入框内，播放/暂停
             e.preventDefault();
-            mediaEngine.togglePlay();
+            _playbackPort.togglePlay();
             return;
         }
     }
@@ -869,11 +874,11 @@ document.addEventListener("keydown", function (e) {
                 // 恢复自动滚动
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (mediaEngine.hasMedia()) {
-                    const currentTime = mediaEngine.getCurrentTime() * 1000;
+                if (_playbackPort.hasMedia()) {
+                    const currentTime = _playbackPort.getCurrentTime() * 1000;
                     for (let i = AppState.subtitlesData.length - 1; i >= 0; i--) {
                         if (AppState.subtitlesData[i].timestamp < currentTime - 1000) {
-                            mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
+                            _playbackPort.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
                             break;
                         }
                     }
@@ -891,11 +896,11 @@ document.addEventListener("keydown", function (e) {
                 // 恢复自动滚动
                 AppState.autoScrollEnabled = true;
                 AppState.userScrolling = false;
-                if (mediaEngine.hasMedia()) {
-                    const currentTime = mediaEngine.getCurrentTime() * 1000;
+                if (_playbackPort.hasMedia()) {
+                    const currentTime = _playbackPort.getCurrentTime() * 1000;
                     for (let i = 0; i < AppState.subtitlesData.length; i++) {
                         if (AppState.subtitlesData[i].timestamp > currentTime + 1000) {
-                            mediaEngine.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
+                            _playbackPort.setCurrentTime(AppState.subtitlesData[i].timestamp / 1000);
                             break;
                         }
                     }
@@ -912,9 +917,9 @@ document.addEventListener("keydown", function (e) {
             // 恢复自动滚动
             AppState.autoScrollEnabled = true;
             AppState.userScrolling = false;
-            if (mediaEngine.hasMedia()) {
-                const currentTime = mediaEngine.getCurrentTime();
-                mediaEngine.setCurrentTime(Math.max(0, currentTime - 5));
+            if (_playbackPort.hasMedia()) {
+                const currentTime = _playbackPort.getCurrentTime();
+                _playbackPort.setCurrentTime(Math.max(0, currentTime - 5));
             }
             break;
         case "ArrowRight":
@@ -923,24 +928,29 @@ document.addEventListener("keydown", function (e) {
             // 恢复自动滚动
             AppState.autoScrollEnabled = true;
             AppState.userScrolling = false;
-            if (mediaEngine.hasMedia()) {
-                const currentTime = mediaEngine.getCurrentTime();
-                const duration = mediaEngine.getDuration();
-                mediaEngine.setCurrentTime(Math.min(duration, currentTime + 5));
+            if (_playbackPort.hasMedia()) {
+                const currentTime = _playbackPort.getCurrentTime();
+                const duration = _playbackPort.getDuration();
+                _playbackPort.setCurrentTime(Math.min(duration, currentTime + 5));
             }
             break;
     }
 });
 
 // 顶层初始化（由 player.js 调用，避免循环依赖导致导入变量未就绪）
-export function initSubtitleNavigate() {
+export function initSubtitleNavigate({ playbackPort, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners } = {}) {
+    _playbackPort = playbackPort;
+    _muteBtn = muteBtn;
+    _volumeSlider = volumeSlider;
+    _updateVolumeIcon = updateVolumeIcon;
+    _setupSidebarScrollListeners = setupSidebarScrollListeners;
     if (moreBtn) {
         moreBtn.addEventListener('click', function () {
             toggleDrawer(true);
         });
     }
-    if (typeof setupSidebarScrollListeners === 'function') {
-        setupSidebarScrollListeners();
+    if (typeof _setupSidebarScrollListeners === 'function') {
+        _setupSidebarScrollListeners();
     }
 }
 

@@ -4,16 +4,20 @@ import { AppState } from '../../modules/state.js';
 // ============================================================
 // 源自: src/shared/player-app.js
 // DOMAIN: Document PiP(4682-4811) + CC覆盖 IIFE(4842-5602)
-// 依赖: state.js (subtitlesData 裸变量), media-engine.js (mediaEngine), tooltip-bookmark.js (showTooltip/hideTooltip/highlightSameWords), app-state.js (updateResizeHandleVisibility/stageElement), shared/cc-render-core.js
+// 依赖: state.js (subtitlesData 裸变量), ports/playback-control-port (经入口注入 _playbackPort), tooltip-bookmark.js (showTooltip/hideTooltip/highlightSameWords), app-state.js (updateResizeHandleVisibility/stageElement), shared/cc-render-core.js
 // ============================================================
 
-import { mediaEngine } from './media-engine.js';
 import { showTooltip, hideTooltip, highlightSameWords } from './tooltip-bookmark.js';
 import { updateResizeHandleVisibility, stageElement } from './app-state.js';
 import { syncPiPBodyClasses } from './search-outline.js';
 import { findActiveLineIndex, composeCCContent, isWordActive } from '../../modules/cc-render-core.js';
 
+let _playbackPort = null;
 let isResizingHorizontal = false;
+
+export function initCCOverlay({ playbackPort } = {}) {
+    _playbackPort = playbackPort;
+}
 
 // --- Document Picture-in-Picture Logic ---
 window.pipWindowLocal = null; // Use global accessible name for settings sync
@@ -445,7 +449,7 @@ if (ccBtn) {
             // Render
             renderCCOverlay();
             // Initial Content Update
-            if (mediaEngine) updateCCOverlayContent(mediaEngine.getCurrentTime());
+            if (_playbackPort) updateCCOverlayContent(_playbackPort.getCurrentTime());
             typeof updateResizeHandleVisibility === 'function' && updateResizeHandleVisibility();
         } else {
             const el = document.getElementById('cc-overlay');
@@ -727,9 +731,9 @@ export function updateCCOverlayContent(time) {
                 e.stopPropagation();
                 const start = parseFloat(el.getAttribute('data-start'));
                 if (!isNaN(start)) {
-                    if (mediaEngine) {
-                        mediaEngine.seekTo(start / 1000);
-                        mediaEngine.play();
+                    if (_playbackPort) {
+                        _playbackPort.seekTo(start / 1000);
+                        _playbackPort.play();
                     }
                 }
             });

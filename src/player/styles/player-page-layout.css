@@ -1,0 +1,69 @@
+/* player-page-layout.css — 完整页面布局假设
+ *
+ * 仅 player.html 完整页面用 <link> 引用，不注入 Shadow DOM。
+ * 包含全局重置 + html/body/.container 级布局 + 响应式。
+ */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-secondary);
+    color: #1f2937;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.container {
+    width: 100%;
+    height: 100%;
+    margin: 0 auto;
+    background-color: var(--bg-secondary);
+    max-width: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--header-height);
+}
+
+/* Dark Mode - System Preference (body/container 级) */
+@media (prefers-color-scheme: dark) {
+    body {
+        background-color: var(--bg-primary);
+        color: var(--text-normal);
+    }
+
+    .container {
+        background-color: var(--bg-primary);
+    }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    body {
+        padding-top: 0;
+        padding-bottom: 0;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .container {
+        border-radius: 0;
+        box-shadow: none;
+    }
+}

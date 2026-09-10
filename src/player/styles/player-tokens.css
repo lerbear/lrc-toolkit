@@ -1,0 +1,109 @@
+/* player-tokens.css — 主题变量单一源
+ *
+ * 从 player-styles.css + player-base.css 去重提取。
+ * 包含 :root CSS 自定义属性 + dark mode 变量覆盖。
+ * 组件样式段通过 var() 引用这些变量，不重复定义。
+ */
+
+:root {
+    --header-height: 52px;
+    --footer-height: 150px;
+    --card-scale: 1.0;
+    --base-font-size: 20px;
+    --cc-fullscreen-size: 36px;
+
+    /* Colors (Light Mode Default) */
+    --bg-primary: #FEFEFE;
+    --bg-secondary: #FAF8F3;
+    --bg-tertiary: #F5F2EB;
+    --bg-hover: #F0EDE6;
+    --bg-card: #FFFFFF;
+
+    --text-primary: #2D2926;
+    --text-secondary: #5E5A56;
+    --text-tertiary: #9A968F;
+    --text-normal: #1f2937;
+    --text-muted: #C4C0B8;
+
+    --border-subtle: #EBE8E2;
+    --border-hover: #DDD9D3;
+
+    --accent-primary: #FF6B35;
+    --accent-secondary: #E85D2A;
+    --accent-bg: #FFF0E8;
+    --accent-hover: #FF7A4A;
+
+    --interactive-accent: #5E5A56;
+    --interactive-accent-hover: #4A4744;
+
+    --success: #5E9B5C;
+    --warning: #E6A335;
+    --error: #E55F5F;
+
+    /* Z-Index Layers */
+    --z-index-base: 1;
+    --z-index-header: 101;
+    --z-index-footer: 100;
+    --z-index-tooltip: 999;
+    --z-index-popup: 1000;
+    --z-index-fullscreen: 3000;
+    --z-index-pip: 2147483647;
+    --z-index-drawer: 10000;
+    --z-index-drawer-panel: 10001;
+
+    /* Radius */
+    --radius-xs: 6px;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --radius-xl: 24px;
+
+    /* Shadows */
+    --shadow-xs: 0 1px 3px rgba(45, 41, 38, 0.04);
+    --shadow-sm: 0 2px 6px rgba(45, 41, 38, 0.06);
+    --shadow-md: 0 4px 12px rgba(45, 41, 38, 0.08);
+    --shadow-lg: 0 8px 24px rgba(45, 41, 38, 0.1);
+    --shadow-xl: 0 16px 48px rgba(45, 41, 38, 0.12);
+    --shadow-2xl: 0 24px 64px rgba(45, 41, 38, 0.14);
+    --shadow-popover: 0 8px 24px rgba(45, 41, 38, 0.1);
+}
+
+/* Dark Mode - System Preference */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-primary: #111827;
+        --bg-secondary: #1f2937;
+        --text-normal: #f9fafb;
+        --text-muted: #9ca3af;
+        --border-subtle: #374151;
+        --interactive-accent: #8B8682;
+        --interactive-accent-hover: #6B6763;
+    }
+}
+
+/* Dark Mode - Manual Toggle (variable definitions only) */
+body.dark-mode {
+    --bg-primary: #1A1816;
+    --bg-secondary: #2A2623;
+    --bg-tertiary: #35312D;
+    --bg-hover: #403A36;
+    --bg-card: #2A2623;
+    --text-primary: #F5F2EB;
+    --text-secondary: #D4D0C9;
+    --text-tertiary: #9A968F;
+    --text-normal: #F5F2EB;
+    --text-muted: #7A7670;
+    --border-subtle: #403A36;
+    --border-hover: #534D47;
+    --accent-primary: #FF6B35;
+    --accent-secondary: #E85D2A;
+    --accent-bg: #3D2E28;
+    --accent-hover: #FF7A4A;
+    --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.2);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+    --shadow-2xl: 0 24px 64px rgba(0, 0, 0, 0.7);
+    --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.5);
+}

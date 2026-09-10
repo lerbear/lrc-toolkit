@@ -1,4 +1,4 @@
-/**
+﻿/**
  * player.js - Extension player page entry point
  *
  * Strategy: Import the non-extension version's JS files directly,
@@ -155,224 +155,16 @@ window.addEventListener('pagehide', () => {
 const dictManager = new DictManager();
 
 // ============================================================
-// 2. Subtitle File Parsing (frontend parsers)
-// ============================================================
-function parseSrt(text) {
-    const blocks = text.trim().split(/\n\s*\n/);
-    const result = [];
-    for (const block of blocks) {
-        const lines = block.trim().split('\n');
-        if (lines.length < 2) continue;
-        const timeMatch = lines[1]?.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
-        if (!timeMatch) continue;
-        const startTime = parseInt(timeMatch[1]) * 3600 + parseInt(timeMatch[2]) * 60 + parseInt(timeMatch[3]) + parseInt(timeMatch[4]) / 1000;
-        const endTime = parseInt(timeMatch[5]) * 3600 + parseInt(timeMatch[6]) * 60 + parseInt(timeMatch[7]) + parseInt(timeMatch[8]) / 1000;
-        const textContent = lines.slice(2).join('\n').replace(/<[^>]+>/g, '').trim();
-        if (textContent) result.push({ startTime, endTime, text: textContent });
-    }
-    return result;
-}
-
-function parseVtt(text) {
-    const cleaned = text.replace(/^WEBVTT.*\n/i, '');
-    return parseSrt(cleaned);
-}
-
-function parseAss(text) {
-    const result = [];
-    const lines = text.split('\n');
-    for (const line of lines) {
-        if (!line.startsWith('Dialogue:')) continue;
-        const parts = line.substring(9).split(',');
-        if (parts.length < 10) continue;
-        const startTime = parseAssTime(parts[1].trim());
-        const endTime = parseAssTime(parts[2].trim());
-        const textContent = parts.slice(9).join(',').replace(/\{[^}]*\}/g, '').replace(/\\N/g, '\n').trim();
-        if (textContent) result.push({ startTime, endTime, text: textContent });
-    }
-    return result;
-}
-
-function parseAssTime(timeStr) {
-    const match = timeStr.match(/(\d+):(\d{2}):(\d{2})\.(\d{2})/);
-    if (!match) return 0;
-    return parseInt(match[1]) * 3600 + parseInt(match[2]) * 60 + parseInt(match[3]) + parseInt(match[4]) / 100;
-}
-
-function parseLrc(text) {
-    const result = [];
-    const lines = text.split('\n');
-    for (const line of lines) {
-        const match = line.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
-        if (!match) continue;
-        const startTime = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
-        const textContent = match[4].trim();
-        if (textContent) result.push({ startTime, endTime: startTime + 5, text: textContent });
-    }
-    for (let i = 0; i < result.length - 1; i++) {
-        result[i].endTime = result[i + 1].startTime;
-    }
-    return result;
-}
-
-function parseChapterContent(content) {
-    if (!content) return [];
-    const result = [];
-    const lines = content.trim().split('\n');
-    for (const line of lines) {
-        const match = line.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
-        if (!match) continue;
-        const time = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
-        const title = match[4].trim();
-        if (title) result.push({ title, time });
-    }
-    // Set endTime for each chapter
-    for (let i = 0; i < result.length - 1; i++) {
-        result[i].endTime = result[i + 1].time;
-    }
-    return result;
-}
-
-function parseLrcStyleContent(content) {
-    if (!content) return [];
-    const result = [];
-    const lines = content.trim().split('\n');
-    // LRC metadata tags to skip
-    const metaPattern = /^\[(ti|ar|al|by|offset|kana|language|encoding):/i;
-    for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        // Skip metadata lines like [ti:...], [ar:...], etc.
-        if (metaPattern.test(trimmed)) continue;
-        const match = trimmed.match(/\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/);
-        if (match) {
-            const startTime = parseInt(match[1]) * 60 + parseInt(match[2]) + parseInt(match[3].padEnd(3, '0')) / 1000;
-            result.push({ startTime, text: match[4].trim() });
-        }
-        // Skip non-timestamp lines that aren't metadata (shouldn't normally exist)
-    }
-    return result;
-}
-
-function applyTranslationContent(lines, content) {
-    if (!content || !lines.length) return;
-    const translations = parseLrcStyleContent(content);
-    console.log(`[Player] applyTranslationContent: ${lines.length} lines, ${translations.length} translations`);
-    if (translations.length === lines.length) {
-        for (let i = 0; i < lines.length; i++) lines[i].translation = translations[i].text;
-    } else {
-        // Fuzzy timestamp matching: find closest translation within tolerance
-        const TOLERANCE_MS = 500; // 500ms tolerance
-        let matched = 0;
-        for (const line of lines) {
-            const ts = line.timestamp != null ? line.timestamp : Math.round((line.startTime || 0) * 1000);
-            let bestDist = Infinity;
-            let bestTrans = null;
-            for (const t of translations) {
-                const tMs = Math.round(t.startTime * 1000);
-                const dist = Math.abs(ts - tMs);
-                if (dist < bestDist && dist <= TOLERANCE_MS) {
-                    bestDist = dist;
-                    bestTrans = t.text;
-                }
-            }
-            if (bestTrans) {
-                line.translation = bestTrans;
-                matched++;
-            }
-        }
-        console.log(`[Player] applyTranslationContent: fuzzy matched ${matched}/${lines.length} (tolerance=${TOLERANCE_MS}ms)`);
-    }
-}
-
-function applyRubyContent(lines, content) {
-    if (!content || !lines.length) return;
-    const rubyLines = content.trim().split('\n');
-    for (let i = 0; i < Math.min(lines.length, rubyLines.length); i++) {
-        if (!lines[i].words) continue;
-        const rubyText = rubyLines[i];
-        const pairs = [];
-        const regex = /([^\[]+)\[([^\]]+)\]/g;
-        let m;
-        while ((m = regex.exec(rubyText)) !== null) pairs.push({ surface: m[1], reading: m[2] });
-        if (pairs.length > 0) {
-            let pairIdx = 0;
-            for (const word of lines[i].words) {
-                if (pairIdx < pairs.length && word.surface === pairs[pairIdx].surface) {
-                    word.reading = pairs[pairIdx].reading;
-                    pairIdx++;
-                }
-            }
-        }
-    }
-}
-
-function applySpeakerContent(lines, content) {
-    if (!content || !lines.length) return;
-    const speakers = parseLrcStyleContent(content);
-    if (speakers.length === lines.length) {
-        for (let i = 0; i < lines.length; i++) lines[i].speaker = speakers[i].text;
-    }
-}
-
-function applyVocabContent(lines, content) {
-    // Vocab content is applied as-is; the study-list module handles it
-}
-
-// ============================================================
-// 2b. Helper functions for subtitle format conversion
-// ============================================================
-function detectLanguageFromText(text) {
-    if (!text) return 'en';
-    const sample = text.substring(0, 5000);
-    let hasKana = false, hasCJK = false, hasLatin = false;
-    for (let i = 0; i < sample.length; i++) {
-        const code = sample.charCodeAt(i);
-        if ((0x3040 <= code && code <= 0x309F) || (0x30A0 <= code && code <= 0x30FF)) hasKana = true;
-        else if (0x4E00 <= code && code <= 0x9FFF) hasCJK = true;
-        else if ((0x0041 <= code && code <= 0x005A) || (0x0061 <= code && code <= 0x007A)) hasLatin = true;
-    }
-    if (hasKana) return 'ja';
-    if (hasCJK) return 'zh-hans';
-    if (hasLatin) return 'en';
-    return 'en';
-}
-
-// Convert segmented lines (from parseJson3 + segmentation) to subtitlesData format
-// This mirrors convertLinesToSubtitlesData in app.js
-function convertLinesToSubtitlesData(lines) {
-    return lines.map(line => ({
-        timestamp: line.tStartMs,
-        text: line.text,
-        translation: line.translation || '',
-        notes: line.notes || '',
-        speaker: line.speaker || '-',
-        words: (line.words || []).map(w => ({
-            surface: w.surface,
-            reading: w.readingForm || '',
-            pos: Array.isArray(w.partOfSpeech) ? w.partOfSpeech[0] : (w.partOfSpeech || 'その他'),
-            timestamp: w.tStartMs,
-            is_vocab: w.isVocab || false,
-            vocab_meaning: w.vocabMeaning || '',
-            vocab_level: w.vocabLevel || '',
-            vocab_prototype: w.dictionaryForm || '',
-            vocab_reading: w.vocabReading || '',
-            vocab_orig_text: w.surface,
-            is_grammar: w.isGrammar || false,
-            jlpt: w.vocabLevel || '',
-            need_annotation: !!(w.readingForm),
-        })),
-    }));
-}
+// 2. Subtitle File Parsing — moved to ./modules/subtitle-parser.js (C6 batch 1)
 
 // ============================================================
 // 2c. Line-level Word Tokenization (for SRT/VTT/ASS/LRC)
 //     Preserves original line breaks, only splits words within each line
-//     Includes: katakana→hiragana conversion, punctuation merging,
+//     Includes: katakana鈫抙iragana conversion, punctuation merging,
 //     and reading filtering (only show for kanji words, skip particles/symbols)
 // ============================================================
 
-// Katakana → Hiragana conversion
+// Katakana 鈫?Hiragana conversion
 function kataToHira(str) {
     if (!str) return '';
     return str.replace(/[\u30A1-\u30F6]/g, ch => {
@@ -398,13 +190,13 @@ function isKanaOrSymbol(str) {
 
 // Punctuation that should merge with previous word
 const PUNCTUATION_MERGE = new Set([
-    '、', '。', '，', '．', '！', '？', '…', '⋯', '｣', '）', '】', '」', '』',
+    '銆?, '銆?, '锛?, '锛?, '锛?, '锛?, '鈥?, '鈰?, '锝?, '锛?, '銆?, '銆?, '銆?,
     '!', '?', ',', '.', ';', ':', ')', ']', '}', '\u3001', '\u3002',
 ]);
 
 // Punctuation that should attach to next word as prefix
 const PUNCTUATION_PREFIX = new Set([
-    '｢', '（', '【', '「', '『', '(', '[', '{',
+    '锝?, '锛?, '銆?, '銆?, '銆?, '(', '[', '{',
 ]);
 
 // Helper: get POS tag (first level) from token, compatible with array or string format
@@ -436,7 +228,7 @@ function mergePunctuationTokens(tokens) {
         if (/^\s+$/.test(surface)) continue;
 
         // If this is a closing punctuation, merge with previous word
-        if (PUNCTUATION_MERGE.has(surface) || pos === '補助記号' || pos === '記号') {
+        if (PUNCTUATION_MERGE.has(surface) || pos === '瑁滃姪瑷樺彿' || pos === '瑷樺彿') {
             if (result.length > 0) {
                 const prev = result[result.length - 1];
                 prev.surface += surface;
@@ -444,7 +236,7 @@ function mergePunctuationTokens(tokens) {
                 prev.tStartMs = Math.min(prev.tStartMs, token.tStartMs);
                 // Clean dictionaryForm: strip trailing punctuation
                 if (prev.dictionaryForm) {
-                    prev.dictionaryForm = prev.dictionaryForm.replace(/[。、，．！？…⋯｣）】」』!?,.;:)\]}\u3001\u3002]+$/, '');
+                    prev.dictionaryForm = prev.dictionaryForm.replace(/[銆傘€侊紝锛庯紒锛熲€︹嫰锝ｏ級銆戙€嶃€??,.;:)\]}\u3001\u3002]+$/, '');
                 }
             } else {
                 result.push(token);
@@ -473,33 +265,33 @@ function mergePunctuationTokens(tokens) {
             const curPos = getPosTag(token);
             const curDetail = getPosDetail(token);
 
-            const prevIsKeiyoudoushiGokan = prevPos === '名詞' && (prevDetail === '形容動詞語幹' || prevDetail === 'ナイ形容詞語幹');
+            const prevIsKeiyoudoushiGokan = prevPos === '鍚嶈' && (prevDetail === '褰㈠鍕曡瑾炲构' || prevDetail === '銉娿偆褰㈠瑭炶獮骞?);
 
-            // Rule 1: 助動詞 after 動詞/形容詞/形容動詞 (or 形容動詞語幹) → merge
-            if (curPos === '助動詞' && (['動詞', '形容詞', '形容動詞'].includes(prevPos) || prevIsKeiyoudoushiGokan)) {
+            // Rule 1: 鍔╁嫊瑭?after 鍕曡/褰㈠瑭?褰㈠鍕曡 (or 褰㈠鍕曡瑾炲构) 鈫?merge
+            if (curPos === '鍔╁嫊瑭? && (['鍕曡', '褰㈠瑭?, '褰㈠鍕曡'].includes(prevPos) || prevIsKeiyoudoushiGokan)) {
                 prevToken.surface += surface;
                 prevToken.tStartMs = Math.min(prevToken.tStartMs, token.tStartMs);
                 continue;
             }
 
-            // Rule 3: 動詞 + て/で/ば (接続助詞) → merge
-            const isTeParticle = curPos === '助詞' && curDetail === '接続助詞' && ['て', 'で', 'ば'].includes(surface);
-            if (prevPos === '動詞' && isTeParticle) {
+            // Rule 3: 鍕曡 + 銇?銇?銇?(鎺ョ稓鍔╄) 鈫?merge
+            const isTeParticle = curPos === '鍔╄' && curDetail === '鎺ョ稓鍔╄' && ['銇?, '銇?, '銇?].includes(surface);
+            if (prevPos === '鍕曡' && isTeParticle) {
                 prevToken.surface += surface;
                 prevToken.tStartMs = Math.min(prevToken.tStartMs, token.tStartMs);
                 continue;
             }
 
-            // Rule 4: 接尾辞 after 名詞/接頭辞 → merge
-            const isSuffix = curPos === '接尾辞' || (curPos === '名詞' && curDetail === '接尾');
-            if (isSuffix && ['名詞', '接頭辞'].includes(prevPos)) {
+            // Rule 4: 鎺ュ熬杈?after 鍚嶈/鎺ラ牠杈?鈫?merge
+            const isSuffix = curPos === '鎺ュ熬杈? || (curPos === '鍚嶈' && curDetail === '鎺ュ熬');
+            if (isSuffix && ['鍚嶈', '鎺ラ牠杈?].includes(prevPos)) {
                 prevToken.surface += surface;
                 prevToken.tStartMs = Math.min(prevToken.tStartMs, token.tStartMs);
                 continue;
             }
 
-            // Rule 5: 助動詞 after 助動詞 → merge
-            if (curPos === '助動詞' && prevPos === '助動詞') {
+            // Rule 5: 鍔╁嫊瑭?after 鍔╁嫊瑭?鈫?merge
+            if (curPos === '鍔╁嫊瑭? && prevPos === '鍔╁嫊瑭?) {
                 prevToken.surface += surface;
                 prevToken.tStartMs = Math.min(prevToken.tStartMs, token.tStartMs);
                 continue;
@@ -612,33 +404,33 @@ async function tokenizeLineWordsWithDetails(text, lang, segmenter, tStartMs, dur
 
     return tokens;
 }
-const SKIP_POS_JA = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+const SKIP_POS_JA = new Set(['鍔╄', '瑁滃姪瑷樺彿', '瑷樺彿', '绌虹櫧', '鎺ュ熬杈?]);
 
 const SKIP_WORDS_JA = new Set([
-    'する', 'いる', 'ある', 'なる', 'できる', 'くる', 'いく', 'みる', 'いう',
-    'これ', 'それ', 'あれ', 'ここ', 'そこ', 'あそこ', 'こちら', 'そちら', 'あちら',
-    'この', 'その', 'あの', 'どの', 'こんな', 'そんな', 'あんな',
-    'わたし', '私', 'あなた', '彼', '彼女',
-    'もの', 'こと', 'ところ', 'とき', 'ひと', 'まえ', 'なか', 'うえ', 'した', 'そと', 'よこ',
-    'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ', 'とお',
-    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
-    '百', '千', '万',
-    '大きい', '小さい', '長い', '短い', '高い', '低い', '多い', '少ない', '新しい', '古い',
-    '良い', '悪い', '早い', '遅い', '近い', '遠い', '広い', '狭い', '厚い', '薄い',
-    '暑い', '寒い', '暖かい', '涼しい', '甘い', '辛い', '苦い', '酸っぱい', '美味しい',
-    '行く', '来る', '帰る', '見る', '聞く', '読む', '書く', '話す', '食べる', '飲む',
-    '買う', '売る', '作る', '使う', '持つ', '待つ', '立つ', '座る', '歩く', '走る',
-    '寝る', '起きる', '入る', '出る', '開ける', '閉める', '始まる', '終わる',
-    '思う', '知る', '教える', '学ぶ', '習う', '考える', '分かる', '忘れる',
-    '好き', '嫌い', '上手', '下手', '元気', '大丈夫', '綺麗',
-    '今日', '明日', '昨日', '毎日', '毎週', '毎月', '今年', '去年', '来年',
-    '朝', '昼', '夜', '午前', '午後',
-    '人', '日', '月', '年', '時', '分', '秒',
-    '大', '小', '上', '下', '中', '外', '前', '後', '左', '右',
-    '何', 'だれ', 'どこ', 'いつ', 'なぜ', 'どう',
-    'はい', 'いいえ', 'そうです', 'いい',
-    'ない', 'ある', 'いる', 'する', 'なる', 'できる',
-    'です', 'ます', 'でした', 'ました', 'ではない', 'ません',
+    '銇欍倠', '銇勩倠', '銇傘倠', '銇倠', '銇с亶銈?, '銇忋倠', '銇勩亸', '銇裤倠', '銇勩亞',
+    '銇撱倢', '銇濄倢', '銇傘倢', '銇撱亾', '銇濄亾', '銇傘仢銇?, '銇撱仭銈?, '銇濄仭銈?, '銇傘仭銈?,
+    '銇撱伄', '銇濄伄', '銇傘伄', '銇┿伄', '銇撱倱銇?, '銇濄倱銇?, '銇傘倱銇?,
+    '銈忋仧銇?, '绉?, '銇傘仾銇?, '褰?, '褰煎コ',
+    '銈傘伄', '銇撱仺', '銇ㄣ亾銈?, '銇ㄣ亶', '銇层仺', '銇俱亪', '銇亱', '銇嗐亪', '銇椼仧', '銇濄仺', '銈堛亾',
+    '銇层仺銇?, '銇点仧銇?, '銇裤仯銇?, '銈堛仯銇?, '銇勩仱銇?, '銈€銇ｃ仱', '銇仾銇?, '銈勩仯銇?, '銇撱亾銇仱', '銇ㄣ亰',
+    '涓€', '浜?, '涓?, '鍥?, '浜?, '鍏?, '涓?, '鍏?, '涔?, '鍗?,
+    '鐧?, '鍗?, '涓?,
+    '澶с亶銇?, '灏忋仌銇?, '闀枫亜', '鐭亜', '楂樸亜', '浣庛亜', '澶氥亜', '灏戙仾銇?, '鏂般仐銇?, '鍙ゃ亜',
+    '鑹亜', '鎮亜', '鏃┿亜', '閬呫亜', '杩戙亜', '閬犮亜', '搴冦亜', '鐙亜', '鍘氥亜', '钖勩亜',
+    '鏆戙亜', '瀵掋亜', '鏆栥亱銇?, '娑笺仐銇?, '鐢樸亜', '杈涖亜', '鑻︺亜', '閰搞仯銇便亜', '缇庡懗銇椼亜',
+    '琛屻亸', '鏉ャ倠', '甯般倠', '瑕嬨倠', '鑱炪亸', '瑾個', '鏇搞亸', '瑭便仚', '椋熴伖銈?, '椋层個',
+    '璨枫亞', '澹层倠', '浣溿倠', '浣裤亞', '鎸併仱', '寰呫仱', '绔嬨仱', '搴с倠', '姝┿亸', '璧般倠',
+    '瀵濄倠', '璧枫亶銈?, '鍏ャ倠', '鍑恒倠', '闁嬨亼銈?, '闁夈倎銈?, '濮嬨伨銈?, '绲傘倧銈?,
+    '鎬濄亞', '鐭ャ倠', '鏁欍亪銈?, '瀛︺伓', '缈掋亞', '鑰冦亪銈?, '鍒嗐亱銈?, '蹇樸倢銈?,
+    '濂姐亶', '瀚屻亜', '涓婃墜', '涓嬫墜', '鍏冩皸', '澶т笀澶?, '缍洪簵',
+    '浠婃棩', '鏄庢棩', '鏄ㄦ棩', '姣庢棩', '姣庨€?, '姣庢湀', '浠婂勾', '鍘诲勾', '鏉ュ勾',
+    '鏈?, '鏄?, '澶?, '鍗堝墠', '鍗堝緦',
+    '浜?, '鏃?, '鏈?, '骞?, '鏅?, '鍒?, '绉?,
+    '澶?, '灏?, '涓?, '涓?, '涓?, '澶?, '鍓?, '寰?, '宸?, '鍙?,
+    '浣?, '銇犮倢', '銇┿亾', '銇勩仱', '銇仠', '銇┿亞',
+    '銇亜', '銇勩亜銇?, '銇濄亞銇с仚', '銇勩亜',
+    '銇亜', '銇傘倠', '銇勩倠', '銇欍倠', '銇倠', '銇с亶銈?,
+    '銇с仚', '銇俱仚', '銇с仐銇?, '銇俱仐銇?, '銇с伅銇亜', '銇俱仜銈?,
 ]);
 
 async function annotateVocab(lines) {
@@ -648,7 +440,7 @@ async function annotateVocab(lines) {
         });
     });
 
-    const PUNCT_RE = /[。、，．！？…⋯｣）】」』!?,.;:)\]}\u3001\u3002「『｢（【(\[{]+/g;
+    const PUNCT_RE = /[銆傘€侊紝锛庯紒锛熲€︹嫰锝ｏ級銆戙€嶃€??,.;:)\]}\u3001\u3002銆屻€庯舰锛堛€?\[{]+/g;
 
     const enabledLevels = new Set();
     if (levelSettings.levelN5 !== false) enabledLevels.add('N5');
@@ -731,7 +523,7 @@ window.fetch = async function(url, options = {}) {
                 let segmentedData;
                 try {
                     if (detectedLang === 'ja') {
-                        // 方案A: kuromoji优先（提供词性/原形/读音），无kuromoji时回退BudouX
+                        // 鏂规A: kuromoji浼樺厛锛堟彁渚涜瘝鎬?鍘熷舰/璇婚煶锛夛紝鏃爇uromoji鏃跺洖閫€BudouX
                         let kuromojiReady = false;
                         try {
                             const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
@@ -792,7 +584,7 @@ window.fetch = async function(url, options = {}) {
                 lines = convertLinesToSubtitlesData(segmentedData);
             } else {
                 // SRT/VTT/ASS/LRC: already has proper line breaks and timing
-                // Do NOT re-segment into lines — only tokenize words within each line
+                // Do NOT re-segment into lines 鈥?only tokenize words within each line
                 let simpleParsed;
                 if (format === 'srt') simpleParsed = parseSrt(content);
                 else if (format === 'vtt') simpleParsed = parseVtt(content);
@@ -947,14 +739,14 @@ import { toggleDrawer, switchTab, setRepeatFromToolbar, clearAllHighlights, upda
 import { applySearchFilter, generateOutline, updateMediaUrlDisplay, syncPiPBodyClasses, toggleChapterFilterMode, toggleChapterFilter, initSearchOutline } from './modules/search-outline.js';
 import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent, initCCOverlay } from './modules/cc-overlay.js';
 import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullscreen.js';
+import { parseSrt, parseVtt, parseAss, parseAssTime, parseLrc, parseChapterContent, parseLrcStyleContent, applyTranslationContent, applyRubyContent, applySpeakerContent, applyVocabContent, detectLanguageFromText, convertLinesToSubtitlesData, escapeHtml, detectSubtitleFormat, getFormat } from './modules/subtitle-parser.js';
 
-// shared/study-list.js 兼容挂载（study-list.js 通过 window 访问这些接口）
-window.escapeRegExp = escapeRegExp;
+// shared/study-list.js 鍏煎鎸傝浇锛坰tudy-list.js 閫氳繃 window 璁块棶杩欎簺鎺ュ彛锛?window.escapeRegExp = escapeRegExp;
 window.applySearchFilter = applySearchFilter;
 window.scrollToCard = scrollToCard;
 Object.defineProperty(window, 'mediaEngine', { get: () => mediaEngine, configurable: true });
 
-// 应用初始化（所有模块已求值完毕，DOM 已就绪）
+// 搴旂敤鍒濆鍖栵紙鎵€鏈夋ā鍧楀凡姹傚€煎畬姣曪紝DOM 宸插氨缁級
 const playbackPort = createMediaEngineAdapter(mediaEngine);
 initSubtitleRender({ playbackPort, initPiPSettingsFn: initPiPSettings });
 initApp({ playbackPort });
@@ -1068,7 +860,7 @@ function openOpenListBrowser(mode = 'media') {
     const existing = document.getElementById('openlist-browser-modal');
     if (existing) existing.remove();
 
-    const modeLabel = mode === 'media' ? '媒体文件' : '字幕文件';
+    const modeLabel = mode === 'media' ? '濯掍綋鏂囦欢' : '瀛楀箷鏂囦欢';
     const overlay = document.createElement('div');
     overlay.id = 'openlist-browser-modal';
     overlay.className = 'openlist-modal-overlay';
@@ -1132,7 +924,7 @@ async function openListNavigate(path) {
         }
 
         if (items.length === 0) {
-            listEl.innerHTML = `<div style="text-align:center;color:#6b7280;padding:40px 0;">此目录为�?/div>`;
+            listEl.innerHTML = `<div style="text-align:center;color:#6b7280;padding:40px 0;">姝ょ洰褰曚负锟?/div>`;
             return;
         }
 
@@ -1152,7 +944,7 @@ async function openListNavigate(path) {
 
             const el = document.createElement('div');
             el.className = 'openlist-file-item';
-            const icon = item.is_dir ? '📁' : (isMediaFile(item.name) ? '🎬' : (isSubtitleFile(item.name) ? '📄' : '📎'));
+            const icon = item.is_dir ? '馃搧' : (isMediaFile(item.name) ? '馃幀' : (isSubtitleFile(item.name) ? '馃搫' : '馃搸'));
             const sizeStr = item.size ? formatFileSize(item.size) : '';
             el.innerHTML = `
                 <span class="openlist-file-icon">${icon}</span>
@@ -1186,7 +978,7 @@ async function openListNavigate(path) {
             listEl.appendChild(el);
         }
     } catch (e) {
-        listEl.innerHTML = `<div class="openlist-error">加载失败: ${e.message}<br><small>请确�?OpenList 正在运行且设置中已连�?/small></div>`;
+        listEl.innerHTML = `<div class="openlist-error">鍔犺浇澶辫触: ${e.message}<br><small>璇风‘锟?OpenList 姝ｅ湪杩愯涓旇缃腑宸茶繛锟?/small></div>`;
     }
 }
 
@@ -1197,12 +989,12 @@ function updateOpenListSelectionInfo() {
         const mediaCount = _openListSelectedFiles.filter(f => isMediaFile(f.name)).length;
         const subCount = _openListSelectedFiles.filter(f => isSubtitleFile(f.name)).length;
         const parts = [];
-        if (mediaCount > 0) parts.push(`${mediaCount} 个媒体`);
-        if (subCount > 0) parts.push(`${subCount} 个字幕`);
-        info.textContent = `已选择: ${parts.join(' + ')} (Ctrl+点击多选)`;
+        if (mediaCount > 0) parts.push(`${mediaCount} 涓獟浣揱);
+        if (subCount > 0) parts.push(`${subCount} 涓瓧骞昤);
+        info.textContent = `宸查€夋嫨: ${parts.join(' + ')} (Ctrl+鐐瑰嚮澶氶€?`;
         loadBtn.disabled = false;
     } else {
-        info.textContent = '点击选择文件 (Ctrl+点击多选)';
+        info.textContent = '鐐瑰嚮閫夋嫨鏂囦欢 (Ctrl+鐐瑰嚮澶氶€?';
         loadBtn.disabled = true;
     }
 }
@@ -1211,7 +1003,7 @@ async function loadOpenListSelectedFiles() {
     if (_openListSelectedFiles.length === 0) return;
 
     const loadBtn = document.getElementById('openlist-load-btn');
-    if (loadBtn) { loadBtn.disabled = true; loadBtn.textContent = '选择中...'; }
+    if (loadBtn) { loadBtn.disabled = true; loadBtn.textContent = '閫夋嫨涓?..'; }
 
     try {
         // Store selected files in state variables based on mode
@@ -1247,9 +1039,9 @@ async function loadOpenListSelectedFiles() {
 
     } catch (e) {
         console.error('[Player] OpenList selection error:', e);
-        alert('选择失败: ' + e.message);
+        alert('閫夋嫨澶辫触: ' + e.message);
     } finally {
-        if (loadBtn) { loadBtn.disabled = false; loadBtn.textContent = '选择'; }
+        if (loadBtn) { loadBtn.disabled = false; loadBtn.textContent = '閫夋嫨'; }
     }
 }
 
@@ -1325,7 +1117,7 @@ async function loadFilesFromUrlParams() {
                     } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
                     loadMediaWithLearning(objectUrl, file.name, file, sourceInfo, false);
                 }
-                // 更新 #media-title 为文件名（去扩展名）
+                // 鏇存柊 #media-title 涓烘枃浠跺悕锛堝幓鎵╁睍鍚嶏級
                 const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = file.name.replace(/\.[^/.]+$/, '');
             } else if (fileInfo.type === 'subtitle') {
@@ -1352,7 +1144,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const { mediaUrl, mediaType, fileName, sourceInfo, seekTo } = message.data;
         if (mediaUrl && mediaEngine) {
             loadMediaWithLearning(mediaUrl, fileName || 'Media', null, sourceInfo, false, seekTo);
-            // 更新 #media-title
+            // 鏇存柊 #media-title
             if (fileName) {
                 const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = fileName.replace(/\.[^/.]+$/, '');
@@ -1369,7 +1161,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 const rec = await LearningDB.getRecord(source_id);
                 const pairing = await LearningDB.getPairing(source_id);
                 if (!pairing) {
-                    sendResponse({ error: '配对不存在' });
+                    sendResponse({ error: '閰嶅涓嶅瓨鍦? });
                     return;
                 }
                 const seekTo = rec?.position || 0;
@@ -1384,7 +1176,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                 if (videoRef.type === 'openlist_path') {
                     if (typeof window.restoreOpenlistPairing !== 'function') {
-                        sendResponse({ error: 'OpenList 恢复函数未加载' });
+                        sendResponse({ error: 'OpenList 鎭㈠鍑芥暟鏈姞杞? });
                         return;
                     }
                     const ok = await window.restoreOpenlistPairing(pairing, seekTo);
@@ -1429,7 +1221,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                             if (perm !== 'granted') {
                                 const reqPerm = await handle.requestPermission({ mode: 'read' });
                                 if (reqPerm !== 'granted') {
-                                    alert('已拒绝文件访问授权。请点击"加载"按钮重新选择本地文件。');
+                                    alert('宸叉嫆缁濇枃浠惰闂巿鏉冦€傝鐐瑰嚮"鍔犺浇"鎸夐挳閲嶆柊閫夋嫨鏈湴鏂囦欢銆?);
                                     sendResponse({ success: false });
                                     return;
                                 }
@@ -1460,12 +1252,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     }
                     // Fallback: prompt user to re-select file
                     // loadMediaWithLearning will auto-restore position by matching source_id
-                    alert('请点击"加载"按钮重新选择本地文件，系统会自动恢复到上次播放位置');
+                    alert('璇风偣鍑?鍔犺浇"鎸夐挳閲嶆柊閫夋嫨鏈湴鏂囦欢锛岀郴缁熶細鑷姩鎭㈠鍒颁笂娆℃挱鏀句綅缃?);
                     sendResponse({ success: true });
                     return;
                 }
 
-                sendResponse({ error: '不支持的视频引用类型: ' + videoRef.type });
+                sendResponse({ error: '涓嶆敮鎸佺殑瑙嗛寮曠敤绫诲瀷: ' + videoRef.type });
             } catch (e) {
                 console.error('[Player] LOAD_RESTORE failed:', e);
                 sendResponse({ error: e.message });
@@ -1476,7 +1268,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'LOAD_SUBTITLE') {
         if (message.data && loadSubtitlesFromAPI) {
             const data = message.data;
-            // 兼容 startTime 和 timestamp 两种属性名
+            // 鍏煎 startTime 鍜?timestamp 涓ょ灞炴€у悕
             if (Array.isArray(data) && data.length > 0 && (data[0].startTime !== undefined || data[0].timestamp !== undefined)) {
                 const text = data.map(d => d.text).join('\n');
                 loadSubtitlesFromAPI(text, 'srt', 'auto', {});
@@ -1604,7 +1396,7 @@ function setupWelcomeScreen() {
     document.getElementById('media-url-confirm')?.addEventListener('click', () => {
         _mediaUrlValue = document.getElementById('media-url-input')?.value?.trim() || '';
         const statusEl = document.getElementById('media-url-status');
-        if (statusEl) statusEl.textContent = _mediaUrlValue ? '✓' : '';
+        if (statusEl) statusEl.textContent = _mediaUrlValue ? '鉁? : '';
         document.getElementById('overlay-media-url').style.display = 'none';
     });
 
@@ -1612,7 +1404,7 @@ function setupWelcomeScreen() {
     document.getElementById('sub-paste-confirm')?.addEventListener('click', () => {
         _pastedSubContent = document.getElementById('subtitle-input')?.value?.trim() || '';
         const statusEl = document.getElementById('sub-paste-status');
-        if (statusEl) statusEl.textContent = _pastedSubContent ? '✓' : '';
+        if (statusEl) statusEl.textContent = _pastedSubContent ? '鉁? : '';
         document.getElementById('overlay-sub-paste').style.display = 'none';
     });
 
@@ -1623,7 +1415,7 @@ function setupWelcomeScreen() {
             const hint = document.getElementById('paste-format-hint');
             if (hint) {
                 const fmt = detectSubtitleFormat(subTextarea.value);
-                hint.textContent = fmt ? `检测到格式: ${fmt.toUpperCase()}` : '';
+                hint.textContent = fmt ? `妫€娴嬪埌鏍煎紡: ${fmt.toUpperCase()}` : '';
             }
         });
     }
@@ -1647,7 +1439,7 @@ function setupWelcomeScreen() {
                     nameEl.textContent = input.files[0].name;
                     nameEl.classList.add('has-file');
                 } else {
-                    nameEl.textContent = inputId === 'file-lrc' || inputId === 'file-media' ? '未选择' : '';
+                    nameEl.textContent = inputId === 'file-lrc' || inputId === 'file-media' ? '鏈€夋嫨' : '';
                     nameEl.classList.remove('has-file');
                 }
             });
@@ -1663,18 +1455,14 @@ function setupWelcomeScreen() {
 // ============================================================
 let _currentMusicSource = 'netease';
 let _isSearchingMusic = false;
-let _searchAbortController = null; // 用于取消正在进行的搜索
-let _pendingCrossLyricSong = null; // 拼拼乐: 网易云缺逐字时暂存歌曲信息
-let _crossLyricCandidates = { qq: [], kugou: [] }; // 跨平台搜索结果缓存
-
+let _searchAbortController = null; // 鐢ㄤ簬鍙栨秷姝ｅ湪杩涜鐨勬悳绱?let _pendingCrossLyricSong = null; // 鎷兼嫾涔? 缃戞槗浜戠己閫愬瓧鏃舵殏瀛樻瓕鏇蹭俊鎭?let _crossLyricCandidates = { qq: [], kugou: [] }; // 璺ㄥ钩鍙版悳绱㈢粨鏋滅紦瀛?
 function initMusicPlatformSearch() {
     const searchInput = document.getElementById('music-search-input');
     const searchBtn = document.getElementById('music-search-btn');
     const resultsContainer = document.getElementById('music-search-results');
     const sourceTabs = document.querySelectorAll('.music-source-tab');
 
-    // Source tab switching — 取消正在进行的搜索
-    sourceTabs.forEach(tab => {
+    // Source tab switching 鈥?鍙栨秷姝ｅ湪杩涜鐨勬悳绱?    sourceTabs.forEach(tab => {
         tab.addEventListener('click', () => {
             if (_searchAbortController) {
                 _searchAbortController.abort();
@@ -1684,7 +1472,7 @@ function initMusicPlatformSearch() {
             sourceTabs.forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
             _currentMusicSource = tab.dataset.source;
-            resultsContainer.innerHTML = '<div class="music-search-placeholder">输入关键词搜索歌曲</div>';
+            resultsContainer.innerHTML = '<div class="music-search-placeholder">杈撳叆鍏抽敭璇嶆悳绱㈡瓕鏇?/div>';
         });
     });
 
@@ -1709,11 +1497,11 @@ async function performMusicSearch() {
     if (_isSearchingMusic) return;
     _isSearchingMusic = true;
 
-    // 创建新的 AbortController
+    // 鍒涘缓鏂扮殑 AbortController
     _searchAbortController = new AbortController();
     const signal = _searchAbortController.signal;
 
-    resultsContainer.innerHTML = '<div class="music-search-loading">搜索中...</div>';
+    resultsContainer.innerHTML = '<div class="music-search-loading">鎼滅储涓?..</div>';
 
     try {
         let songs = [];
@@ -1730,7 +1518,7 @@ async function performMusicSearch() {
         if (signal.aborted) return;
 
         if (songs.length === 0) {
-            resultsContainer.innerHTML = '<div class="music-search-empty">未找到相关歌曲</div>';
+            resultsContainer.innerHTML = '<div class="music-search-empty">鏈壘鍒扮浉鍏虫瓕鏇?/div>';
             return;
         }
 
@@ -1738,7 +1526,7 @@ async function performMusicSearch() {
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) return;
         console.error('Music search error:', error);
-        resultsContainer.innerHTML = `<div class="music-search-error">搜索失败: ${error.message}</div>`;
+        resultsContainer.innerHTML = `<div class="music-search-error">鎼滅储澶辫触: ${error.message}</div>`;
     } finally {
         if (_searchAbortController === signal) {
             _searchAbortController = null;
@@ -1761,7 +1549,7 @@ function renderMusicSearchResults(songs) {
                 <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
                 <div class="music-search-item-album">${escapeHtml(song.album)}</div>
             </div>
-            <button class="music-search-item-btn" data-action="load-song">加载</button>
+            <button class="music-search-item-btn" data-action="load-song">鍔犺浇</button>
         </div>
     `}).join('');
 
@@ -1776,7 +1564,7 @@ function renderMusicSearchResults(songs) {
 async function loadMusicSong(song) {
     const loadBtn = document.querySelector(`[data-song-id="${song.id}"] .music-search-item-btn`);
     if (loadBtn) {
-        loadBtn.textContent = '加载中...';
+        loadBtn.textContent = '鍔犺浇涓?..';
         loadBtn.disabled = true;
     }
 
@@ -1820,7 +1608,7 @@ async function loadMusicSong(song) {
             // Get lyric from QQ Music
             lyricData = await QQMusicAPI.getLyric(song.id, song.mid);
 
-            // Try to get audio URL using mid (独立 try-catch)
+            // Try to get audio URL using mid (鐙珛 try-catch)
             try {
                 if (song.mid) {
                     audioUrl = await QQMusicAPI.getSongUrl(song.mid);
@@ -1849,7 +1637,7 @@ async function loadMusicSong(song) {
             // Get lyric from Kugou Music
             lyricData = await KugouAPI.getLyric(song.hash || song.id, song.duration);
 
-            // Get audio URL (独立 try-catch，播放链接失败不阻止歌词加载)
+            // Get audio URL (鐙珛 try-catch锛屾挱鏀鹃摼鎺ュけ璐ヤ笉闃绘姝岃瘝鍔犺浇)
             try {
                 audioUrl = await KugouAPI.getSongUrl(song.hash || song.id, song.extra?.album_id);
             } catch (e) {
@@ -1900,7 +1688,7 @@ async function loadMusicSong(song) {
 
         // Update status
         const statusEl = document.getElementById('sub-music-status');
-        if (statusEl) statusEl.textContent = '✓';
+        if (statusEl) statusEl.textContent = '鉁?;
 
         // Close overlay
         document.getElementById('overlay-music-search').style.display = 'none';
@@ -1923,7 +1711,7 @@ async function loadMusicSong(song) {
             }
             await loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
 
-            // 拼拼乐: 网易云缺逐字时，LRC 渲染完成后提示从其他平台获取逐字歌词
+            // 鎷兼嫾涔? 缃戞槗浜戠己閫愬瓧鏃讹紝LRC 娓叉煋瀹屾垚鍚庢彁绀轰粠鍏朵粬骞冲彴鑾峰彇閫愬瓧姝岃瘝
             if (_pendingCrossLyricSong) {
                 const pendingSong = _pendingCrossLyricSong;
                 _pendingCrossLyricSong = null;
@@ -1933,10 +1721,10 @@ async function loadMusicSong(song) {
 
     } catch (error) {
         console.error('Failed to load music song:', error);
-        alert(`加载失败: ${error.message}`);
+        alert(`鍔犺浇澶辫触: ${error.message}`);
     } finally {
         if (loadBtn) {
-            loadBtn.textContent = '加载';
+            loadBtn.textContent = '鍔犺浇';
             loadBtn.disabled = false;
         }
     }
@@ -1944,7 +1732,7 @@ async function loadMusicSong(song) {
 
 /**
  * Apply verbatim (word-level timestamp) lyrics to the player.
- * Extracted from loadMusicSong so the cross-lyric flow (拼拼乐) can reuse it.
+ * Extracted from loadMusicSong so the cross-lyric flow (鎷兼嫾涔? can reuse it.
  * @param {Array} verbatimLines - parsed verbatim lines (YRC/QRC/KRC)
  * @param {string} translation - optional translation text
  */
@@ -2006,14 +1794,12 @@ async function applyVerbatimLines(verbatimLines, translation) {
 }
 
 // ============================================================
-// 11d. 拼拼乐: 跨平台逐字歌词获取
-// 场景: 网易云能播付费音频但常缺逐字(YRC) → 从 QQ/酷狗获取 QRC/KRC 替换
-// 第一步: 不做时间轴对齐，直接用对方平台的逐字时间戳
-// ============================================================
+// 11d. 鎷兼嫾涔? 璺ㄥ钩鍙伴€愬瓧姝岃瘝鑾峰彇
+// 鍦烘櫙: 缃戞槗浜戣兘鎾粯璐归煶棰戜絾甯哥己閫愬瓧(YRC) 鈫?浠?QQ/閰风嫍鑾峰彇 QRC/KRC 鏇挎崲
+// 绗竴姝? 涓嶅仛鏃堕棿杞村榻愶紝鐩存帴鐢ㄥ鏂瑰钩鍙扮殑閫愬瓧鏃堕棿鎴?// ============================================================
 
 /**
- * 打开跨平台逐字歌词弹窗并自动搜索
- * @param {Object} netEaseSong - 网易云歌曲对象 (含 name/artists)
+ * 鎵撳紑璺ㄥ钩鍙伴€愬瓧姝岃瘝寮圭獥骞惰嚜鍔ㄦ悳绱? * @param {Object} netEaseSong - 缃戞槗浜戞瓕鏇插璞?(鍚?name/artists)
  */
 async function openCrossLyricOverlay(netEaseSong) {
     const overlay = document.getElementById('overlay-cross-lyric');
@@ -2028,13 +1814,13 @@ async function openCrossLyricOverlay(netEaseSong) {
 }
 
 /**
- * 并行搜索 QQ 音乐和酷狗，缓存结果
+ * 骞惰鎼滅储 QQ 闊充箰鍜岄叿鐙楋紝缂撳瓨缁撴灉
  */
 async function performCrossLyricSearch(keyword) {
     const resultsEl = document.getElementById('cross-lyric-results');
     if (!resultsEl) return;
 
-    resultsEl.innerHTML = '<div class="music-search-placeholder">正在搜索 QQ 音乐和酷狗...</div>';
+    resultsEl.innerHTML = '<div class="music-search-placeholder">姝ｅ湪鎼滅储 QQ 闊充箰鍜岄叿鐙?..</div>';
 
     try {
         const [qqResults, kugouResults] = await Promise.all([
@@ -2056,13 +1842,12 @@ async function performCrossLyricSearch(keyword) {
         renderCrossLyricResults(_crossLyricCandidates);
     } catch (e) {
         console.error('[CrossLyric] search failed:', e);
-        resultsEl.innerHTML = '<div class="music-search-placeholder">搜索失败，请重试</div>';
+        resultsEl.innerHTML = '<div class="music-search-placeholder">鎼滅储澶辫触锛岃閲嶈瘯</div>';
     }
 }
 
 /**
- * 渲染跨平台逐字歌词候选结果
- */
+ * 娓叉煋璺ㄥ钩鍙伴€愬瓧姝岃瘝鍊欓€夌粨鏋? */
 function renderCrossLyricResults(candidates) {
     const resultsEl = document.getElementById('cross-lyric-results');
     if (!resultsEl) return;
@@ -2073,7 +1858,7 @@ function renderCrossLyricResults(candidates) {
     const renderSection = (label, color, songs, sourceKey) => {
         if (!songs || songs.length === 0) {
             return `<div class="cross-lyric-section">
-                <div class="cross-lyric-section-header" style="color:${color}">${label}（无匹配）</div>
+                <div class="cross-lyric-section-header" style="color:${color}">${label}锛堟棤鍖归厤锛?/div>
             </div>`;
         }
         const items = songs.map(song => `
@@ -2084,7 +1869,7 @@ function renderCrossLyricResults(candidates) {
                     <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
                     <div class="music-search-item-album">${escapeHtml(song.album)}</div>
                 </div>
-                <button class="music-search-item-btn" data-action="use-cross-lyric">用此逐字</button>
+                <button class="music-search-item-btn" data-action="use-cross-lyric">鐢ㄦ閫愬瓧</button>
             </div>
         `).join('');
         return `<div class="cross-lyric-section">
@@ -2094,11 +1879,11 @@ function renderCrossLyricResults(candidates) {
     };
 
     const html =
-        renderSection('QQ音乐', '#4dd0e1', candidates.qq, 'qq') +
-        renderSection('酷狗音乐', '#ffb347', candidates.kugou, 'kugou');
+        renderSection('QQ闊充箰', '#4dd0e1', candidates.qq, 'qq') +
+        renderSection('閰风嫍闊充箰', '#ffb347', candidates.kugou, 'kugou');
     resultsEl.innerHTML = html;
 
-    // 绑定"用此逐字"按钮
+    // 缁戝畾"鐢ㄦ閫愬瓧"鎸夐挳
     resultsEl.querySelectorAll('[data-action="use-cross-lyric"]').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             const item = e.target.closest('.music-search-item');
@@ -2108,20 +1893,20 @@ function renderCrossLyricResults(candidates) {
             const song = _crossLyricCandidates[sourceKey].find(s => String(s.id) === songId);
             if (!song) return;
 
-            btn.textContent = '获取中...';
+            btn.textContent = '鑾峰彇涓?..';
             btn.disabled = true;
             try {
                 const ok = await applyCrossVerbatim(song);
                 if (ok) {
                     document.getElementById('overlay-cross-lyric').style.display = 'none';
                 } else {
-                    alert('未能获取该歌曲的逐字歌词');
+                    alert('鏈兘鑾峰彇璇ユ瓕鏇茬殑閫愬瓧姝岃瘝');
                 }
             } catch (err) {
                 console.error('[CrossLyric] apply failed:', err);
-                alert(`获取失败: ${err.message}`);
+                alert(`鑾峰彇澶辫触: ${err.message}`);
             } finally {
-                btn.textContent = '用此逐字';
+                btn.textContent = '鐢ㄦ閫愬瓧';
                 btn.disabled = false;
             }
         });
@@ -2129,9 +1914,8 @@ function renderCrossLyricResults(candidates) {
 }
 
 /**
- * 获取指定平台歌曲的逐字歌词并应用到播放器
- * @param {Object} song - 跨平台歌曲对象 (source: 'qq'|'kugou')
- * @returns {Promise<boolean>} 是否成功
+ * 鑾峰彇鎸囧畾骞冲彴姝屾洸鐨勯€愬瓧姝岃瘝骞跺簲鐢ㄥ埌鎾斁鍣? * @param {Object} song - 璺ㄥ钩鍙版瓕鏇插璞?(source: 'qq'|'kugou')
+ * @returns {Promise<boolean>} 鏄惁鎴愬姛
  */
 async function applyCrossVerbatim(song) {
     let crossVerbatim = null;
@@ -2317,43 +2101,9 @@ function mapVerbatimWords(text, verbatimWords, lineStartMs) {
     });
 }
 
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml — moved to ./modules/subtitle-parser.js
 
-// ============================================================
-// 11c. Subtitle Format Auto-Detection
-// ============================================================
-function detectSubtitleFormat(text) {
-    if (!text || !text.trim()) return null;
-    const t = text.trim();
-
-    // JSON3: starts with { and contains "events" or "segs"
-    if (t.startsWith('{') && (t.includes('"events"') || t.includes('"segs"'))) return 'json3';
-
-    // ASS: starts with [Script Info]
-    if (t.startsWith('[Script Info]') || t.startsWith('Title:')) return 'ass';
-
-    // VTT: starts with WEBVTT
-    if (t.startsWith('WEBVTT')) return 'vtt';
-
-    // SRT: starts with a number line followed by timestamp line
-    // e.g. "1\n00:00:01,000 --> 00:00:04,000"
-    if (/^\d+\s*\n\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(t)) return 'srt';
-
-    // LRC: contains [mm:ss.xx] timestamps
-    if (/^\[.{1,10}\]/.test(t) && /\[\d{1,2}:\d{2}/.test(t)) return 'lrc';
-
-    // Fallback heuristics
-    if (t.includes('-->')) return 'srt';  // has SRT-style timestamps
-    if (/\[\d{1,2}:\d{2}/.test(t)) return 'lrc';  // has LRC-style timestamps
-    if (t.includes('Dialogue:')) return 'ass';  // ASS dialogue line
-
-    return 'lrc';  // default fallback
-}
+// detectSubtitleFormat — moved to ./modules/subtitle-parser.js
 
 // ============================================================
 // 11c. Drag & Drop
@@ -2435,7 +2185,7 @@ function setupLoadButton() {
     if (!loadBtn) return;
 
     loadBtn.addEventListener('click', async () => {
-        loadBtn.textContent = '加载中...';
+        loadBtn.textContent = '鍔犺浇涓?..';
         loadBtn.disabled = true;
 
         try {
@@ -2458,8 +2208,7 @@ function setupLoadButton() {
                     } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
                     loadMediaWithLearning(mediaUrl, fileMedia.name, fileMedia, sourceInfo, false);
                 }
-                // 更新 #media-title 为文件名（去扩展名），供收藏时使用
-                const titleEl = document.getElementById('media-title');
+                // 鏇存柊 #media-title 涓烘枃浠跺悕锛堝幓鎵╁睍鍚嶏級锛屼緵鏀惰棌鏃朵娇鐢?                const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = fileMedia.name.replace(/\.[^/.]+$/, '');
             } else if (_cloudMediaFile) {
                 if (!_openListClient) await initOpenListClient();
@@ -2512,7 +2261,7 @@ function setupLoadButton() {
                 if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be') ||
                     lowerUrl.includes('bilibili.com') || lowerUrl.includes('b23.tv')) {
                     chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _mediaUrlValue });
-                    loadBtn.textContent = '加载';
+                    loadBtn.textContent = '鍔犺浇';
                     loadBtn.disabled = false;
                     return;
                 }
@@ -2616,10 +2365,10 @@ function setupLoadButton() {
                 if (welcomeScreen) welcomeScreen.style.display = 'none';
             }
         } catch (e) {
-            alert('加载失败: ' + e.message);
+            alert('鍔犺浇澶辫触: ' + e.message);
             console.error(e);
         } finally {
-            loadBtn.textContent = '加载';
+            loadBtn.textContent = '鍔犺浇';
             loadBtn.disabled = false;
         }
     });
@@ -2685,10 +2434,7 @@ async function setupLocalFilePickerWithHandle() {
     });
 }
 
-function getFormat(filename) {
-    const ext = filename.split('.').pop().toLowerCase();
-    return { srt: 'srt', vtt: 'vtt', ass: 'ass', lrc: 'lrc', json3: 'json3', json: 'json3' }[ext] || 'srt';
-}
+// getFormat — moved to ./modules/subtitle-parser.js
 
 // ============================================================
 // Popup Menu Management for player.html
@@ -2988,7 +2734,7 @@ async function initYouTubeMode() {
 
         // Replace mediaEngine with YouTube engine via setter (ESM live binding)
         setMediaEngine(ytMediaEngine);
-        // 标记 YouTube 模式，供 _detectMediaTypeForTooltip 识别
+        // 鏍囪 YouTube 妯″紡锛屼緵 _detectMediaTypeForTooltip 璇嗗埆
         document.body.classList.add('youtube-mode');
 
         // Apply migrated subtitle data
@@ -3018,7 +2764,7 @@ async function initYouTubeMode() {
         // Start time polling for YouTube
         setupYouTubeTimePolling(ytMediaEngine);
 
-        // YouTube 写 pairing（不写 position，YouTube 原生"继续观看"已处理）
+        // YouTube 鍐?pairing锛堜笉鍐?position锛孻ouTube 鍘熺敓"缁х画瑙傜湅"宸插鐞嗭級
         try {
             const videoId = migratedState.videoId;
             if (videoId) {
@@ -3124,7 +2870,7 @@ function setupYouTubeTimePolling(ytEngine) {
             const isPaused = ytEngine.isPaused();
             const icon = playPauseBtn.querySelector('.btn-icon');
             if (icon) {
-                icon.textContent = isPaused ? '▶' : '⏸';
+                icon.textContent = isPaused ? '鈻? : '鈴?;
             }
         }
     }
@@ -3240,7 +2986,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.close();
             } catch (e) {
                 console.error('[Player] Failed to move to sidebar:', e);
-                alert('无法打开侧边栏，请手动打开侧边栏后刷新');
+                alert('鏃犳硶鎵撳紑渚ц竟鏍忥紝璇锋墜鍔ㄦ墦寮€渚ц竟鏍忓悗鍒锋柊');
             }
         });
     }

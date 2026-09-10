@@ -3,6 +3,7 @@ import { synthesizeEdgeTTS, getVoiceForLang, EdgeTTSError } from './modules/edge
 import { translateWithGLM, explainWordWithGLM } from './modules/glm-translate.js';
 import { streamDictLookup } from './modules/readfrog-ai-client.js';
 import { callThirdPartyDictAPI, PRESET_GLM } from './modules/third-party-ai-client.js';
+import { _isAllowedBilibiliDomain } from './modules/bilibili-domain-allowlist.js';
 
 console.log('[BG] streamDictLookup loaded:', typeof streamDictLookup);
 
@@ -12,6 +13,7 @@ console.log('[BG] background.js loaded, message handlers registered');
 // Remote Source Bridge - 哔哩哔哩字幕 webRequest 监听
 // ============================================================
 const biliSubtitleUrls = new Map();
+
 
 if (chrome.webRequest) {
   chrome.webRequest.onBeforeRequest.addListener(
@@ -1170,11 +1172,65 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     // ============================================================
+    // Overlay 中转：overlay → BG → chrome.tabs.sendMessage → content-bridge
+    // 走和 sidepanel 完全一样的路径
+    // ============================================================
+    if (message.type === 'OVERLAY_GET_CAPTION_TRACKS') {
+        const tabId = sender.tab?.id;
+        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
+        chrome.tabs.sendMessage(tabId, { type: 'GET_CAPTION_TRACKS' })
+            .then(result => sendResponse(result))
+            .catch(err => sendResponse({ error: err.message }));
+        return true;
+    }
+
+    if (message.type === 'OVERLAY_FETCH_JSON3') {
+        const tabId = sender.tab?.id;
+        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
+        chrome.tabs.sendMessage(tabId, { type: 'FETCH_JSON3', baseUrl: message.baseUrl })
+            .then(result => sendResponse(result))
+            .catch(err => sendResponse({ error: err.message }));
+        return true;
+    }
+
+    if (message.type === 'OVERLAY_PING') {
+        const tabId = sender.tab?.id;
+        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
+        chrome.tabs.sendMessage(tabId, { type: 'PING' })
+            .then(result => sendResponse(result))
+            .catch(err => sendResponse({ error: err.message }));
+        return true;
+    }
+
+    if (message.type === 'OVERLAY_PLAYER_COMMAND') {
+        const tabId = sender.tab?.id;
+        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
+        chrome.tabs.sendMessage(tabId, { type: 'PLAYER_COMMAND', action: message.action, params: message.params || {} })
+            .then(result => sendResponse(result))
+            .catch(err => sendResponse({ error: err.message }));
+        return true;
+    }
+
+    if (message.type === 'OVERLAY_GET_PLAYER_STATE') {
+        const tabId = sender.tab?.id;
+        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
+        chrome.tabs.sendMessage(tabId, { type: 'GET_PLAYER_STATE' })
+            .then(result => sendResponse(result))
+            .catch(err => sendResponse({ error: err.message }));
+        return true;
+    }
+
+    // ============================================================
     // Bilibili API 代理（service worker 不受 CORS 限制）
     // 当 content.js 未加载或 MAIN world fetch 因 CORS 失败时使用
     // ============================================================
     if (message.type === 'BILIBILI_FETCH') {
         const { url, credentials } = message;
+        if (!_isAllowedBilibiliDomain(url)) {
+            console.warn('[BG] BILIBILI_FETCH rejected — domain not allowed:', url);
+            sendResponse({ ok: false, error: 'DOMAIN_NOT_ALLOWED' });
+            return true;
+        }
         console.log('[BG] BILIBILI_FETCH:', url.slice(0, 100));
         const fetchOptions = {};
         if (credentials === 'include') {

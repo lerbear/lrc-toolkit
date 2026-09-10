@@ -1,0 +1,26 @@
+{
+  "targetVideoUrl": "https://www.bilibili.com/video/BV1xxxxxxxxx",
+  "bilibiliCookies": [
+    {
+      "name": "SESSDATA",
+      "value": "YOUR_SESSDATA_HERE",
+      "domain": ".bilibili.com",
+      "path": "/",
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "bili_jct",
+      "value": "YOUR_BILI_JCT_HERE",
+      "domain": ".bilibili.com",
+      "path": "/",
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    }
+  ],
+  "cdpEndpoint": "http://localhost:9222",
+  "overlayActivationWaitMs": 5000,
+  "subtitleLoadTimeoutMs": 30000
+}

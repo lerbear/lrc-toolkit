@@ -10,3 +10,5 @@ dict/*.dic
 .codeartsdoer/
 tests/overlay-bili-sub-fix/test-config.json
 tests/overlay-bili-sub-fix/tmp-edge-debug-profile/
+tmp-edge-test-9222/
+tmp-edge-test-*/

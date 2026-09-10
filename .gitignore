@@ -8,3 +8,5 @@ dicts/
 dict/kuromoji/
 dict/*.dic
 .codeartsdoer/
+tests/overlay-bili-sub-fix/test-config.json
+tests/overlay-bili-sub-fix/tmp-edge-debug-profile/

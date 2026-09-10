@@ -254,7 +254,7 @@ async export function tokenizeLineWordsWithDetails(text, lang, segmenter, tStart
 
     return tokens;
 }
-const SKIP_POS_JA = new Set(['鍔╄', '瑁滃姪瑷樺彿', '瑷樺彿', '绌虹櫧', '鎺ュ熬杈?]);
+export const SKIP_POS_JA = new Set(['鍔╄', '瑁滃姪瑷樺彿', '瑷樺彿', '绌虹櫧', '鎺ュ熬杈?]);
 
 const SKIP_WORDS_JA = new Set([
     '銇欍倠', '銇勩倠', '銇傘倠', '銇倠', '銇с亶銈?, '銇忋倠', '銇勩亸', '銇裤倠', '銇勩亞',

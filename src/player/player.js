@@ -1,4 +1,4 @@
-﻿/**
+/**
  * player.js - Extension player page entry point
  *
  * Strategy: Import the non-extension version's JS files directly,
@@ -22,25 +22,6 @@ import * as QQMusicAPI from '../modules/qqmusic-api.js';
 import * as KugouAPI from '../modules/kugou-api.js';
 import * as LearningDB from '../modules/learning-db.js';
 import { toggleFilterSection, toggleFocusMode, toggleSearchBox } from '../modules/study-list.js';
-
-import '../modules/state.js';
-import '../modules/wordbook.js';
-import { escapeRegExp } from '../modules/utils.js';
-import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
-import { createMediaEngineAdapter } from './adapters/media-engine-adapter.js';
-import { RemoteBridgeCoordinator } from '../modules/remote-bridge/hosting/remote-bridge-coordinator.js';
-import { adapt as adaptRemoteRuntime } from '../modules/remote-bridge/hosting/remote-media-engine-adapter.js';
-import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
-import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn, initSubtitleRender } from './modules/subtitle-render.js';
-import { initSpeakerFilter } from './modules/speaker-filter.js';
-import { initApp, setLayout, updateResizeHandleVisibility, stageElement, subtitlesContainer } from './modules/app-state.js';
-import { initCards, initSubtitles, updateCardDOM, initGlobalScrollListeners, toggleRepeatMode, setRepeatInterval, initCardManagement } from './modules/card-management.js';
-import { toggleDrawer, switchTab, setRepeatFromToolbar, clearAllHighlights, updateMediaInfo, handleMediaEnded, updateSubtitleHighlight, scrollToCard, initSubtitleNavigate } from './modules/subtitle-navigate.js';
-import { applySearchFilter, generateOutline, updateMediaUrlDisplay, syncPiPBodyClasses, toggleChapterFilterMode, toggleChapterFilter, initSearchOutline } from './modules/search-outline.js';
-import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent, initCCOverlay } from './modules/cc-overlay.js';
-import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullscreen.js';
-import { parseSrt, parseVtt, parseAss, parseAssTime, parseLrc, parseChapterContent, parseLrcStyleContent, applyTranslationContent, applyRubyContent, applySpeakerContent, applyVocabContent, detectLanguageFromText, convertLinesToSubtitlesData, escapeHtml, detectSubtitleFormat, getFormat } from './modules/subtitle-parser.js';
-import { kataToHira, hasKanji, isKanaOrSymbol, getPosTag, getPosDetail, mergePunctuationTokens, tokenizeLineWords, tokenizeLineWordsWithDetails, annotateVocab } from './modules/subtitle-annotator.js';
 
 // ============================================================
 // 0b. Media loading wrapper with LearningDB integration
@@ -174,9 +155,377 @@ window.addEventListener('pagehide', () => {
 const dictManager = new DictManager();
 
 // ============================================================
-// 2. Subtitle File Parsing — moved to ./modules/subtitle-parser.js (C6 batch 1)
+// 2. Subtitle File Parsing (frontend parsers)
+// ============================================================
+// parseSrt — moved to ./modules/ (C6 extraction)
 
-// 2c. Word Tokenization — moved to ./modules/subtitle-annotator.js (C6 batch 2)
+// parseVtt — moved to ./modules/ (C6 extraction)
+
+// parseAss — moved to ./modules/ (C6 extraction)
+
+// parseAssTime — moved to ./modules/ (C6 extraction)
+
+// parseLrc — moved to ./modules/ (C6 extraction)
+
+// parseChapterContent — moved to ./modules/ (C6 extraction)
+
+// parseLrcStyleContent — moved to ./modules/ (C6 extraction)
+
+// applyTranslationContent — moved to ./modules/ (C6 extraction)
+
+// applyRubyContent — moved to ./modules/ (C6 extraction)
+
+// applySpeakerContent — moved to ./modules/ (C6 extraction)
+
+// applyVocabContent — moved to ./modules/ (C6 extraction)
+
+// ============================================================
+// 2b. Helper functions for subtitle format conversion
+// ============================================================
+// detectLanguageFromText — moved to ./modules/ (C6 extraction)
+
+// Convert segmented lines (from parseJson3 + segmentation) to subtitlesData format
+// This mirrors convertLinesToSubtitlesData in app.js
+// convertLinesToSubtitlesData — moved to ./modules/ (C6 extraction)
+
+// ============================================================
+// 2c. Line-level Word Tokenization (for SRT/VTT/ASS/LRC)
+//     Preserves original line breaks, only splits words within each line
+//     Includes: katakana→hiragana conversion, punctuation merging,
+//     and reading filtering (only show for kanji words, skip particles/symbols)
+// ============================================================
+
+// Katakana → Hiragana conversion
+// kataToHira — moved to ./modules/ (C6 extraction)
+
+// Check if a string contains kanji
+// hasKanji — moved to ./modules/ (C6 extraction)
+
+// Check if a string is only kana/symbols (no kanji)
+// isKanaOrSymbol — moved to ./modules/ (C6 extraction)
+
+// Punctuation that should merge with previous word
+const PUNCTUATION_MERGE = new Set([
+    '、', '。', '，', '．', '！', '？', '…', '⋯', '｣', '）', '】', '」', '』',
+    '!', '?', ',', '.', ';', ':', ')', ']', '}', '\u3001', '\u3002',
+]);
+
+// Punctuation that should attach to next word as prefix
+const PUNCTUATION_PREFIX = new Set([
+    '｢', '（', '【', '「', '『', '(', '[', '{',
+]);
+
+// Helper: get POS tag (first level) from token, compatible with array or string format
+// getPosTag — moved to ./modules/ (C6 extraction)
+
+// Helper: get POS detail (second level) from token, compatible with array or string format
+// getPosDetail — moved to ./modules/ (C6 extraction)
+
+// mergePunctuationTokens — moved to ./modules/ (C6 extraction)
+
+// tokenizeLineWords — moved to ./modules/ (C6 extraction)
+
+// tokenizeLineWordsWithDetails — moved to ./modules/ (C6 extraction)
+const SKIP_POS_JA = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
+
+const SKIP_WORDS_JA = new Set([
+    'する', 'いる', 'ある', 'なる', 'できる', 'くる', 'いく', 'みる', 'いう',
+    'これ', 'それ', 'あれ', 'ここ', 'そこ', 'あそこ', 'こちら', 'そちら', 'あちら',
+    'この', 'その', 'あの', 'どの', 'こんな', 'そんな', 'あんな',
+    'わたし', '私', 'あなた', '彼', '彼女',
+    'もの', 'こと', 'ところ', 'とき', 'ひと', 'まえ', 'なか', 'うえ', 'した', 'そと', 'よこ',
+    'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ', 'とお',
+    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
+    '百', '千', '万',
+    '大きい', '小さい', '長い', '短い', '高い', '低い', '多い', '少ない', '新しい', '古い',
+    '良い', '悪い', '早い', '遅い', '近い', '遠い', '広い', '狭い', '厚い', '薄い',
+    '暑い', '寒い', '暖かい', '涼しい', '甘い', '辛い', '苦い', '酸っぱい', '美味しい',
+    '行く', '来る', '帰る', '見る', '聞く', '読む', '書く', '話す', '食べる', '飲む',
+    '買う', '売る', '作る', '使う', '持つ', '待つ', '立つ', '座る', '歩く', '走る',
+    '寝る', '起きる', '入る', '出る', '開ける', '閉める', '始まる', '終わる',
+    '思う', '知る', '教える', '学ぶ', '習う', '考える', '分かる', '忘れる',
+    '好き', '嫌い', '上手', '下手', '元気', '大丈夫', '綺麗',
+    '今日', '明日', '昨日', '毎日', '毎週', '毎月', '今年', '去年', '来年',
+    '朝', '昼', '夜', '午前', '午後',
+    '人', '日', '月', '年', '時', '分', '秒',
+    '大', '小', '上', '下', '中', '外', '前', '後', '左', '右',
+    '何', 'だれ', 'どこ', 'いつ', 'なぜ', 'どう',
+    'はい', 'いいえ', 'そうです', 'いい',
+    'ない', 'ある', 'いる', 'する', 'なる', 'できる',
+    'です', 'ます', 'でした', 'ました', 'ではない', 'ません',
+]);
+
+// annotateVocab — moved to ./modules/ (C6 extraction)
+
+// ============================================================
+// 3. Intercept fetch() to handle backend API calls locally
+//    When app.js calls fetch('/api/subtitles/process', ...),
+//    we intercept it and return pure frontend parsed data.
+// ============================================================
+const originalFetch = window.fetch;
+window.fetch = async function(url, options = {}) {
+    const urlStr = typeof url === 'string' ? url : url.url;
+
+    console.log('[Player fetch intercept]', urlStr, options.method);
+
+    // Intercept: POST /api/subtitles/process
+    if (urlStr.includes('/api/subtitles/process') && options.method?.toUpperCase() === 'POST') {
+        console.log('[Player] Intercepted /api/subtitles/process, format:', typeof options.body === 'string' ? JSON.parse(options.body).format : options.body?.format);
+        try {
+            const body = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
+            const { content, format, language, ...extras } = body;
+
+            // Parse subtitle content
+            let lines; // Final output lines (in subtitlesData format)
+            let detectedLang = language;
+
+            if (format === 'json3') {
+                // JSON3 (YouTube): needs re-segmentation from character-level timestamps
+                const parsedData = parseJson3(JSON.parse(content));
+                if (!detectedLang || detectedLang === 'auto') {
+                    detectedLang = detectLanguage(parsedData);
+                }
+
+                let segmentedData;
+                try {
+                    if (detectedLang === 'ja') {
+                        // 方案A: kuromoji优先（提供词性/原形/读音），无kuromoji时回退BudouX
+                        let kuromojiReady = false;
+                        try {
+                            const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
+                            kuromojiReady = statusResp?.ready;
+                        } catch (e) {}
+
+                        if (kuromojiReady) {
+                            try {
+                                segmentedData = await segmentJapaneseSubtitlesAsync(parsedData, async (text) => {
+                                    const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
+                                    return resp?.tokens || null;
+                                });
+                            } catch (e) {
+                                console.warn('[Player] Kuromoji segmentation failed, falling back to BudouX:', e);
+                                try {
+                                    segmentedData = segmentSubtitlesUnified(parsedData, detectedLang, subtitleSegmenter);
+                                } catch (e2) {
+                                    segmentedData = segmentJapaneseSubtitles(parsedData, null);
+                                }
+                            }
+                        } else {
+                            try {
+                                segmentedData = segmentSubtitlesUnified(parsedData, detectedLang, subtitleSegmenter);
+                            } catch (e) {
+                                console.warn('[Player] BudouX segmentation failed, falling back:', e);
+                                segmentedData = segmentJapaneseSubtitles(parsedData, null);
+                            }
+                        }
+                    } else if (detectedLang === 'en') {
+                        try {
+                            segmentedData = segmentSubtitlesUnified(parsedData, detectedLang, subtitleSegmenter);
+                        } catch (e) {
+                            console.warn('[Player] Unified segmentation failed, falling back:', e);
+                            segmentedData = segmentEnglishSubtitles(parsedData);
+                        }
+                    } else {
+                        segmentedData = segmentSubtitlesUnified(parsedData, detectedLang, subtitleSegmenter);
+                    }
+                } catch (e) {
+                    console.warn('[Player] All segmentation failed, using raw data:', e);
+                    segmentedData = [];
+                }
+
+                // Add durationMs
+                for (let i = 0; i < segmentedData.length; i++) {
+                    if (i + 1 < segmentedData.length) {
+                        segmentedData[i].durationMs = segmentedData[i + 1].tStartMs - segmentedData[i].tStartMs;
+                    } else {
+                        segmentedData[i].durationMs = 3000;
+                    }
+                }
+
+                // Annotate vocab for Japanese (dictionary lookup)
+                if (detectedLang === 'ja') {
+                    await annotateVocab(segmentedData);
+                }
+
+                lines = convertLinesToSubtitlesData(segmentedData);
+            } else {
+                // SRT/VTT/ASS/LRC: already has proper line breaks and timing
+                // Do NOT re-segment into lines — only tokenize words within each line
+                let simpleParsed;
+                if (format === 'srt') simpleParsed = parseSrt(content);
+                else if (format === 'vtt') simpleParsed = parseVtt(content);
+                else if (format === 'ass') simpleParsed = parseAss(content);
+                else if (format === 'lrc') simpleParsed = parseLrc(content);
+                else simpleParsed = parseSrt(content);
+
+                if (!simpleParsed || simpleParsed.length === 0) {
+                    return new Response(JSON.stringify({ detail: 'No subtitle data parsed' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+                }
+
+                // Detect language from text content
+                const allText = simpleParsed.map(l => l.text).join(' ');
+                if (!detectedLang || detectedLang === 'auto') {
+                    detectedLang = detectLanguageFromText(allText);
+                }
+
+                // Tokenize words within each line (preserve original line breaks & timing)
+                const segmentedLines = [];
+                for (const parsed of simpleParsed) {
+                    const tStartMs = Math.round((parsed.startTime || 0) * 1000);
+                    const tEndMs = Math.round((parsed.endTime || 0) * 1000);
+                    const durationMs = Math.max(tEndMs - tStartMs, 100);
+                    const text = parsed.text || '';
+
+                    let words;
+                    if (detectedLang === 'ja') {
+                        // Japanese: try kuromoji first (gives POS, dictionaryForm), then Intl.Segmenter
+                        words = await tokenizeLineWordsWithDetails(text, detectedLang, subtitleSegmenter, tStartMs, durationMs);
+                    } else if (detectedLang === 'en') {
+                        // English: split by spaces
+                        const surfaces = text.split(/\s+/).filter(w => w);
+                        const totalChars = surfaces.reduce((sum, w) => sum + w.length, 0);
+                        let currentMs = tStartMs;
+                        words = surfaces.map(w => {
+                            const charCount = w.length;
+                            const wordDuration = totalChars > 0 ? (charCount / totalChars) * durationMs : durationMs / surfaces.length;
+                            const wordStart = currentMs;
+                            currentMs += Math.round(wordDuration);
+                            return {
+                                surface: w,
+                                readingForm: '',
+                                partOfSpeech: ['EN'],
+                                tStartMs: wordStart,
+                                dictionaryForm: w.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
+                                isVocab: false,
+                                vocabMeaning: '',
+                                vocabLevel: '',
+                                vocabReading: '',
+                            };
+                        });
+                    } else {
+                        // Other: use Intl.Segmenter
+                        const surfaces = tokenizeLineWords(text, detectedLang, subtitleSegmenter);
+                        const totalChars = surfaces.reduce((sum, w) => sum + [...w].length, 0);
+                        let currentMs = tStartMs;
+                        words = surfaces.map(w => {
+                            const charCount = [...w].length;
+                            const wordDuration = totalChars > 0 ? (charCount / totalChars) * durationMs : durationMs / surfaces.length;
+                            const wordStart = currentMs;
+                            currentMs += Math.round(wordDuration);
+                            return {
+                                surface: w,
+                                readingForm: '',
+                                partOfSpeech: [],
+                                tStartMs: wordStart,
+                                dictionaryForm: w,
+                                isVocab: false,
+                                vocabMeaning: '',
+                                vocabLevel: '',
+                                vocabReading: '',
+                            };
+                        });
+                    }
+
+                    segmentedLines.push({
+                        tStartMs: tStartMs,
+                        durationMs: durationMs,
+                        text: text,
+                        words: words,
+                    });
+                }
+
+                // Annotate vocab for Japanese (dictionary lookup)
+                if (detectedLang === 'ja') {
+                    await annotateVocab(segmentedLines);
+                }
+
+                lines = convertLinesToSubtitlesData(segmentedLines);
+            }
+
+            // Apply extras (translation, ruby, speaker, etc.)
+            if (extras.translation_content) applyTranslationContent(lines, extras.translation_content);
+            if (extras.ruby_content) applyRubyContent(lines, extras.ruby_content);
+            if (extras.speaker_content) applySpeakerContent(lines, extras.speaker_content);
+            if (extras.vocab_content) applyVocabContent(lines, extras.vocab_content);
+
+            // Parse chapters
+            let chapters = [];
+            if (extras.chapter_content) chapters = parseChapterContent(extras.chapter_content);
+
+            // Return in the same format as the backend API
+            const responseData = {
+                lines: lines,
+                chapters: chapters,
+                detected_language: detectedLang,
+            };
+
+            console.log('[Player] Returning', lines.length, 'lines, lang:', detectedLang, 'format:', format);
+            return new Response(JSON.stringify(responseData), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        } catch (e) {
+            console.error('[Player] Frontend subtitle processing failed:', e);
+            return new Response(JSON.stringify({ detail: e.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+        }
+    }
+
+    // Intercept: GET /api/ping (for OpenList connection test)
+    if (urlStr.includes('/api/ping')) {
+        return new Response(JSON.stringify({ data: { message: 'ok' } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
+    // All other requests: pass through to original fetch
+    return originalFetch.call(this, url, options);
+};
+
+// ============================================================
+// 4. Import shared modules from the non-extension version
+//    These scripts set globals on window (state, functions, etc.)
+//    IMPORTANT: Import AFTER fetch intercept is set up, so that
+//    any fetch calls during initialization are intercepted.
+// ============================================================
+import '../modules/state.js';
+import '../modules/wordbook.js';
+
+import { escapeRegExp } from '../modules/utils.js';
+import { mediaEngine, setMediaEngine, setPlaybackRate, updateUI, updateVolumeIcon, setupSidebarScrollListeners, initPiPSettings, volumeSlider, muteBtn } from './modules/media-engine.js';
+import { createMediaEngineAdapter } from './adapters/media-engine-adapter.js';
+import { RemoteBridgeCoordinator } from '../modules/remote-bridge/hosting/remote-bridge-coordinator.js';
+import { adapt as adaptRemoteRuntime } from '../modules/remote-bridge/hosting/remote-media-engine-adapter.js';
+import { showTooltip, hideTooltip, highlightSameWords, toggleTooltipBookmark } from './modules/tooltip-bookmark.js';
+import { _renderSubtitleCards, _initAfterDataLoaded, _setSubtitlesData, loadSubtitlesFromAPI, toggleEditMode, mediaUrlInput, repeatBtn, initSubtitleRender } from './modules/subtitle-render.js';
+import { initSpeakerFilter } from './modules/speaker-filter.js';
+import { initApp, setLayout, updateResizeHandleVisibility, stageElement, subtitlesContainer } from './modules/app-state.js';
+import { initCards, initSubtitles, updateCardDOM, initGlobalScrollListeners, toggleRepeatMode, setRepeatInterval, initCardManagement } from './modules/card-management.js';
+import { toggleDrawer, switchTab, setRepeatFromToolbar, clearAllHighlights, updateMediaInfo, handleMediaEnded, updateSubtitleHighlight, scrollToCard, initSubtitleNavigate } from './modules/subtitle-navigate.js';
+import { applySearchFilter, generateOutline, updateMediaUrlDisplay, syncPiPBodyClasses, toggleChapterFilterMode, toggleChapterFilter, initSearchOutline } from './modules/search-outline.js';
+import { toggleDocumentPiP, renderCCOverlay, setCCOverlayPosition, updateCCPositionForControls, bindGlobalCCSettings, updateCCOverlayContent, initCCOverlay } from './modules/cc-overlay.js';
+import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullscreen.js';
+import { parseSrt, parseVtt, parseAss, parseAssTime, parseLrc, parseChapterContent, parseLrcStyleContent, applyTranslationContent, applyRubyContent, applySpeakerContent, applyVocabContent, detectLanguageFromText, convertLinesToSubtitlesData, escapeHtml, detectSubtitleFormat, getFormat } from './modules/subtitle-parser.js';
+import { kataToHira, hasKanji, isKanaOrSymbol, getPosTag, getPosDetail, mergePunctuationTokens, tokenizeLineWords, tokenizeLineWordsWithDetails, annotateVocab } from './modules/subtitle-annotator.js';
+import { applyVerbatimLines, tokenizeVerbatimLine, buildCharToVerbatimMap, mapVerbatimWords } from './modules/verbatim-lyric.js';
+
+// shared/study-list.js 兼容挂载（study-list.js 通过 window 访问这些接口）
+window.escapeRegExp = escapeRegExp;
+window.applySearchFilter = applySearchFilter;
+window.scrollToCard = scrollToCard;
+Object.defineProperty(window, 'mediaEngine', { get: () => mediaEngine, configurable: true });
+
+// 应用初始化（所有模块已求值完毕，DOM 已就绪）
+const playbackPort = createMediaEngineAdapter(mediaEngine);
+initSubtitleRender({ playbackPort, initPiPSettingsFn: initPiPSettings });
+initApp({ playbackPort });
+initSubtitleNavigate({ playbackPort, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners });
+initSearchOutline({ playbackPort, setPlaybackRate, updateUI });
+initCardManagement({ playbackPort });
+initCCOverlay({ playbackPort });
+
+// ============================================================
+// 5. Extension-specific: Settings, OpenList, File Import
 // ============================================================
 
 // ============================================================
@@ -280,7 +629,7 @@ function openOpenListBrowser(mode = 'media') {
     const existing = document.getElementById('openlist-browser-modal');
     if (existing) existing.remove();
 
-    const modeLabel = mode === 'media' ? '濯掍綋鏂囦欢' : '瀛楀箷鏂囦欢';
+    const modeLabel = mode === 'media' ? '媒体文件' : '字幕文件';
     const overlay = document.createElement('div');
     overlay.id = 'openlist-browser-modal';
     overlay.className = 'openlist-modal-overlay';
@@ -344,7 +693,7 @@ async function openListNavigate(path) {
         }
 
         if (items.length === 0) {
-            listEl.innerHTML = `<div style="text-align:center;color:#6b7280;padding:40px 0;">姝ょ洰褰曚负锟?/div>`;
+            listEl.innerHTML = `<div style="text-align:center;color:#6b7280;padding:40px 0;">此目录为�?/div>`;
             return;
         }
 
@@ -364,7 +713,7 @@ async function openListNavigate(path) {
 
             const el = document.createElement('div');
             el.className = 'openlist-file-item';
-            const icon = item.is_dir ? '馃搧' : (isMediaFile(item.name) ? '馃幀' : (isSubtitleFile(item.name) ? '馃搫' : '馃搸'));
+            const icon = item.is_dir ? '📁' : (isMediaFile(item.name) ? '🎬' : (isSubtitleFile(item.name) ? '📄' : '📎'));
             const sizeStr = item.size ? formatFileSize(item.size) : '';
             el.innerHTML = `
                 <span class="openlist-file-icon">${icon}</span>
@@ -398,7 +747,7 @@ async function openListNavigate(path) {
             listEl.appendChild(el);
         }
     } catch (e) {
-        listEl.innerHTML = `<div class="openlist-error">鍔犺浇澶辫触: ${e.message}<br><small>璇风‘锟?OpenList 姝ｅ湪杩愯涓旇缃腑宸茶繛锟?/small></div>`;
+        listEl.innerHTML = `<div class="openlist-error">加载失败: ${e.message}<br><small>请确�?OpenList 正在运行且设置中已连�?/small></div>`;
     }
 }
 
@@ -409,12 +758,12 @@ function updateOpenListSelectionInfo() {
         const mediaCount = _openListSelectedFiles.filter(f => isMediaFile(f.name)).length;
         const subCount = _openListSelectedFiles.filter(f => isSubtitleFile(f.name)).length;
         const parts = [];
-        if (mediaCount > 0) parts.push(`${mediaCount} 涓獟浣揱);
-        if (subCount > 0) parts.push(`${subCount} 涓瓧骞昤);
-        info.textContent = `宸查€夋嫨: ${parts.join(' + ')} (Ctrl+鐐瑰嚮澶氶€?`;
+        if (mediaCount > 0) parts.push(`${mediaCount} 个媒体`);
+        if (subCount > 0) parts.push(`${subCount} 个字幕`);
+        info.textContent = `已选择: ${parts.join(' + ')} (Ctrl+点击多选)`;
         loadBtn.disabled = false;
     } else {
-        info.textContent = '鐐瑰嚮閫夋嫨鏂囦欢 (Ctrl+鐐瑰嚮澶氶€?';
+        info.textContent = '点击选择文件 (Ctrl+点击多选)';
         loadBtn.disabled = true;
     }
 }
@@ -423,7 +772,7 @@ async function loadOpenListSelectedFiles() {
     if (_openListSelectedFiles.length === 0) return;
 
     const loadBtn = document.getElementById('openlist-load-btn');
-    if (loadBtn) { loadBtn.disabled = true; loadBtn.textContent = '閫夋嫨涓?..'; }
+    if (loadBtn) { loadBtn.disabled = true; loadBtn.textContent = '选择中...'; }
 
     try {
         // Store selected files in state variables based on mode
@@ -459,9 +808,9 @@ async function loadOpenListSelectedFiles() {
 
     } catch (e) {
         console.error('[Player] OpenList selection error:', e);
-        alert('閫夋嫨澶辫触: ' + e.message);
+        alert('选择失败: ' + e.message);
     } finally {
-        if (loadBtn) { loadBtn.disabled = false; loadBtn.textContent = '閫夋嫨'; }
+        if (loadBtn) { loadBtn.disabled = false; loadBtn.textContent = '选择'; }
     }
 }
 
@@ -537,7 +886,7 @@ async function loadFilesFromUrlParams() {
                     } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
                     loadMediaWithLearning(objectUrl, file.name, file, sourceInfo, false);
                 }
-                // 鏇存柊 #media-title 涓烘枃浠跺悕锛堝幓鎵╁睍鍚嶏級
+                // 更新 #media-title 为文件名（去扩展名）
                 const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = file.name.replace(/\.[^/.]+$/, '');
             } else if (fileInfo.type === 'subtitle') {
@@ -564,7 +913,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const { mediaUrl, mediaType, fileName, sourceInfo, seekTo } = message.data;
         if (mediaUrl && mediaEngine) {
             loadMediaWithLearning(mediaUrl, fileName || 'Media', null, sourceInfo, false, seekTo);
-            // 鏇存柊 #media-title
+            // 更新 #media-title
             if (fileName) {
                 const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = fileName.replace(/\.[^/.]+$/, '');
@@ -581,7 +930,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 const rec = await LearningDB.getRecord(source_id);
                 const pairing = await LearningDB.getPairing(source_id);
                 if (!pairing) {
-                    sendResponse({ error: '閰嶅涓嶅瓨鍦? });
+                    sendResponse({ error: '配对不存在' });
                     return;
                 }
                 const seekTo = rec?.position || 0;
@@ -596,7 +945,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                 if (videoRef.type === 'openlist_path') {
                     if (typeof window.restoreOpenlistPairing !== 'function') {
-                        sendResponse({ error: 'OpenList 鎭㈠鍑芥暟鏈姞杞? });
+                        sendResponse({ error: 'OpenList 恢复函数未加载' });
                         return;
                     }
                     const ok = await window.restoreOpenlistPairing(pairing, seekTo);
@@ -641,7 +990,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                             if (perm !== 'granted') {
                                 const reqPerm = await handle.requestPermission({ mode: 'read' });
                                 if (reqPerm !== 'granted') {
-                                    alert('宸叉嫆缁濇枃浠惰闂巿鏉冦€傝鐐瑰嚮"鍔犺浇"鎸夐挳閲嶆柊閫夋嫨鏈湴鏂囦欢銆?);
+                                    alert('已拒绝文件访问授权。请点击"加载"按钮重新选择本地文件。');
                                     sendResponse({ success: false });
                                     return;
                                 }
@@ -672,12 +1021,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     }
                     // Fallback: prompt user to re-select file
                     // loadMediaWithLearning will auto-restore position by matching source_id
-                    alert('璇风偣鍑?鍔犺浇"鎸夐挳閲嶆柊閫夋嫨鏈湴鏂囦欢锛岀郴缁熶細鑷姩鎭㈠鍒颁笂娆℃挱鏀句綅缃?);
+                    alert('请点击"加载"按钮重新选择本地文件，系统会自动恢复到上次播放位置');
                     sendResponse({ success: true });
                     return;
                 }
 
-                sendResponse({ error: '涓嶆敮鎸佺殑瑙嗛寮曠敤绫诲瀷: ' + videoRef.type });
+                sendResponse({ error: '不支持的视频引用类型: ' + videoRef.type });
             } catch (e) {
                 console.error('[Player] LOAD_RESTORE failed:', e);
                 sendResponse({ error: e.message });
@@ -688,7 +1037,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'LOAD_SUBTITLE') {
         if (message.data && loadSubtitlesFromAPI) {
             const data = message.data;
-            // 鍏煎 startTime 鍜?timestamp 涓ょ灞炴€у悕
+            // 兼容 startTime 和 timestamp 两种属性名
             if (Array.isArray(data) && data.length > 0 && (data[0].startTime !== undefined || data[0].timestamp !== undefined)) {
                 const text = data.map(d => d.text).join('\n');
                 loadSubtitlesFromAPI(text, 'srt', 'auto', {});
@@ -816,7 +1165,7 @@ function setupWelcomeScreen() {
     document.getElementById('media-url-confirm')?.addEventListener('click', () => {
         _mediaUrlValue = document.getElementById('media-url-input')?.value?.trim() || '';
         const statusEl = document.getElementById('media-url-status');
-        if (statusEl) statusEl.textContent = _mediaUrlValue ? '鉁? : '';
+        if (statusEl) statusEl.textContent = _mediaUrlValue ? '✓' : '';
         document.getElementById('overlay-media-url').style.display = 'none';
     });
 
@@ -824,7 +1173,7 @@ function setupWelcomeScreen() {
     document.getElementById('sub-paste-confirm')?.addEventListener('click', () => {
         _pastedSubContent = document.getElementById('subtitle-input')?.value?.trim() || '';
         const statusEl = document.getElementById('sub-paste-status');
-        if (statusEl) statusEl.textContent = _pastedSubContent ? '鉁? : '';
+        if (statusEl) statusEl.textContent = _pastedSubContent ? '✓' : '';
         document.getElementById('overlay-sub-paste').style.display = 'none';
     });
 
@@ -835,7 +1184,7 @@ function setupWelcomeScreen() {
             const hint = document.getElementById('paste-format-hint');
             if (hint) {
                 const fmt = detectSubtitleFormat(subTextarea.value);
-                hint.textContent = fmt ? `妫€娴嬪埌鏍煎紡: ${fmt.toUpperCase()}` : '';
+                hint.textContent = fmt ? `检测到格式: ${fmt.toUpperCase()}` : '';
             }
         });
     }
@@ -859,7 +1208,7 @@ function setupWelcomeScreen() {
                     nameEl.textContent = input.files[0].name;
                     nameEl.classList.add('has-file');
                 } else {
-                    nameEl.textContent = inputId === 'file-lrc' || inputId === 'file-media' ? '鏈€夋嫨' : '';
+                    nameEl.textContent = inputId === 'file-lrc' || inputId === 'file-media' ? '未选择' : '';
                     nameEl.classList.remove('has-file');
                 }
             });
@@ -875,14 +1224,18 @@ function setupWelcomeScreen() {
 // ============================================================
 let _currentMusicSource = 'netease';
 let _isSearchingMusic = false;
-let _searchAbortController = null; // 鐢ㄤ簬鍙栨秷姝ｅ湪杩涜鐨勬悳绱?let _pendingCrossLyricSong = null; // 鎷兼嫾涔? 缃戞槗浜戠己閫愬瓧鏃舵殏瀛樻瓕鏇蹭俊鎭?let _crossLyricCandidates = { qq: [], kugou: [] }; // 璺ㄥ钩鍙版悳绱㈢粨鏋滅紦瀛?
+let _searchAbortController = null; // 用于取消正在进行的搜索
+let _pendingCrossLyricSong = null; // 拼拼乐: 网易云缺逐字时暂存歌曲信息
+let _crossLyricCandidates = { qq: [], kugou: [] }; // 跨平台搜索结果缓存
+
 function initMusicPlatformSearch() {
     const searchInput = document.getElementById('music-search-input');
     const searchBtn = document.getElementById('music-search-btn');
     const resultsContainer = document.getElementById('music-search-results');
     const sourceTabs = document.querySelectorAll('.music-source-tab');
 
-    // Source tab switching 鈥?鍙栨秷姝ｅ湪杩涜鐨勬悳绱?    sourceTabs.forEach(tab => {
+    // Source tab switching — 取消正在进行的搜索
+    sourceTabs.forEach(tab => {
         tab.addEventListener('click', () => {
             if (_searchAbortController) {
                 _searchAbortController.abort();
@@ -892,7 +1245,7 @@ function initMusicPlatformSearch() {
             sourceTabs.forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
             _currentMusicSource = tab.dataset.source;
-            resultsContainer.innerHTML = '<div class="music-search-placeholder">杈撳叆鍏抽敭璇嶆悳绱㈡瓕鏇?/div>';
+            resultsContainer.innerHTML = '<div class="music-search-placeholder">输入关键词搜索歌曲</div>';
         });
     });
 
@@ -917,11 +1270,11 @@ async function performMusicSearch() {
     if (_isSearchingMusic) return;
     _isSearchingMusic = true;
 
-    // 鍒涘缓鏂扮殑 AbortController
+    // 创建新的 AbortController
     _searchAbortController = new AbortController();
     const signal = _searchAbortController.signal;
 
-    resultsContainer.innerHTML = '<div class="music-search-loading">鎼滅储涓?..</div>';
+    resultsContainer.innerHTML = '<div class="music-search-loading">搜索中...</div>';
 
     try {
         let songs = [];
@@ -938,7 +1291,7 @@ async function performMusicSearch() {
         if (signal.aborted) return;
 
         if (songs.length === 0) {
-            resultsContainer.innerHTML = '<div class="music-search-empty">鏈壘鍒扮浉鍏虫瓕鏇?/div>';
+            resultsContainer.innerHTML = '<div class="music-search-empty">未找到相关歌曲</div>';
             return;
         }
 
@@ -946,7 +1299,7 @@ async function performMusicSearch() {
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) return;
         console.error('Music search error:', error);
-        resultsContainer.innerHTML = `<div class="music-search-error">鎼滅储澶辫触: ${error.message}</div>`;
+        resultsContainer.innerHTML = `<div class="music-search-error">搜索失败: ${error.message}</div>`;
     } finally {
         if (_searchAbortController === signal) {
             _searchAbortController = null;
@@ -969,7 +1322,7 @@ function renderMusicSearchResults(songs) {
                 <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
                 <div class="music-search-item-album">${escapeHtml(song.album)}</div>
             </div>
-            <button class="music-search-item-btn" data-action="load-song">鍔犺浇</button>
+            <button class="music-search-item-btn" data-action="load-song">加载</button>
         </div>
     `}).join('');
 
@@ -984,7 +1337,7 @@ function renderMusicSearchResults(songs) {
 async function loadMusicSong(song) {
     const loadBtn = document.querySelector(`[data-song-id="${song.id}"] .music-search-item-btn`);
     if (loadBtn) {
-        loadBtn.textContent = '鍔犺浇涓?..';
+        loadBtn.textContent = '加载中...';
         loadBtn.disabled = true;
     }
 
@@ -1028,7 +1381,7 @@ async function loadMusicSong(song) {
             // Get lyric from QQ Music
             lyricData = await QQMusicAPI.getLyric(song.id, song.mid);
 
-            // Try to get audio URL using mid (鐙珛 try-catch)
+            // Try to get audio URL using mid (独立 try-catch)
             try {
                 if (song.mid) {
                     audioUrl = await QQMusicAPI.getSongUrl(song.mid);
@@ -1057,7 +1410,7 @@ async function loadMusicSong(song) {
             // Get lyric from Kugou Music
             lyricData = await KugouAPI.getLyric(song.hash || song.id, song.duration);
 
-            // Get audio URL (鐙珛 try-catch锛屾挱鏀鹃摼鎺ュけ璐ヤ笉闃绘姝岃瘝鍔犺浇)
+            // Get audio URL (独立 try-catch，播放链接失败不阻止歌词加载)
             try {
                 audioUrl = await KugouAPI.getSongUrl(song.hash || song.id, song.extra?.album_id);
             } catch (e) {
@@ -1108,7 +1461,7 @@ async function loadMusicSong(song) {
 
         // Update status
         const statusEl = document.getElementById('sub-music-status');
-        if (statusEl) statusEl.textContent = '鉁?;
+        if (statusEl) statusEl.textContent = '✓';
 
         // Close overlay
         document.getElementById('overlay-music-search').style.display = 'none';
@@ -1131,7 +1484,7 @@ async function loadMusicSong(song) {
             }
             await loadSubtitlesFromAPI(lrcText, 'lrc', 'auto', extras);
 
-            // 鎷兼嫾涔? 缃戞槗浜戠己閫愬瓧鏃讹紝LRC 娓叉煋瀹屾垚鍚庢彁绀轰粠鍏朵粬骞冲彴鑾峰彇閫愬瓧姝岃瘝
+            // 拼拼乐: 网易云缺逐字时，LRC 渲染完成后提示从其他平台获取逐字歌词
             if (_pendingCrossLyricSong) {
                 const pendingSong = _pendingCrossLyricSong;
                 _pendingCrossLyricSong = null;
@@ -1141,10 +1494,10 @@ async function loadMusicSong(song) {
 
     } catch (error) {
         console.error('Failed to load music song:', error);
-        alert(`鍔犺浇澶辫触: ${error.message}`);
+        alert(`加载失败: ${error.message}`);
     } finally {
         if (loadBtn) {
-            loadBtn.textContent = '鍔犺浇';
+            loadBtn.textContent = '加载';
             loadBtn.disabled = false;
         }
     }
@@ -1152,74 +1505,21 @@ async function loadMusicSong(song) {
 
 /**
  * Apply verbatim (word-level timestamp) lyrics to the player.
- * Extracted from loadMusicSong so the cross-lyric flow (鎷兼嫾涔? can reuse it.
+ * Extracted from loadMusicSong so the cross-lyric flow (拼拼乐) can reuse it.
  * @param {Array} verbatimLines - parsed verbatim lines (YRC/QRC/KRC)
  * @param {string} translation - optional translation text
  */
-async function applyVerbatimLines(verbatimLines, translation) {
-    const allText = verbatimLines.map(l => l.text).join(' ');
-    const detectedLang = detectLanguageFromText(allText);
-
-    const segmentedLines = [];
-    for (const line of verbatimLines) {
-        const tStartMs = line.startTime;
-        const tEndMs = line.endTime || (tStartMs + line.duration);
-        const durationMs = Math.max(tEndMs - tStartMs, 100);
-        const text = line.text || '';
-
-        let words;
-        if (detectedLang === 'ja') {
-            words = await tokenizeVerbatimLine(text, line.words, tStartMs, detectedLang);
-        } else if (detectedLang === 'en') {
-            words = mapVerbatimWords(text, line.words, tStartMs);
-        } else {
-            words = line.words.map(w => ({
-                surface: w.text || w.surface,
-                readingForm: '',
-                partOfSpeech: [],
-                tStartMs: w.startTime,
-                dDurationMs: w.duration,
-                dictionaryForm: w.text || w.surface,
-                isVocab: false,
-                vocabMeaning: '',
-                vocabLevel: '',
-                vocabReading: '',
-            }));
-        }
-
-        segmentedLines.push({
-            tStartMs: tStartMs,
-            durationMs: durationMs,
-            text: text,
-            words: words,
-        });
-    }
-
-    if (detectedLang === 'ja') {
-        await annotateVocab(segmentedLines);
-    }
-
-    const lines = convertLinesToSubtitlesData(segmentedLines);
-
-    if (translation) {
-        applyTranslationContent(lines, translation);
-    }
-
-    if (typeof _setSubtitlesData === 'function') {
-        _setSubtitlesData(lines);
-    }
-    window.subtitlesData = lines;
-    if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
-    if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
-}
+// applyVerbatimLines — moved to ./modules/ (C6 extraction)
 
 // ============================================================
-// 11d. 鎷兼嫾涔? 璺ㄥ钩鍙伴€愬瓧姝岃瘝鑾峰彇
-// 鍦烘櫙: 缃戞槗浜戣兘鎾粯璐归煶棰戜絾甯哥己閫愬瓧(YRC) 鈫?浠?QQ/閰风嫍鑾峰彇 QRC/KRC 鏇挎崲
-// 绗竴姝? 涓嶅仛鏃堕棿杞村榻愶紝鐩存帴鐢ㄥ鏂瑰钩鍙扮殑閫愬瓧鏃堕棿鎴?// ============================================================
+// 11d. 拼拼乐: 跨平台逐字歌词获取
+// 场景: 网易云能播付费音频但常缺逐字(YRC) → 从 QQ/酷狗获取 QRC/KRC 替换
+// 第一步: 不做时间轴对齐，直接用对方平台的逐字时间戳
+// ============================================================
 
 /**
- * 鎵撳紑璺ㄥ钩鍙伴€愬瓧姝岃瘝寮圭獥骞惰嚜鍔ㄦ悳绱? * @param {Object} netEaseSong - 缃戞槗浜戞瓕鏇插璞?(鍚?name/artists)
+ * 打开跨平台逐字歌词弹窗并自动搜索
+ * @param {Object} netEaseSong - 网易云歌曲对象 (含 name/artists)
  */
 async function openCrossLyricOverlay(netEaseSong) {
     const overlay = document.getElementById('overlay-cross-lyric');
@@ -1234,13 +1534,13 @@ async function openCrossLyricOverlay(netEaseSong) {
 }
 
 /**
- * 骞惰鎼滅储 QQ 闊充箰鍜岄叿鐙楋紝缂撳瓨缁撴灉
+ * 并行搜索 QQ 音乐和酷狗，缓存结果
  */
 async function performCrossLyricSearch(keyword) {
     const resultsEl = document.getElementById('cross-lyric-results');
     if (!resultsEl) return;
 
-    resultsEl.innerHTML = '<div class="music-search-placeholder">姝ｅ湪鎼滅储 QQ 闊充箰鍜岄叿鐙?..</div>';
+    resultsEl.innerHTML = '<div class="music-search-placeholder">正在搜索 QQ 音乐和酷狗...</div>';
 
     try {
         const [qqResults, kugouResults] = await Promise.all([
@@ -1262,12 +1562,13 @@ async function performCrossLyricSearch(keyword) {
         renderCrossLyricResults(_crossLyricCandidates);
     } catch (e) {
         console.error('[CrossLyric] search failed:', e);
-        resultsEl.innerHTML = '<div class="music-search-placeholder">鎼滅储澶辫触锛岃閲嶈瘯</div>';
+        resultsEl.innerHTML = '<div class="music-search-placeholder">搜索失败，请重试</div>';
     }
 }
 
 /**
- * 娓叉煋璺ㄥ钩鍙伴€愬瓧姝岃瘝鍊欓€夌粨鏋? */
+ * 渲染跨平台逐字歌词候选结果
+ */
 function renderCrossLyricResults(candidates) {
     const resultsEl = document.getElementById('cross-lyric-results');
     if (!resultsEl) return;
@@ -1278,7 +1579,7 @@ function renderCrossLyricResults(candidates) {
     const renderSection = (label, color, songs, sourceKey) => {
         if (!songs || songs.length === 0) {
             return `<div class="cross-lyric-section">
-                <div class="cross-lyric-section-header" style="color:${color}">${label}锛堟棤鍖归厤锛?/div>
+                <div class="cross-lyric-section-header" style="color:${color}">${label}（无匹配）</div>
             </div>`;
         }
         const items = songs.map(song => `
@@ -1289,7 +1590,7 @@ function renderCrossLyricResults(candidates) {
                     <div class="music-search-item-artist">${escapeHtml(song.artists)}</div>
                     <div class="music-search-item-album">${escapeHtml(song.album)}</div>
                 </div>
-                <button class="music-search-item-btn" data-action="use-cross-lyric">鐢ㄦ閫愬瓧</button>
+                <button class="music-search-item-btn" data-action="use-cross-lyric">用此逐字</button>
             </div>
         `).join('');
         return `<div class="cross-lyric-section">
@@ -1299,11 +1600,11 @@ function renderCrossLyricResults(candidates) {
     };
 
     const html =
-        renderSection('QQ闊充箰', '#4dd0e1', candidates.qq, 'qq') +
-        renderSection('閰风嫍闊充箰', '#ffb347', candidates.kugou, 'kugou');
+        renderSection('QQ音乐', '#4dd0e1', candidates.qq, 'qq') +
+        renderSection('酷狗音乐', '#ffb347', candidates.kugou, 'kugou');
     resultsEl.innerHTML = html;
 
-    // 缁戝畾"鐢ㄦ閫愬瓧"鎸夐挳
+    // 绑定"用此逐字"按钮
     resultsEl.querySelectorAll('[data-action="use-cross-lyric"]').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             const item = e.target.closest('.music-search-item');
@@ -1313,20 +1614,20 @@ function renderCrossLyricResults(candidates) {
             const song = _crossLyricCandidates[sourceKey].find(s => String(s.id) === songId);
             if (!song) return;
 
-            btn.textContent = '鑾峰彇涓?..';
+            btn.textContent = '获取中...';
             btn.disabled = true;
             try {
                 const ok = await applyCrossVerbatim(song);
                 if (ok) {
                     document.getElementById('overlay-cross-lyric').style.display = 'none';
                 } else {
-                    alert('鏈兘鑾峰彇璇ユ瓕鏇茬殑閫愬瓧姝岃瘝');
+                    alert('未能获取该歌曲的逐字歌词');
                 }
             } catch (err) {
                 console.error('[CrossLyric] apply failed:', err);
-                alert(`鑾峰彇澶辫触: ${err.message}`);
+                alert(`获取失败: ${err.message}`);
             } finally {
-                btn.textContent = '鐢ㄦ閫愬瓧';
+                btn.textContent = '用此逐字';
                 btn.disabled = false;
             }
         });
@@ -1334,8 +1635,9 @@ function renderCrossLyricResults(candidates) {
 }
 
 /**
- * 鑾峰彇鎸囧畾骞冲彴姝屾洸鐨勯€愬瓧姝岃瘝骞跺簲鐢ㄥ埌鎾斁鍣? * @param {Object} song - 璺ㄥ钩鍙版瓕鏇插璞?(source: 'qq'|'kugou')
- * @returns {Promise<boolean>} 鏄惁鎴愬姛
+ * 获取指定平台歌曲的逐字歌词并应用到播放器
+ * @param {Object} song - 跨平台歌曲对象 (source: 'qq'|'kugou')
+ * @returns {Promise<boolean>} 是否成功
  */
 async function applyCrossVerbatim(song) {
     let crossVerbatim = null;
@@ -1396,134 +1698,24 @@ function initCrossLyricOverlay() {
  * Kuromoji gives us proper word segmentation + readings
  * Verbatim timestamps give us precise timing per character/word
  */
-async function tokenizeVerbatimLine(text, verbatimWords, lineStartMs, lang) {
-    if (!text || !text.trim()) return [];
-
-    // Try kuromoji first
-    try {
-        const resp = await chrome.runtime.sendMessage({ type: 'TOKENIZE_HYBRID', text: text });
-        if (resp?.tokens && resp.tokens.length > 0) {
-            const rawTokens = resp.tokens;
-
-            // Build character-to-verbatim mapping
-            const charMap = buildCharToVerbatimMap(verbatimWords, lineStartMs);
-
-            // Map kuromoji tokens to verbatim timestamps
-            let charIdx = 0;
-            const words = rawTokens.map(t => {
-                const surface = t.surface || t;
-                const surfaceChars = [...surface];
-                const startIdx = charIdx;
-                const endIdx = charIdx + surfaceChars.length;
-
-                // Get timestamp from verbatim data
-                const wordStartMs = charMap[Math.min(startIdx, charMap.length - 1)]?.startMs || lineStartMs;
-                const wordEndMs = charMap[Math.min(endIdx - 1, charMap.length - 1)]?.endMs || (wordStartMs + 500);
-
-                charIdx = endIdx;
-
-                const pos = t.pos || (t.partOfSpeech && t.partOfSpeech[0]) || '';
-                const reading = t.reading || '';
-                let readingForm = '';
-                if (reading && hasKanji(surface) && !SKIP_POS_JA.has(pos)) {
-                    readingForm = kataToHira(reading);
-                    if (readingForm === surface) readingForm = '';
-                }
-
-                return {
-                    surface: surface,
-                    readingForm: readingForm,
-                    partOfSpeech: t.pos ? [t.pos] : (t.partOfSpeech || []),
-                    tStartMs: wordStartMs,
-                    dDurationMs: wordEndMs - wordStartMs,
-                    dictionaryForm: t.dictionaryForm || t.basic_form || surface,
-                    isVocab: false,
-                    vocabMeaning: '',
-                    vocabLevel: '',
-                    vocabReading: '',
-                };
-            });
-
-            return mergePunctuationTokens(words);
-        }
-    } catch (e) {
-        console.warn('[Player] Kuromoji tokenization failed for verbatim line, using verbatim words:', e);
-    }
-
-    // Fallback: use verbatim words directly
-    return verbatimWords.map(w => ({
-        surface: w.text || w.surface,
-        readingForm: '',
-        partOfSpeech: [],
-        tStartMs: w.startTime,
-        dDurationMs: w.duration,
-        dictionaryForm: w.text || w.surface,
-        isVocab: false,
-        vocabMeaning: '',
-        vocabLevel: '',
-        vocabReading: '',
-    }));
-}
+// tokenizeVerbatimLine — moved to ./modules/ (C6 extraction)
 
 /**
  * Build a mapping from character index to verbatim timestamp
  */
-function buildCharToVerbatimMap(verbatimWords, lineStartMs) {
-    const charMap = [];
-    for (const w of verbatimWords) {
-        const surface = w.text || w.surface || '';
-        const chars = [...surface];
-        const startMs = w.startTime != null ? w.startTime : lineStartMs;
-        const endMs = w.endTime != null ? w.endTime : (startMs + (w.duration || 500));
-        const perCharMs = chars.length > 0 ? (endMs - startMs) / chars.length : 0;
-
-        for (let i = 0; i < chars.length; i++) {
-            charMap.push({
-                char: chars[i],
-                startMs: Math.round(startMs + perCharMs * i),
-                endMs: Math.round(startMs + perCharMs * (i + 1)),
-            });
-        }
-    }
-    return charMap;
-}
+// buildCharToVerbatimMap — moved to ./modules/ (C6 extraction)
 
 /**
  * Map space-split words to verbatim timestamps (for English)
  */
-function mapVerbatimWords(text, verbatimWords, lineStartMs) {
-    const surfaces = text.split(/\s+/).filter(w => w);
-    const charMap = buildCharToVerbatimMap(verbatimWords, lineStartMs);
+// mapVerbatimWords — moved to ./modules/ (C6 extraction)
 
-    let charIdx = 0;
-    return surfaces.map(w => {
-        const chars = [...w];
-        const startIdx = charIdx;
-        const endIdx = charIdx + chars.length;
+// escapeHtml — moved to ./modules/ (C6 extraction)
 
-        const wordStartMs = charMap[Math.min(startIdx, charMap.length - 1)]?.startMs || lineStartMs;
-        const wordEndMs = charMap[Math.min(endIdx - 1, charMap.length - 1)]?.endMs || (wordStartMs + 500);
-
-        charIdx = endIdx + 1; // +1 for the space
-
-        return {
-            surface: w,
-            readingForm: '',
-            partOfSpeech: ['EN'],
-            tStartMs: wordStartMs,
-            dDurationMs: wordEndMs - wordStartMs,
-            dictionaryForm: w.toLowerCase().replace(/[.,!?;:'"()\[\]{}]+$/, ''),
-            isVocab: false,
-            vocabMeaning: '',
-            vocabLevel: '',
-            vocabReading: '',
-        };
-    });
-}
-
-// escapeHtml — moved to ./modules/subtitle-parser.js
-
-// detectSubtitleFormat — moved to ./modules/subtitle-parser.js
+// ============================================================
+// 11c. Subtitle Format Auto-Detection
+// ============================================================
+// detectSubtitleFormat — moved to ./modules/ (C6 extraction)
 
 // ============================================================
 // 11c. Drag & Drop
@@ -1605,7 +1797,7 @@ function setupLoadButton() {
     if (!loadBtn) return;
 
     loadBtn.addEventListener('click', async () => {
-        loadBtn.textContent = '鍔犺浇涓?..';
+        loadBtn.textContent = '加载中...';
         loadBtn.disabled = true;
 
         try {
@@ -1628,7 +1820,8 @@ function setupLoadButton() {
                     } catch (e) { console.warn('[LearningDB] computeFileHash failed:', e); }
                     loadMediaWithLearning(mediaUrl, fileMedia.name, fileMedia, sourceInfo, false);
                 }
-                // 鏇存柊 #media-title 涓烘枃浠跺悕锛堝幓鎵╁睍鍚嶏級锛屼緵鏀惰棌鏃朵娇鐢?                const titleEl = document.getElementById('media-title');
+                // 更新 #media-title 为文件名（去扩展名），供收藏时使用
+                const titleEl = document.getElementById('media-title');
                 if (titleEl) titleEl.textContent = fileMedia.name.replace(/\.[^/.]+$/, '');
             } else if (_cloudMediaFile) {
                 if (!_openListClient) await initOpenListClient();
@@ -1681,7 +1874,7 @@ function setupLoadButton() {
                 if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be') ||
                     lowerUrl.includes('bilibili.com') || lowerUrl.includes('b23.tv')) {
                     chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _mediaUrlValue });
-                    loadBtn.textContent = '鍔犺浇';
+                    loadBtn.textContent = '加载';
                     loadBtn.disabled = false;
                     return;
                 }
@@ -1785,10 +1978,10 @@ function setupLoadButton() {
                 if (welcomeScreen) welcomeScreen.style.display = 'none';
             }
         } catch (e) {
-            alert('鍔犺浇澶辫触: ' + e.message);
+            alert('加载失败: ' + e.message);
             console.error(e);
         } finally {
-            loadBtn.textContent = '鍔犺浇';
+            loadBtn.textContent = '加载';
             loadBtn.disabled = false;
         }
     });
@@ -1854,7 +2047,7 @@ async function setupLocalFilePickerWithHandle() {
     });
 }
 
-// getFormat — moved to ./modules/subtitle-parser.js
+// getFormat — moved to ./modules/ (C6 extraction)
 
 // ============================================================
 // Popup Menu Management for player.html
@@ -2154,7 +2347,7 @@ async function initYouTubeMode() {
 
         // Replace mediaEngine with YouTube engine via setter (ESM live binding)
         setMediaEngine(ytMediaEngine);
-        // 鏍囪 YouTube 妯″紡锛屼緵 _detectMediaTypeForTooltip 璇嗗埆
+        // 标记 YouTube 模式，供 _detectMediaTypeForTooltip 识别
         document.body.classList.add('youtube-mode');
 
         // Apply migrated subtitle data
@@ -2184,7 +2377,7 @@ async function initYouTubeMode() {
         // Start time polling for YouTube
         setupYouTubeTimePolling(ytMediaEngine);
 
-        // YouTube 鍐?pairing锛堜笉鍐?position锛孻ouTube 鍘熺敓"缁х画瑙傜湅"宸插鐞嗭級
+        // YouTube 写 pairing（不写 position，YouTube 原生"继续观看"已处理）
         try {
             const videoId = migratedState.videoId;
             if (videoId) {
@@ -2290,7 +2483,7 @@ function setupYouTubeTimePolling(ytEngine) {
             const isPaused = ytEngine.isPaused();
             const icon = playPauseBtn.querySelector('.btn-icon');
             if (icon) {
-                icon.textContent = isPaused ? '鈻? : '鈴?;
+                icon.textContent = isPaused ? '▶' : '⏸';
             }
         }
     }
@@ -2406,7 +2599,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.close();
             } catch (e) {
                 console.error('[Player] Failed to move to sidebar:', e);
-                alert('鏃犳硶鎵撳紑渚ц竟鏍忥紝璇锋墜鍔ㄦ墦寮€渚ц竟鏍忓悗鍒锋柊');
+                alert('无法打开侧边栏，请手动打开侧边栏后刷新');
             }
         });
     }

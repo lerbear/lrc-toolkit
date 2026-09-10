@@ -31,10 +31,35 @@ export class YouTubeControlAdapter {
     /** @type {Map<string, (info: unknown) => void>} */
     this._listeners = new Map();
     this._ready = false;
+    this._iframeLoaded = false;
     /** @type {Array<() => void>} */
     this._pendingReady = [];
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
+    this._onIframeLoad = () => { this._iframeLoaded = true; };
+    iframe.addEventListener('load', this._onIframeLoad);
+    this._startListening();
+  }
+
+  /**
+   * YouTube IFrame Player API 的 postMessage 协议要求父页面周期性发送
+   * {"event":"listening"} 命令，iframe 才会开始推送 onReady/onStateChange 等事件。
+   * @type {number | null}
+   */
+  _startListening() {
+    const send = () => {
+      try {
+        this.iframe?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'listening' }), YT_ORIGIN
+        );
+      } catch {}
+    };
+    if (this._iframeLoaded) {
+      send();
+    }
+    this._listeningInterval = setInterval(() => {
+      if (this._iframeLoaded) send();
+    }, 250);
   }
 
   /**
@@ -59,6 +84,12 @@ export class YouTubeControlAdapter {
     if (parsed.event === 'onStateChange' || parsed.event === 'onTimeUpdate') {
       const cbs = this._listeners.get(parsed.event);
       if (cbs) cbs.forEach((cb) => cb(parsed.info));
+      return;
+    }
+
+    if (parsed.event === 'response' && parsed.id) {
+      const cb = this._listeners.get(`response:${parsed.id}`);
+      if (cb) cb(parsed.info);
     }
   }
 
@@ -175,6 +206,13 @@ export class YouTubeControlAdapter {
    */
   destroy() {
     window.removeEventListener('message', this._onMessage);
+    if (this._listeningInterval) {
+      clearInterval(this._listeningInterval);
+      this._listeningInterval = null;
+    }
+    if (this._onIframeLoad) {
+      this.iframe?.removeEventListener('load', this._onIframeLoad);
+    }
     this._listeners.clear();
     this._pendingReady = [];
   }

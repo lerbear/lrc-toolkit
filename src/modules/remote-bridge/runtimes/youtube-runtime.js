@@ -161,7 +161,7 @@ export class YouTubeRuntime {
    * @returns {Promise<ActionResult<NormalizedTranscript | { noSubtitle: true }>>}
    */
   async getTranscript(versionId) {
-    if (!this._ready) return { status: 'notReady' };
+    if (!this._attached) return { status: 'notReady' };
 
     let tabId = null;
     try {
@@ -173,28 +173,53 @@ export class YouTubeRuntime {
 
       await this._waitForTabComplete(tabId, 15000);
 
-      const tracksResult = await chrome.tabs.sendMessage(tabId, { type: 'GET_CAPTION_TRACKS' });
-      if (!tracksResult || tracksResult.error) {
-        return { status: 'ok', result: { noSubtitle: true } };
-      }
+      const results = await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'MAIN',
+        func: () => {
+          let tracks = [];
+          if (typeof ytInitialPlayerResponse !== 'undefined') {
+            tracks = ytInitialPlayerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+          }
+          if (tracks.length === 0) {
+            for (const script of document.querySelectorAll('script')) {
+              const text = script.textContent;
+              if (!text || !text.includes('captionTracks')) continue;
+              const match = text.match(/"captionTracks"\s*:\s*(\[[\s\S]*?\])/);
+              if (match) {
+                try { tracks = JSON.parse(match[1]); break; } catch {}
+              }
+            }
+          }
+          return tracks.map(t => ({
+            languageCode: t.languageCode,
+            kind: t.kind || '',
+            name: t.name?.simpleText || '',
+            baseUrl: t.baseUrl && !t.baseUrl.includes('://')
+              ? `${location.origin}${t.baseUrl}`
+              : t.baseUrl,
+          }));
+        },
+      });
 
-      const tracks = tracksResult.tracks || tracksResult || [];
+      const tracks = results?.[0]?.result || [];
+      console.log('[YouTubeRuntime] Caption tracks found:', tracks.length);
       if (tracks.length === 0) return { status: 'ok', result: { noSubtitle: true } };
 
       const targetTrack = versionId
         ? tracks.find((t) => `${t.languageCode}-${t.kind || 'manual'}` === versionId) || tracks[0]
         : tracks[0];
 
-      const jsonResult = await chrome.tabs.sendMessage(tabId, {
-        type: 'FETCH_JSON3',
-        baseUrl: targetTrack.baseUrl,
-      });
+      const json3Url = targetTrack.baseUrl.includes('fmt=') ? targetTrack.baseUrl : targetTrack.baseUrl + '&fmt=json3';
+      console.log('[YouTubeRuntime] Fetching json3 from:', json3Url.substring(0, 100));
 
-      if (!jsonResult || !jsonResult.data) {
-        return { status: 'error', reason: jsonResult?.error || 'noJson3Data' };
+      const resp = await fetch(json3Url, { credentials: 'include' });
+      if (!resp.ok) {
+        return { status: 'error', reason: `fetch json3 failed: ${resp.status}` };
       }
+      const data = await resp.json();
 
-      const normalized = this._normalizer.normalize(jsonResult.data, 'youtube', targetTrack);
+      const normalized = this._normalizer.normalize(data, 'youtube', targetTrack);
       if ('parseFailed' in normalized) {
         return { status: 'error', reason: normalized.reason };
       }

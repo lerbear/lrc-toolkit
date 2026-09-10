@@ -113,7 +113,7 @@ export class RemoteBridgeCoordinator {
    * @returns {Object | null}
    */
   getRuntime() {
-    return this._phase === 'ready' ? this._runtime : null;
+    return (this._phase === 'ready' || this._phase === 'degraded') ? this._runtime : null;
   }
 
   /**

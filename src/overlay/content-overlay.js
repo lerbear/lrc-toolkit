@@ -52,17 +52,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 });
 
-console.log('[content-overlay] overlay content script 已加载');
-
-(async () => {
-    try {
-        const { learn_button_behavior } = await chrome.storage.local.get('learn_button_behavior');
-        if (learn_button_behavior === 'overlay') {
-            await ensureInitialized();
-            await ctrl.activate();
-            console.log('[content-overlay] 自动激活完成');
-        }
-    } catch (e) {
-        console.warn('[content-overlay] 自动激活失败:', e);
-    }
-})();
+console.log('[content-overlay] overlay content script 已加载（仅响应 popup 激活）');

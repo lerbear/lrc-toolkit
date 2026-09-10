@@ -142,7 +142,7 @@ export class OverlayController {
         this._panelEl = document.createElement('div');
         this._panelEl.className = 'overlay-panel';
         this._panelEl.style.cssText = `
-            position: fixed; top: 0; right: 0; width: 480px; height: 100vh;
+            position: fixed; top: 0; right: 0; width: 420px; max-width: 100vw; height: 100vh; max-height: 100vh;
             background: #ffffff; border-left: 2px solid #FF6B35;
             box-shadow: -4px 0 12px rgba(0,0,0,0.15); z-index: 2147483646;
             display: flex; flex-direction: column; overflow: hidden;
@@ -154,25 +154,39 @@ export class OverlayController {
         header.className = 'overlay-header';
         header.style.cssText = `
             display: flex; align-items: center; justify-content: space-between;
-            padding: 10px 14px; border-bottom: 1px solid #f3f4f6;
-            background: #f9fafb; flex-shrink: 0;
+            padding: 8px 12px; border-bottom: 1px solid #f3f4f6;
+            background: #f9fafb; flex-shrink: 0; min-height: 40px;
         `;
 
         const title = document.createElement('span');
         title.className = 'overlay-title';
-        title.textContent = `LRC Toolkit — ${this._platform.getSite()}`;
+        title.textContent = `LRC v0910b — ${this._platform.getSite()}`;
         title.style.cssText = 'font-size: 13px; font-weight: 600; color: #6b7280;';
+
+        const btnGroup = document.createElement('div');
+        btnGroup.style.cssText = 'display: flex; align-items: center; gap: 4px;';
+
+        const refreshBtn = document.createElement('button');
+        refreshBtn.className = 'overlay-refresh-btn';
+        refreshBtn.textContent = '↻ 刷新';
+        refreshBtn.title = '重新加载字幕';
+        refreshBtn.style.cssText = 'background: #f3f4f6; border: 1px solid #d1d5db; cursor: pointer; font-size: 13px; color: #374151; padding: 4px 10px; border-radius: 4px; line-height: 1.4;';
+        refreshBtn.addEventListener('click', () => {
+            this._loadSubtitles();
+        });
 
         const closeBtn = document.createElement('button');
         closeBtn.className = 'overlay-close-btn';
         closeBtn.textContent = '×';
-        closeBtn.style.cssText = 'background: none; border: none; cursor: pointer; font-size: 20px; color: #9ca3af; padding: 0 6px;';
+        closeBtn.style.cssText = 'background: none; border: none; cursor: pointer; font-size: 24px; color: #9ca3af; padding: 0 4px; line-height: 1;';
         closeBtn.addEventListener('click', () => {
             this.deactivate();
         });
 
         header.appendChild(title);
-        header.appendChild(closeBtn);
+        btnGroup.appendChild(refreshBtn);
+        btnGroup.appendChild(closeBtn);
+        header.appendChild(btnGroup);
 
         this._contentEl = document.createElement('div');
         this._contentEl.className = 'overlay-content';
@@ -216,29 +230,35 @@ export class OverlayController {
      */
     async _loadSubtitles() {
         if (!this._contentEl || !this._cardPanel) return;
-
-        this._contentEl.innerHTML = '<div class="overlay-loading">加载字幕中…</div>';
+        const el = this._contentEl;
+        const log = (msg) => { el.innerHTML = `<div class="overlay-loading" style="font-size:12px;text-align:left;padding:8px;">${msg}</div>`; };
 
         try {
+            log('① 加载字幕（轨道获取 + 内容 fetch + 格式转换）…');
             const lines = await this._subtitleLoader.load(this._currentVideoId, {
                 site: this._platform.getSite(),
             });
+            console.log('[Overlay] SubtitleLoader.load 返回行数:', lines.length);
 
             if (lines.length === 0) {
-                this._contentEl.innerHTML = '<div class="overlay-loading">无可用字幕</div>';
+                const trackLog = this._subtitleLoader?.logger?.getLog() || [];
+                log(`① 无字幕。降级日志: <pre style="font-size:10px;white-space:pre-wrap;">${JSON.stringify(trackLog, null, 1)}</pre>`);
                 return;
             }
 
-            this._contentEl.innerHTML = '';
-            this._cardPanel.mount(this._contentEl);
+            log(`② 解析成功: ${lines.length} 行，渲染中…`);
+            el.innerHTML = '';
+            this._cardPanel.mount(el);
             this._cardPanel.render(lines);
             this._cardPanel.startRAF(() => this._playerBridge.getCurrentTime());
             console.log(`[OverlayController] 字幕加载完成: ${lines.length} 行`);
+
         } catch (e) {
-            console.error('[OverlayController] 字幕加载失败:', e);
-            this._contentEl.innerHTML = '<div class="overlay-loading">字幕加载失败</div>';
+            console.error('[OverlayController] 加载异常:', e);
+            log(`<span style="color:#ef4444;">异常: ${e.message}</span>`);
         }
     }
+
 
     /**
      * 停用 overlay。

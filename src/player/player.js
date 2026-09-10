@@ -30,113 +30,13 @@ import { toggleFilterSection, toggleFocusMode, toggleSearchBox } from '../module
 //     Optional seekTo (default null) auto-seeks after metadata loaded;
 //     if null, will query last record.position for auto-restore.
 // ============================================================
-function loadMediaWithLearning(url, title, file, sourceInfo, autoplay = true, seekTo = null) {
-    // MV3 CSP blocks loading https://www.youtube.com/iframe_api in extension pages.
-    // Redirect YouTube URLs to remote-bridge mode (iframe + postMessage, no iframe_api needed).
-    const ytMatch = url?.match?.(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
-    const ytId = (ytMatch && ytMatch[2].length === 11) ? ytMatch[2] : null;
-    if (ytId) {
-        console.log('[Player] YouTube URL detected, redirecting to remote-bridge mode: videoId=' + ytId);
-        const params = new URLSearchParams({ platform: 'youtube', videoRef: ytId });
-        initRemoteMode(params);
-        return;
-    }
-
-    // Call original loadMedia first (synchronous, creates nativeEl)
-    mediaEngine.loadMedia(url, title, file, autoplay);
-
-    if (!sourceInfo) return;
-
-    // Sync-set sourceId for immediate access (subtitle save in setupLoadButton needs it before async pairing resolves)
-    if (sourceInfo.source_id) {
-        mediaEngine._currentSourceId = sourceInfo.source_id;
-    }
-
-    // Async: resolve source_id and attach listeners
-    (async () => {
-        let sourceId = null;
-        try {
-            await LearningDB.init();
-            const pairing = await LearningDB.findOrCreatePairing(sourceInfo);
-            sourceId = pairing.source_id;
-            mediaEngine._currentSourceId = sourceId;
-        } catch (e) {
-            console.warn('[LearningDB] findOrCreatePairing failed:', e);
-            return;
-        }
-
-        // Auto-restore last position if seekTo not provided
-        let actualSeekTo = seekTo;
-        if (actualSeekTo == null) {
-            try {
-                const rec = await LearningDB.getRecord(sourceId);
-                actualSeekTo = rec?.position || 0;
-            } catch (e) {
-                console.warn('[LearningDB] getRecord for restore failed:', e);
-                actualSeekTo = 0;
-            }
-        }
-
-        const el = mediaEngine.nativeEl;
-        if (!el || !sourceId) return;
-
-        let lastFlush = 0;
-        el.addEventListener('loadedmetadata', () => {
-            LearningDB.putRecord({
-                source_id: sourceId,
-                duration: el.duration || 0,
-                increment_play: true,
-            }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
-
-            // Auto-seek to last position (or explicit seekTo)
-            if (actualSeekTo > 0 && typeof mediaEngine.seekTo === 'function') {
-                try { mediaEngine.seekTo(actualSeekTo); }
-                catch (e) { console.warn('[LearningDB] seekTo restore failed:', e); }
-            }
-
-            if (typeof renderRecentWatchList === 'function') {
-                setTimeout(renderRecentWatchList, 1500);
-            }
-        }, { once: true });
-        el.addEventListener('timeupdate', () => {
-            const now = Date.now();
-            if (now - lastFlush >= 5000) {
-                lastFlush = now;
-                LearningDB.putRecord({
-                    source_id: sourceId,
-                    position: el.currentTime || 0,
-                    duration: el.duration || 0,
-                }).catch(e => console.warn('[LearningDB] putRecord failed:', e));
-            }
-        });
-    })();
-}
+// loadMediaWithLearning — moved to ./modules/media-loader.js (C6 batch 4)
 
 // Expose to window for app.js restoreOpenlistPairing and options.js LOAD_RESTORE flow
 window.loadMediaWithLearning = loadMediaWithLearning;
 
 // Restore subtitles from parsed_cues cache (called by LOAD_RESTORE after media loads)
-async function restoreCachedSubtitles(pairing) {
-    try {
-        const subRef = pairing?.subtitle_ref;
-        if (!subRef?.cue_cache_id) return false;
-        const cached = await LearningDB.getParsedCues(subRef.cue_cache_id);
-        if (!cached?.cues?.lines?.length) return false;
-        if (typeof _setSubtitlesData === 'function') {
-            _setSubtitlesData(cached.cues.lines);
-        }
-        if (cached.cues.language) window.currentLanguage = cached.cues.language;
-        if (typeof _renderSubtitleCards === 'function') _renderSubtitleCards();
-        if (typeof _initAfterDataLoaded === 'function') _initAfterDataLoaded();
-        const ws = document.getElementById('welcome-screen');
-        if (ws) ws.style.display = 'none';
-        console.log('[Restore] Subtitles restored from cache:', cached.cues.lines.length, 'lines');
-        return true;
-    } catch (e) {
-        console.warn('[Restore] Subtitle restore failed:', e);
-        return false;
-    }
-}
+// restoreCachedSubtitles — moved to ./modules/media-loader.js (C6 batch 4)
 window.restoreCachedSubtitles = restoreCachedSubtitles;
 
 // Flush final position when page is hidden/closed
@@ -508,6 +408,7 @@ import { toggleTheme, initTheme, toggleFullscreen } from './modules/theme-fullsc
 import { parseSrt, parseVtt, parseAss, parseAssTime, parseLrc, parseChapterContent, parseLrcStyleContent, applyTranslationContent, applyRubyContent, applySpeakerContent, applyVocabContent, detectLanguageFromText, convertLinesToSubtitlesData, escapeHtml, detectSubtitleFormat, getFormat } from './modules/subtitle-parser.js';
 import { kataToHira, hasKanji, isKanaOrSymbol, getPosTag, getPosDetail, mergePunctuationTokens, tokenizeLineWords, tokenizeLineWordsWithDetails, annotateVocab } from './modules/subtitle-annotator.js';
 import { applyVerbatimLines, tokenizeVerbatimLine, buildCharToVerbatimMap, mapVerbatimWords } from './modules/verbatim-lyric.js';
+import { initMediaLoader, loadMediaWithLearning, restoreCachedSubtitles } from './modules/media-loader.js';
 
 // shared/study-list.js 兼容挂载（study-list.js 通过 window 访问这些接口）
 window.escapeRegExp = escapeRegExp;
@@ -523,6 +424,7 @@ initSubtitleNavigate({ playbackPort, muteBtn, volumeSlider, updateVolumeIcon, se
 initSearchOutline({ playbackPort, setPlaybackRate, updateUI });
 initCardManagement({ playbackPort });
 initCCOverlay({ playbackPort });
+initMediaLoader({ initRemoteMode, mediaEngine, LearningDB, _setSubtitlesData, _renderSubtitleCards, _initAfterDataLoaded });
 
 // ============================================================
 // 5. Extension-specific: Settings, OpenList, File Import

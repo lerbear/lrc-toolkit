@@ -1,84 +1,61 @@
 // ============================================================
-// player-translate.js - player 翻译 UI 层（委托 translate-core 共享逻辑）
+// player-translate.js - player 翻译 UI 层（时间驱动协调器 + 全量批量调度）
 // ============================================================
 
 import { AppState, AppConstants, _log, _warn } from '../../modules/state.js';
 import { renderMarkdown } from '../../modules/utils.js';
 import { mediaEngine } from './media-engine.js';
 import { subtitlesContainer } from './app-state.js';
+import { loadTranslateBehavior, saveTranslateBehavior } from '../../modules/translate-behavior.js';
+import { createTranslateCoordinator } from '../../modules/translate-coordinator.js';
+import { translateAllBatch } from '../../modules/translate-batch.js';
+import { setTranslateStateProvider, setTranslateSettingsProvider } from '../../modules/subtitle-export.js';
 import {
-    BATCH_SIZE, PRIORITY_RADIUS, STATUS_VALIDITY_MS, SCROLL_RESTORE_TOLERANCE_PX, GESTURE_EVENTS,
-    isBatchAllEmpty, sortIndicesByPriority, translateTextsBatch, translateApiCaller,
-    createAbortController, abortTranslation, createTranslateFlowState,
+    BATCH_SIZE, STATUS_VALIDITY_MS,
+    isBatchAllEmpty, translateTextsBatch, translateApiCaller,
+    createAbortController, abortTranslation, createTranslateFlowState, createAbortId,
 } from '../../modules/translate-core.js';
 
 let flowState = createTranslateFlowState();
+export function getFlowState() { return flowState; }
 let progressBarEl = null;
 let progressTextEl = null;
-let gestureHandler = null;
+let coordinator = null;
+
+export function getCoordinator() { return coordinator; }
 
 export let translationSettings = { provider: 'google', targetLang: 'zh-CN', autoTranslateYouTube: true };
 
+function getTranslateSettings() {
+    const provider = translationSettings.provider || 'google';
+    const targetLang = translationSettings.targetLang || 'zh-CN';
+    const sourceLang = AppState.currentLanguage === 'ja' ? 'ja' : 'auto';
+    return { sourceLang, targetLang, provider, abortId: flowState.abortId };
+}
+
 // ============================================================
-// 位置快照与用户手势监听
+// 协调器初始化（替代 initLazyTranslate）
 // ============================================================
 
-function captureScrollSnapshot() {
-    const container = subtitlesContainer;
-    if (!container) return null;
-
-    const scrollTop = container.scrollTop;
-    let centerIndex = 0;
-    try {
-        const currentTimeMs = mediaEngine.getCurrentTime() * 1000;
-        for (let i = 0; i < AppState.subtitlesData.length; i++) {
-            if (AppState.subtitlesData[i].timestamp <= currentTimeMs) centerIndex = i;
-            else break;
-        }
-    } catch {
-        centerIndex = 0;
+export function initTranslateCoordinator(container) {
+    if (coordinator) {
+        coordinator.stop();
     }
-
-    return { scrollTop, centerIndex, userScrolled: false };
-}
-
-function registerUserScrollGesture(snapshot) {
-    const container = subtitlesContainer;
-    if (!container || !snapshot) return;
-
-    gestureHandler = () => { snapshot.userScrolled = true; };
-    for (const evt of GESTURE_EVENTS) {
-        container.addEventListener(evt, gestureHandler, { passive: true });
-    }
-}
-
-function unregisterUserScrollGesture() {
-    const container = subtitlesContainer;
-    if (!container || !gestureHandler) return;
-
-    for (const evt of GESTURE_EVENTS) {
-        container.removeEventListener(evt, gestureHandler);
-    }
-    gestureHandler = null;
-}
-
-function restoreScrollSnapshot(snapshot) {
-    const container = subtitlesContainer;
-    if (!snapshot || !container) return;
-
-    if (snapshot.userScrolled) {
-        console.log('[Player] Scroll restore skipped: user scrolled during translation');
-        return;
-    }
-
-    requestAnimationFrame(() => {
-        const anchorCard = container.querySelector(`[data-line-index="${snapshot.centerIndex}"]`);
-        if (anchorCard) {
-            container.scrollTop = anchorCard.offsetTop - container.clientHeight / 2;
-        } else {
-            container.scrollTop = snapshot.scrollTop;
-        }
+    coordinator = createTranslateCoordinator({
+        getVideoElement: () => mediaEngine.getVideoElement?.() ?? null,
+        getMediaEngine: () => mediaEngine,
+        getSubtitlesData: () => AppState.subtitlesData,
+        getSettings: () => getTranslateSettings(),
+        onTranslated: (indices, translations) => updateCardTranslation(indices),
+        onFailed: (indices) => console.warn('[Player] 翻译失败:', indices),
+        onStatsChange: (stats) => console.debug('[Player] 翻译统计:', stats),
     });
+    coordinator.start();
+
+    setTranslateStateProvider(() => coordinator?.getState());
+    setTranslateSettingsProvider(() => getTranslateSettings());
+
+    return coordinator;
 }
 
 // ============================================================
@@ -109,7 +86,7 @@ function updateSingleCardTranslation(cardEl, lineIndex) {
     translationEl.innerHTML = renderMarkdown(translation);
 }
 
-function updateCardTranslation(indices) {
+export function updateCardTranslation(indices) {
     const container = subtitlesContainer;
     if (!container) return;
 
@@ -189,14 +166,14 @@ export function _showTranslationStatus(status, detail) {
             updateTranslateProgressBar(detail || '翻译中...');
         } else {
             translateBtn.style.opacity = '1';
-            translateBtn.textContent = '翻译字幕';
+            translateBtn.textContent = '全文翻译';
             hideTranslateProgressBar();
         }
     }
 }
 
 // ============================================================
-// 翻译主流程
+// 全量翻译主流程（委托 translateAllBatch，与按需翻译并存）
 // ============================================================
 
 export async function translateAllSubtitles(forceRetranslate) {
@@ -209,165 +186,64 @@ export async function translateAllSubtitles(forceRetranslate) {
         return;
     }
     flowState.isTranslating = true;
-    flowState.failedBatchCount = 0;
-    flowState.totalBatchCount = 0;
-    console.log('[Player] Starting translation, forceRetranslate=', forceRetranslate, 'totalLines=', AppState.subtitlesData.length);
+    console.log('[Player] Starting full translation, forceRetranslate=', forceRetranslate, 'totalLines=', AppState.subtitlesData.length);
 
-    const snapshot = captureScrollSnapshot();
-    flowState.scrollSnapshot = snapshot;
-    registerUserScrollGesture(snapshot);
     createAbortController(flowState);
+    flowState.abortId = createAbortId();
     setupTranslateProgressBar();
-
     _showTranslationStatus('translating');
 
     try {
         const result = await chrome.storage.local.get('lrc_translation_settings');
         const settings = result.lrc_translation_settings || {};
-        const provider = settings.provider || 'google';
-        const targetLang = settings.targetLang || 'zh-CN';
-        const sourceLang = AppState.currentLanguage === 'ja' ? 'ja' : 'auto';
-        console.log('[Player] Translation settings:', { provider, targetLang, sourceLang });
+        translationSettings.provider = settings.translateProvider || 'google';
+        translationSettings.targetLang = settings.targetLang || 'zh-CN';
 
-        const texts = [];
-        const indices = [];
-        for (let i = 0; i < AppState.subtitlesData.length; i++) {
-            if (forceRetranslate || !AppState.subtitlesData[i].translation) {
-                texts.push(AppState.subtitlesData[i].text);
-                indices.push(i);
-            }
-        }
+        const translateSettings = {
+            sourceLang: AppState.currentLanguage === 'ja' ? 'ja' : 'auto',
+            targetLang: translationSettings.targetLang,
+            provider: translationSettings.provider,
+            abortId: flowState.abortId,
+        };
 
-        if (texts.length === 0) {
-            console.log('[Player] No texts to translate');
-            _showTranslationStatus('done');
-            return;
-        }
+        const coordState = coordinator?.getState();
+        const { translated, failed } = await translateAllBatch({
+            subtitlesData: AppState.subtitlesData,
+            state: coordState,
+            settings: translateSettings,
+            forceRetranslate: forceRetranslate === true,
+            onProgress: (done, total) => {
+                _showTranslationStatus('translating', `${done}/${total}`);
+            },
+            signal: flowState.signal,
+        });
 
-        console.log('[Player] Translating', texts.length, 'lines...');
-
-        const currentTimeMs = mediaEngine.getCurrentTime() * 1000;
-        let centerIndex = 0;
-        for (let i = 0; i < AppState.subtitlesData.length; i++) {
-            if (AppState.subtitlesData[i].timestamp <= currentTimeMs) centerIndex = i;
-            else break;
-        }
-
-        const { priorityIndices, restIndices } = sortIndicesByPriority(indices, centerIndex, PRIORITY_RADIUS);
-        const priorityTexts = priorityIndices.map(idx => texts[indices.indexOf(idx)]);
-        const restTexts = restIndices.map(idx => texts[indices.indexOf(idx)]);
-
-        flowState.totalBatchCount =
-            Math.ceil(priorityTexts.length / BATCH_SIZE) + Math.ceil(restTexts.length / BATCH_SIZE);
-
-        const translateSettings = { sourceLang, targetLang, provider };
-
-        // 优先批次翻译
-        if (priorityTexts.length > 0) {
-            const priorityBatches = Math.ceil(priorityTexts.length / BATCH_SIZE);
-            for (let batch = 0; batch < priorityTexts.length; batch += BATCH_SIZE) {
-                if (flowState.signal?.aborted) break;
-
-                const batchNum = Math.floor(batch / BATCH_SIZE) + 1;
-                const batchTexts = priorityTexts.slice(batch, batch + BATCH_SIZE);
-                const batchIndices = priorityIndices.slice(batch, batch + BATCH_SIZE);
-
-                try {
-                    const { translations, isAllEmpty } = await translateTextsBatch(
-                        translateApiCaller, batchTexts, batchIndices, translateSettings
-                    );
-
-                    for (let j = 0; j < batchIndices.length; j++) {
-                        const translation = translations[j];
-                        if (translation !== undefined && translation !== null) {
-                            AppState.subtitlesData[batchIndices[j]].translation = translation;
-                        }
-                    }
-
-                    if (isAllEmpty) {
-                        flowState.failedBatchCount++;
-                        _showTranslationStatus('translating', `第${batchNum}批失败，已跳过`);
-                    } else {
-                        updateCardTranslation(batchIndices);
-                        _showTranslationStatus('translating', `附近 ${batchNum}/${priorityBatches}`);
-                    }
-                } catch (e) {
-                    console.warn('[Player] Translation batch failed:', e);
-                    flowState.failedBatchCount++;
-                    _showTranslationStatus('translating', `第${batchNum}批失败，已跳过`);
-                }
-            }
-        }
-
-        // 后台批次翻译
-        if (restTexts.length > 0 && !flowState.signal?.aborted) {
-            const restBatches = Math.ceil(restTexts.length / BATCH_SIZE);
-            for (let batch = 0; batch < restTexts.length; batch += BATCH_SIZE) {
-                if (flowState.signal?.aborted) break;
-
-                const batchNum = Math.floor(batch / BATCH_SIZE) + 1;
-                const batchTexts = restTexts.slice(batch, batch + BATCH_SIZE);
-                const batchIndices = restIndices.slice(batch, batch + BATCH_SIZE);
-
-                try {
-                    const { translations, isAllEmpty } = await translateTextsBatch(
-                        translateApiCaller, batchTexts, batchIndices, translateSettings
-                    );
-
-                    for (let j = 0; j < batchIndices.length; j++) {
-                        const translation = translations[j];
-                        if (translation !== undefined && translation !== null) {
-                            AppState.subtitlesData[batchIndices[j]].translation = translation;
-                        }
-                    }
-
-                    if (isAllEmpty) {
-                        flowState.failedBatchCount++;
-                        _showTranslationStatus('translating', `第${batchNum}批失败，已跳过`);
-                    } else {
-                        updateCardTranslation(batchIndices);
-                        _showTranslationStatus('translating', `后台 ${batchNum}/${restBatches}`);
-                    }
-                } catch (e) {
-                    console.warn('[Player] Translation batch failed:', e);
-                    flowState.failedBatchCount++;
-                    _showTranslationStatus('translating', `第${batchNum}批失败，已跳过`);
-                }
-            }
-        }
-
-        console.log('[Player] Translation complete, refreshing rendered cards...');
         refreshAllRenderedTranslations();
 
         const aborted = flowState.signal?.aborted;
-        const failed = flowState.failedBatchCount;
-        const total = flowState.totalBatchCount;
-
         if (aborted) {
-            _showTranslationStatus('done', failed > 0 ? `已取消，${failed}批失败` : '已取消');
+            _showTranslationStatus('done', '已取消');
         } else if (failed === 0) {
             _showTranslationStatus('done');
-        } else if (failed < total) {
-            _showTranslationStatus('done', `完成，${failed}批失败`);
+        } else if (failed < translated + failed) {
+            _showTranslationStatus('done', `完成，${failed}条失败`);
         } else {
             _showTranslationStatus('error', '翻译服务不可用');
         }
     } catch (e) {
-        console.error('[Player] Translation failed:', e);
+        console.error('[Player] Full translation failed:', e);
         _showTranslationStatus('error', '翻译服务不可用');
     } finally {
-        restoreScrollSnapshot(flowState.scrollSnapshot);
-        unregisterUserScrollGesture();
         hideTranslateProgressBar();
         flowState.controller = null;
         flowState.signal = null;
-        flowState.scrollSnapshot = null;
         flowState.isTranslating = false;
     }
 }
 
 export function handleTranslateButtonClick() {
     if (flowState.isTranslating) {
+        _showTranslationStatus('done', '已取消');
         abortTranslation(flowState);
     } else {
         translateAllSubtitles(true);
@@ -378,22 +254,10 @@ export function _initPlayerTranslation() {
     console.log('[Player] _initPlayerTranslation() called');
     chrome.storage.local.get('lrc_translation_settings', (result) => {
         const settings = result.lrc_translation_settings || {};
-        translationSettings.provider = settings.provider || 'google';
+        translationSettings.provider = settings.translateProvider || 'google';
         translationSettings.targetLang = settings.targetLang || 'zh-CN';
         translationSettings.autoTranslateYouTube = settings.autoTranslateYouTube !== false;
         console.log('[Player] Translation settings loaded:', translationSettings);
-    });
-
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'local' && changes.lrc_translate_request) {
-            const request = changes.lrc_translate_request.newValue;
-            console.log('[Player] storage change detected: lrc_translate_request', request);
-            if (request?.timestamp) {
-                console.log('[Player] Received translate request, forceRetranslate=', request.forceRetranslate);
-                chrome.storage.local.remove('lrc_translate_request');
-                translateAllSubtitles(request.forceRetranslate || false);
-            }
-        }
     });
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -401,7 +265,7 @@ export function _initPlayerTranslation() {
             const newSettings = changes.lrc_translation_settings.newValue || {};
             const oldProvider = translationSettings.provider;
             const oldTargetLang = translationSettings.targetLang;
-            translationSettings.provider = newSettings.provider || 'google';
+            translationSettings.provider = newSettings.translateProvider || 'google';
             translationSettings.targetLang = newSettings.targetLang || 'zh-CN';
             translationSettings.autoTranslateYouTube = newSettings.autoTranslateYouTube !== false;
 
@@ -409,7 +273,10 @@ export function _initPlayerTranslation() {
                 for (const line of AppState.subtitlesData) {
                     line.translation = '';
                 }
-                translateAllSubtitles(true);
+                refreshAllRenderedTranslations();
+                coordinator?.reset();
+                initTranslateCoordinator(subtitlesContainer);
+                coordinator?.requestTick();
             }
         }
     });
@@ -423,4 +290,59 @@ export function _initPlayerTranslation() {
     } else {
         console.warn('[Player] translate-btn not found, translation init skipped button binding');
     }
+
+    bindDrawerAutoTranslateToggle();
+    bindEngineSelector();
+}
+
+function bindEngineSelector() {
+    const selector = document.getElementById('translate-engine-selector');
+    if (!selector) {
+        console.warn('[Player] translate-engine-selector not found');
+        return;
+    }
+
+    chrome.storage.local.get('lrc_translation_settings', (result) => {
+        const settings = result.lrc_translation_settings || {};
+        const current = settings.translateProvider || 'google';
+        selector.querySelectorAll('.engine-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.engine === current);
+        });
+    });
+
+    selector.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.engine-btn');
+        if (!btn) return;
+        const engine = btn.dataset.engine;
+        const result = await chrome.storage.local.get('lrc_translation_settings');
+        const ts = result.lrc_translation_settings || {};
+        if (ts.translateProvider === engine) return;
+        ts.translateProvider = engine;
+        await chrome.storage.local.set({ lrc_translation_settings: ts });
+        selector.querySelectorAll('.engine-btn').forEach(b => {
+            b.classList.toggle('active', b === btn);
+        });
+        console.log('[Player] Engine switched to:', engine);
+    });
+}
+
+async function bindDrawerAutoTranslateToggle() {
+    const toggle = document.getElementById('auto-translate-toggle');
+    if (!toggle) {
+        console.warn('[Player] auto-translate-toggle not found');
+        return;
+    }
+    try {
+        toggle.checked = await loadTranslateBehavior('player');
+    } catch (e) {
+        console.warn('[Player] Failed to init auto-translate toggle:', e);
+    }
+    toggle.addEventListener('change', async (e) => {
+        try {
+            await saveTranslateBehavior('player', { autoTranslateOnLoad: e.target.checked });
+            console.log('[Player] auto-translate-toggle saved:', e.target.checked);
+        } catch (e) {
+            console.warn('[Player] Failed to save auto-translate toggle:', e);
+        }
+    });
 }

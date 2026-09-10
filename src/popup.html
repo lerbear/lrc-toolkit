@@ -238,49 +238,6 @@
             color: var(--popup-text);
         }
 
-        .popup-translate-btn {
-            width: 100%;
-            padding: 10px;
-            margin-top: 8px;
-            border: 1px solid var(--popup-accent-border);
-            border-radius: 8px;
-            background: var(--popup-accent-bg);
-            color: var(--popup-accent-soft);
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .popup-translate-btn:hover {
-            background: var(--popup-accent-bg-hover);
-            border-color: var(--popup-accent-border);
-        }
-
-        .popup-translate-btn:active {
-            transform: scale(0.98);
-        }
-
-        .translate-status {
-            font-size: 11px;
-            color: var(--popup-text-weak);
-            text-align: center;
-            margin-top: 6px;
-            min-height: 16px;
-            transition: opacity 0.3s;
-        }
-
-        .translate-status.translating {
-            color: var(--popup-accent-soft);
-        }
-
-        .translate-status.done {
-            color: #52c41a;
-        }
-
-        .translate-status.error {
-            color: #ff4d4f;
-        }
     </style>
 </head>
 
@@ -314,29 +271,6 @@
 
         <div class="popup-divider"></div>
 
-        <div class="popup-section">
-            <div class="popup-section-title">翻译</div>
-            <div class="popup-setting-row">
-                <span class="popup-label">翻译源</span>
-                <select id="translate-provider-select" class="popup-select">
-                    <option value="google">Google 翻译</option>
-                    <option value="microsoft">微软翻译</option>
-                </select>
-            </div>
-            <div class="popup-setting-row">
-                <span class="popup-label">目标语言</span>
-                <select id="translate-target-lang-select" class="popup-select">
-                    <option value="zh-CN">中文（简体）</option>
-                    <option value="zh-TW">中文（繁体）</option>
-                    <option value="en">English</option>
-                    <option value="ko">한국어</option>
-                </select>
-            </div>
-            <button class="popup-translate-btn" id="btn-translate">翻译字幕</button>
-            <div class="translate-status" id="translate-status"></div>
-        </div>
-
-        <div class="popup-divider"></div>
 
         <div class="popup-footer">
             <button class="popup-footer-btn" id="btn-settings">设置</button>

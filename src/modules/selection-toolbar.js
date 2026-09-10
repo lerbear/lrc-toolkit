@@ -780,6 +780,36 @@ export function initSelectionToolbar() {
     });
 
     // ---- 翻译 ----
+    const ERROR_TIP_MAP = {
+        rate_limit: '翻译服务限流，请稍后重试',
+        endpoint_auth: '翻译端点不可达，请检查网络或切换翻译源',
+        no_api_key: '未配置 API Key，请在选项页设置',
+        network: '网络错误，请检查网络连接',
+        empty: '(无译文)',
+        aborted: '翻译已取消',
+        unknown: '翻译失败，请重试',
+    };
+
+    function classifyLegacyErrorString(msg) {
+        if (/429|503|限流|rate.?limit/i.test(msg)) return 'rate_limit';
+        if (/401|403|404|endpoint.?auth|不可达|unreachable/i.test(msg)) return 'endpoint_auth';
+        if (/API Key|未配置|no.?api.?key/i.test(msg)) return 'no_api_key';
+        if (/网络|network|fetch|abort/i.test(msg)) return 'network';
+        return 'unknown';
+    }
+
+    function mapTranslateErrorToUserTip(error) {
+        let type;
+        if (typeof error === 'string') {
+            type = classifyLegacyErrorString(error);
+        } else if (error && typeof error === 'object') {
+            type = error.type || classifyLegacyErrorString(error.message || '');
+        } else {
+            type = 'unknown';
+        }
+        return { tip: ERROR_TIP_MAP[type] || ERROR_TIP_MAP.unknown, type };
+    }
+
     async function handleTranslate() {
         const text = toolbarState.selectedText;
         if (!text) return;
@@ -799,7 +829,9 @@ export function initSelectionToolbar() {
         });
 
         if (response?.error) {
-            translateResult.textContent = `翻译失败：${response.error}`;
+            const { tip, type } = mapTranslateErrorToUserTip(response.error);
+            translateResult.textContent = tip;
+            console.warn('[LRC Toolkit] Toolbar translate failed', { type, provider, error: response.error });
         } else if (response?.translations?.length > 0) {
             translateResult.textContent = response.translations[0] || '(无译文)';
         } else {

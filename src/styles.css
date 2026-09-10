@@ -2285,6 +2285,45 @@ body.dark-mode .speaker-setting-label-secondary {
     transform: translateY(1px);
 }
 
+.engine-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #6b7280;
+    background: transparent;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.engine-btn:hover {
+    border-color: #d1d5db;
+    color: #374151;
+}
+
+.engine-btn.active {
+    color: #ffffff;
+    background: #4f46e5;
+    border-color: #4f46e5;
+}
+
+body.dark-mode .engine-btn {
+    color: #9ca3af;
+    border-color: #374151;
+}
+
+body.dark-mode .engine-btn:hover {
+    color: #e5e7eb;
+    border-color: #4b5563;
+}
+
+body.dark-mode .engine-btn.active {
+    color: #ffffff;
+    background: #6366f1;
+    border-color: #6366f1;
+}
+
 #import-file-btn,
 #reset-media-btn,
 #save-default-media-btn,

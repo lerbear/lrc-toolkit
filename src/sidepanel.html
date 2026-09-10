@@ -25,13 +25,6 @@
                 </svg>
             </button>
 
-            <button class="header-icon-btn" id="translate-btn" title="翻译字幕">
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1"></path>
-                    <path d="M14 14l3 3 5-5"></path>
-                </svg>
-            </button>
 
             <button class="header-icon-btn" id="more-btn">
                 <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
@@ -525,6 +518,26 @@
 
         <div class="tab-content" id="tab-settings">
             <div class="settings-list">
+
+                <div class="drawer-header">翻译</div>
+                <div style="padding: 10px 20px;">
+                    <button class="panel-btn" id="translate-btn" style="width: 100%; margin-bottom: 10px;">翻译字幕</button>
+                    <div class="drawer-item" style="justify-content: space-between; margin-bottom: 8px;">
+                        <span style="font-size: 14px;">翻译引擎</span>
+                        <div id="translate-engine-selector" style="display: flex; gap: 4px;">
+                            <button class="engine-btn" data-engine="google" title="Google 翻译">Google</button>
+                            <button class="engine-btn" data-engine="microsoft" title="Microsoft 翻译">Bing</button>
+                            <button class="engine-btn" data-engine="glm" title="智谱 GLM 翻译">GLM</button>
+                        </div>
+                    </div>
+                    <div class="drawer-item" style="justify-content: space-between;">
+                        <span style="font-size: 14px;">加载时自动翻译</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="auto-translate-toggle">
+                            <span class="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
 
                 <div class="drawer-header">说话人筛选</div>
                 <div style="padding: 10px 20px;">

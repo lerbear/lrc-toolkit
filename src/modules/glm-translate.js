@@ -26,13 +26,15 @@ function getLangLabel(lang) {
     return LANG_LABELS[lang] || lang || '原文';
 }
 
-async function callGLM(apiKey, model, systemPrompt, userContent) {
+async function callGLM(apiKey, model, systemPrompt, userContent, signal) {
     if (!apiKey) {
         throw new Error('GLM API Key 未配置');
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), GLM_REQUEST_TIMEOUT_MS);
+    const onExternalAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
         const response = await fetch(GLM_API_ENDPOINT, {
@@ -73,6 +75,7 @@ async function callGLM(apiKey, model, systemPrompt, userContent) {
         return content;
     } finally {
         clearTimeout(timeout);
+        if (signal) signal.removeEventListener('abort', onExternalAbort);
     }
 }
 
@@ -85,7 +88,7 @@ async function callGLM(apiKey, model, systemPrompt, userContent) {
  * @param {string} model - 模型名（默认 glm-4-flash）
  * @returns {Promise<string[]>} 译文数组（与 texts 一一对应）
  */
-export async function translateWithGLM(texts, sourceLang, targetLang, apiKey, model) {
+export async function translateWithGLM(texts, sourceLang, targetLang, apiKey, model, signal) {
     if (!texts || texts.length === 0) return [];
 
     const sl = getLangLabel(sourceLang === 'auto' ? '原文' : sourceLang);
@@ -99,7 +102,7 @@ export async function translateWithGLM(texts, sourceLang, targetLang, apiKey, mo
 4. 如果某行原文无法翻译（如纯标点或空白），输出空白行`;
 
     const userContent = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
-    const reply = await callGLM(apiKey, model, systemPrompt, userContent);
+    const reply = await callGLM(apiKey, model, systemPrompt, userContent, signal);
 
     // GLM 可能用 "1. 译文" 格式或纯行格式返回，需要解析
     const lines = reply.split('\n').map(l => l.trim()).filter(l => l.length > 0);

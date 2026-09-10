@@ -2,6 +2,18 @@
 // subtitle-export.js - 导出功能模块（从 shared/export.js 迁移）
 // ============================================================
 import { AppState } from './state.js';
+import { translateForExport } from './translate-batch.js';
+
+let translateStateProvider = null;
+let translateSettingsProvider = null;
+
+export function setTranslateStateProvider(provider) {
+    translateStateProvider = provider;
+}
+
+export function setTranslateSettingsProvider(provider) {
+    translateSettingsProvider = provider;
+}
 
 export function millisecondsToASS(milliseconds) {
     const totalSeconds = milliseconds / 1000;
@@ -93,7 +105,7 @@ function showSubtitleExportMenu() {
     document.getElementById('export-cancel').addEventListener('click', closeSubtitleMenu);
     document.getElementById('export-modal-overlay').addEventListener('click', closeSubtitleMenu);
 
-    document.getElementById('export-confirm-btn').addEventListener('click', () => {
+    document.getElementById('export-confirm-btn').addEventListener('click', async () => {
         const format = document.querySelector('input[name="sub-format"]:checked').value;
         const incOriginal = document.getElementById('opt-original').checked;
         const incTrans = document.getElementById('opt-translation').checked;
@@ -102,7 +114,7 @@ function showSubtitleExportMenu() {
             alert("请至少选择一项内容");
             return;
         }
-        exportGenericSubtitles(format, incOriginal, incTrans);
+        await exportGenericSubtitles(format, incOriginal, incTrans);
         closeSubtitleMenu();
     });
 }
@@ -391,7 +403,32 @@ function exportCSV(selectedColumns) {
     downloadFile(csv, filename, 'text/csv;charset=utf-8');
 }
 
-function exportGenericSubtitles(format, includeOriginal, includeTranslation) {
+async function exportGenericSubtitles(format, includeOriginal, includeTranslation) {
+    if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) {
+        alert('无字幕可导出');
+        return;
+    }
+
+    if (includeTranslation) {
+        const state = translateStateProvider?.();
+        const settings = translateSettingsProvider?.();
+        if (state && settings) {
+            console.log('[Export] 导出前翻译未翻译条目...');
+            try {
+                await translateForExport({
+                    subtitlesData: AppState.subtitlesData,
+                    state,
+                    settings,
+                    onProgress: (done, total) => {
+                        console.debug(`[Export] 翻译进度: ${done}/${total}`);
+                    },
+                });
+            } catch (e) {
+                console.warn('[Export] 导出前翻译失败，继续导出已有译文:', e?.message || e);
+            }
+        }
+    }
+
     let content = '';
 
     if (format === 'ass') {
@@ -547,7 +584,7 @@ function showExportMenu(type) {
                         </div>
                     `;
 
-        confirmCallback = () => {
+        confirmCallback = async () => {
             const format = document.querySelector('input[name="sub-format"]:checked').value;
             const incOriginal = document.getElementById('opt-original').checked;
             const incTrans = document.getElementById('opt-translation').checked;
@@ -557,7 +594,7 @@ function showExportMenu(type) {
                 return;
             }
 
-            exportGenericSubtitles(format, incOriginal, incTrans);
+            await exportGenericSubtitles(format, incOriginal, incTrans);
             closeExportMenu();
         };
     }

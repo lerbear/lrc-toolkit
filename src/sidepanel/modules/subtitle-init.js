@@ -10,8 +10,10 @@ import { initSpeakerFilter } from '../../player/modules/speaker-filter.js';
 import { bindGlobalCCSettings } from './sidepanel-cc-inject.js';
 import { initDynamicTags, renderFiltersSidepanel } from '../app.js';
 import { subtitlesContainer } from './sidepanel-shared.js';
+import { maybeAutoTranslateOnLoad } from '../../modules/translate-auto.js';
+import { translateAllSubtitles, initTranslateCoordinator } from './sidepanel-translate.js';
 
-export function _initAfterDataLoaded() {
+export async function _initAfterDataLoaded() {
     if (!AppState.subtitlesData || AppState.subtitlesData.length === 0) return;
 
     try {
@@ -45,4 +47,8 @@ export function _initAfterDataLoaded() {
     } catch (e) {
         console.error("Init wordbook dashboard error:", e);
     }
+
+    initTranslateCoordinator(subtitlesContainer);
+
+    await maybeAutoTranslateOnLoad('sidepanel', AppState.subtitlesData, translateAllSubtitles);
 }

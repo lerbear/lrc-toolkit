@@ -32,21 +32,21 @@ export function createWelcomeScreenComponent() {
                     </div>
                     <div class="welcome-cards">
                         <div class="welcome-card" id="card-load-file">
-                            <div class="welcome-card-icon">📁</div>
+                            <div class="welcome-card-icon"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg></div>
                             <div class="welcome-card-body">
                                 <div class="welcome-card-title">加载文件</div>
                                 <div class="welcome-card-desc">选择字幕和媒体文件</div>
                             </div>
                         </div>
                         <div class="welcome-card" id="card-load-url">
-                            <div class="welcome-card-icon">🔗</div>
+                            <div class="welcome-card-icon"><svg class="icon" aria-hidden="true"><use href="#icon-link"/></svg></div>
                             <div class="welcome-card-body">
                                 <div class="welcome-card-title">URL 导入</div>
                                 <div class="welcome-card-desc">从 URL 加载字幕或媒体</div>
                             </div>
                         </div>
                         <div class="welcome-card" id="card-music-search">
-                            <div class="welcome-card-icon">🎵</div>
+                            <div class="welcome-card-icon"><svg class="icon" aria-hidden="true"><use href="#icon-music"/></svg></div>
                             <div class="welcome-card-body">
                                 <div class="welcome-card-title">音乐搜索</div>
                                 <div class="welcome-card-desc">搜索并加载音乐</div>

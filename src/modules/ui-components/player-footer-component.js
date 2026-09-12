@@ -36,18 +36,18 @@ export function createPlayerFooterComponent({ playbackPort } = {}) {
                 </div>
                 <div class="footer-controls-row">
                     <div class="footer-controls-left">
-                        <button class="footer-icon-btn" id="prev-sentence-btn" title="上一句">⏮</button>
-                        <button class="footer-icon-btn play-btn" id="play-pause-btn" title="播放/暂停">▶</button>
-                        <button class="footer-icon-btn" id="next-sentence-btn" title="下一句">⏭</button>
+                        <button class="footer-icon-btn" id="prev-sentence-btn" title="上一句"><svg class="icon" aria-hidden="true"><use href="#icon-seek-prev"/></svg></button>
+                        <button class="footer-icon-btn play-btn" id="play-pause-btn" title="播放/暂停"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+                        <button class="footer-icon-btn" id="next-sentence-btn" title="下一句"><svg class="icon" aria-hidden="true"><use href="#icon-seek-next"/></svg></button>
                     </div>
                     <div class="footer-controls-center">
-                        <button class="footer-icon-btn" id="repeat-btn" title="复读">🔁</button>
+                        <button class="footer-icon-btn" id="repeat-btn" title="复读"><svg class="icon" aria-hidden="true"><use href="#icon-ab-loop"/></svg></button>
                         <button class="footer-icon-btn" id="cc-btn" title="CC">CC</button>
                         <button class="footer-icon-btn" id="translate-btn" title="翻译">译</button>
                     </div>
                     <div class="footer-controls-right">
                         <div class="volume-control-container">
-                            <button class="footer-icon-btn" id="mute-btn" title="静音">🔊</button>
+                            <button class="footer-icon-btn" id="mute-btn" title="静音"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></button>
                             <input type="range" class="custom-slider volume-slider" id="volume-slider" min="0" max="1" value="1" step="0.01">
                         </div>
                         <button class="footer-icon-btn" id="speed-btn" title="倍速">1x</button>
@@ -119,13 +119,13 @@ export function createPlayerFooterComponent({ playbackPort } = {}) {
                 _dom.totalTime.textContent = _formatTime(props.duration);
             }
             if (props.isPaused !== undefined) {
-                _dom.playPauseBtn.textContent = props.isPaused ? '▶' : '⏸';
+                _dom.playPauseBtn.querySelector('use').setAttribute('href', props.isPaused ? '#icon-play' : '#icon-pause');
             }
             if (props.volume !== undefined) {
                 _dom.volumeSlider.value = props.volume;
             }
             if (props.isMuted !== undefined) {
-                _dom.muteBtn.textContent = props.isMuted ? '🔇' : '🔊';
+                _dom.muteBtn.querySelector('use').setAttribute('href', props.isMuted ? '#icon-mute' : '#icon-volume');
             }
             if (props.playbackRate !== undefined) {
                 _dom.speedBtn.textContent = props.playbackRate + 'x';

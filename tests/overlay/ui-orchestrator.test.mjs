@@ -93,7 +93,8 @@ await (async () => {
         const root = makeRoot();
         orchestrator.mountUI(root, { playbackPort: {} });
         orchestrator.mountUI(root, { playbackPort: {} });
-        assert(root.children.length === 1, '重复 mountUI 不创建第二个布局壳');
+        const shells = root.children.filter(c => c.className === 'overlay-panel-shell');
+        assert(shells.length === 1, '重复 mountUI 不创建第二个布局壳');
         orchestrator.destroyUI();
     }
 

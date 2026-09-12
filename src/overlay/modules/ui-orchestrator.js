@@ -12,6 +12,7 @@ import { createCCOverlayComponent } from '../../modules/ui-components/cc-overlay
 import { createWelcomeScreenComponent } from '../../modules/ui-components/welcome-screen-component.js';
 import { createPlayerFooterComponent } from '../../modules/ui-components/player-footer-component.js';
 import { createDrawerPanelComponent } from '../../modules/ui-components/drawer-panel-component.js';
+import { injectIconSprite } from '../../modules/ui-components/icon-sprite.js';
 
 const PANEL_REGIONS = ['header', 'subtitles', 'cc', 'footer', 'drawer', 'welcome'];
 
@@ -70,6 +71,7 @@ export function createUIOrchestrator() {
             _root = root;
             const { playbackPort } = deps;
 
+            injectIconSprite(root);
             _createLayoutShell(root);
 
             _mountComponent('header', () => createHeaderBarComponent({ playbackPort }), _regions.get('header'),

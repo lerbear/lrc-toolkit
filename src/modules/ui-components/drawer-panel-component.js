@@ -50,7 +50,7 @@ export function createDrawerPanelComponent({ playbackPort } = {}) {
                 <div class="tab-content" id="tab-settings">
                     <div class="settings-container" id="settings-container"></div>
                 </div>
-                <button class="drawer-close-btn" id="drawer-close-btn">✕</button>
+                <button class="drawer-close-btn" id="drawer-close-btn"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
             </div>
         `;
     }

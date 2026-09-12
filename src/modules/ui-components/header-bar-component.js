@@ -31,11 +31,11 @@ export function createHeaderBarComponent({ playbackPort } = {}) {
                     <span class="media-title" id="media-title">LRC Player</span>
                 </div>
                 <div class="header-right">
-                    <button class="header-icon-btn" id="theme-btn" title="切换主题">🌙</button>
-                    <button class="header-icon-btn" id="layout-btn" title="切换布局">⇄</button>
-                    <button class="header-icon-btn" id="pip-btn" title="画中画">PiP</button>
-                    <button class="header-icon-btn" id="fullscreen-btn" title="全屏">⛶</button>
-                    <button class="header-icon-btn" id="drawer-btn" title="抽屉">☰</button>
+                    <button class="header-icon-btn" id="theme-btn" title="切换主题"><svg class="icon" aria-hidden="true"><use href="#icon-theme-dark"/></svg></button>
+                    <button class="header-icon-btn" id="layout-btn" title="切换布局"><svg class="icon" aria-hidden="true"><use href="#icon-layout"/></svg></button>
+                    <button class="header-icon-btn" id="pip-btn" title="画中画"><svg class="icon" aria-hidden="true"><use href="#icon-pip"/></svg></button>
+                    <button class="header-icon-btn" id="fullscreen-btn" title="全屏"><svg class="icon" aria-hidden="true"><use href="#icon-fullscreen"/></svg></button>
+                    <button class="header-icon-btn" id="drawer-btn" title="抽屉"><svg class="icon" aria-hidden="true"><use href="#icon-drawer"/></svg></button>
                 </div>
             </header>
         `;
@@ -74,9 +74,9 @@ export function createHeaderBarComponent({ playbackPort } = {}) {
                 _dom.title.textContent = props.mediaTitle;
             }
             if (props.theme === 'dark') {
-                _dom.themeBtn.textContent = '☀️';
+                _dom.themeBtn.querySelector('use').setAttribute('href', '#icon-theme-light');
             } else if (props.theme === 'light') {
-                _dom.themeBtn.textContent = '🌙';
+                _dom.themeBtn.querySelector('use').setAttribute('href', '#icon-theme-dark');
             }
             if (props.layoutMode !== undefined) {
                 _dom.layoutBtn.classList.toggle('active', props.layoutMode === 'left-right');

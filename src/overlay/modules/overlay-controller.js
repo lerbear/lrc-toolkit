@@ -293,6 +293,9 @@ export class OverlayController {
                 if (data.b !== undefined) this._abRepeat.setB(data.b);
             }
         });
+        this._orchestrator.on('refresh', () => {
+            this._loadSubtitles();
+        });
     }
 
     /**

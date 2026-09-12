@@ -3,6 +3,7 @@
  *
  * 字幕卡片列表：包装 card-render-core.buildAllCardsHTML + subtitle-filter.highlightMatches。
  * 高频更新（rAF 高亮当前行）持有 DOM 引用改 className+scroll，禁止全量 innerHTML。
+ * 声明式过滤接口 filter(predicate)/clearFilter()，外部不持有底层 DOM 引用。
  *
  * 归层：shared/ui-components
  * 边界：不 import player/sidepanel
@@ -15,12 +16,14 @@ import { buildAllCardsHTML } from '../card-render-core.js';
  * @param {Object} opts
  * @param {PlaybackControlPort} [opts.playbackPort] - 播放控制端口
  * @param {string} [opts.language] - 语言代码
- * @returns {{ mount: Function, update: Function, destroy: Function, on: Function }}
+ * @returns {{ mount: Function, update: Function, destroy: Function, on: Function, filter: Function, clearFilter: Function }}
  */
 export function createCardListComponent({ playbackPort, language = 'ja' } = {}) {
     let _root = null;
     let _dom = null;
     let _subtitlesData = [];
+    let _items = [];
+    let _cardElements = [];
     let _activeLineIndex = -1;
     const _listeners = new Map();
 
@@ -63,6 +66,14 @@ export function createCardListComponent({ playbackPort, language = 'ja' } = {}) 
         _activeLineIndex = newIndex;
     }
 
+    function _rebuildCards(subtitles, lang) {
+        _subtitlesData = subtitles;
+        _items = subtitles;
+        _root.innerHTML = buildAllCardsHTML(_subtitlesData, lang || language);
+        _cardElements = Array.from(_root.querySelectorAll('.subtitle-card'));
+        _activeLineIndex = -1;
+    }
+
     return {
         mount(container) {
             _root = container;
@@ -73,15 +84,35 @@ export function createCardListComponent({ playbackPort, language = 'ja' } = {}) 
         update(props = {}) {
             if (!_root) return;
             if (props.subtitles !== undefined) {
-                _subtitlesData = props.subtitles;
-                _root.innerHTML = buildAllCardsHTML(_subtitlesData, props.language || language);
-                _activeLineIndex = -1;
+                _rebuildCards(props.subtitles, props.language);
             }
             if (props.activeLineIndex !== undefined) {
                 _updateActiveHighlight(props.activeLineIndex);
             }
             if (props.language !== undefined) {
                 language = props.language;
+            }
+        },
+
+        filter(predicate) {
+            if (!_root || typeof predicate !== 'function') return;
+            for (let i = 0; i < _items.length; i++) {
+                const el = _cardElements[i];
+                if (!el) continue;
+                let isVisible = false;
+                try {
+                    isVisible = Boolean(predicate(_items[i], i));
+                } catch (err) {
+                    console.warn(`[CardListComponent] filter predicate threw on index ${i}:`, err);
+                    isVisible = false;
+                }
+                el.style.display = isVisible ? '' : 'none';
+            }
+        },
+
+        clearFilter() {
+            for (const el of _cardElements) {
+                if (el) el.style.display = '';
             }
         },
 
@@ -94,6 +125,8 @@ export function createCardListComponent({ playbackPort, language = 'ja' } = {}) 
             _dom = null;
             _root = null;
             _subtitlesData = [];
+            _items = [];
+            _cardElements = [];
             _activeLineIndex = -1;
         },
 

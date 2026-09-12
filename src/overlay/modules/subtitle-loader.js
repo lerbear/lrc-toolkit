@@ -63,15 +63,20 @@ export class SubtitleLoader {
             let lines;
 
             if (subtitleData.body && !subtitleData.events) {
-                // bilibili-json: 每条 body item 就是一行字幕，直接构造（与 sidepanel processBilibiliSubtitles 一致）
-                const body = Array.isArray(subtitleData.body) ? subtitleData.body : [];
-                lines = body
-                    .filter(item => String(item?.content ?? '').trim() !== '')
-                    .map(item => {
-                        const tStartMs = Math.max(0, Math.round(Number(item?.from ?? 0) * 1000));
-                        const text = String(item?.content ?? '');
-                        return { timestamp: tStartMs, text, words: [{ timestamp: tStartMs, surface: text, reading: '' }] };
-                    });
+                // bilibili-json: 经 bilibiliJsonToJson3 归一化为 json3 → parseJson3 → segmentJapaneseSubtitles
+                const json3Data = bilibiliJsonToJson3(subtitleData);
+                const parseResult = parseJson3(json3Data, options.language || track.languageCode);
+                if (!parseResult?.wordsWithTime?.length) {
+                    this._logger.fail('format-convert', 'PARSE_EMPTY');
+                    console.warn('[SubtitleLoader] 字幕解析结果为空');
+                    return [];
+                }
+                const segmentedLines = segmentJapaneseSubtitles(parseResult, null);
+                lines = (segmentedLines || []).map(line => ({
+                    timestamp: line.tStartMs || 0,
+                    text: line.text || '',
+                    words: (line.words || []).map(w => ({ timestamp: w.tStartMs || 0, surface: w.surface || '', reading: w.readingForm || w.reading || '' })),
+                }));
                 this._logger.ok('format-convert', { from: 'bilibili-json', lines: lines.length });
             } else if (subtitleData.events) {
                 // json3: 经 parseJson3 → segmentJapaneseSubtitles 分段

@@ -12,9 +12,10 @@ import { createCCOverlayComponent } from '../../modules/ui-components/cc-overlay
 import { createWelcomeScreenComponent } from '../../modules/ui-components/welcome-screen-component.js';
 import { createPlayerFooterComponent } from '../../modules/ui-components/player-footer-component.js';
 import { createDrawerPanelComponent } from '../../modules/ui-components/drawer-panel-component.js';
+import { createStatusComponent } from '../../modules/ui-components/status-component.js';
 import { injectIconSprite } from '../../modules/ui-components/icon-sprite.js';
 
-const PANEL_REGIONS = ['header', 'subtitles', 'cc', 'footer', 'drawer', 'welcome'];
+const PANEL_REGIONS = ['header', 'subtitles', 'cc', 'footer', 'drawer', 'welcome', 'status'];
 
 /**
  * 创建 UI 编排器。
@@ -86,15 +87,17 @@ export function createUIOrchestrator() {
                 [['seek', 'seek'], ['play-pause', 'play-pause'], ['rate-change', 'rate-change'], ['volume-change', 'volume-change']]);
             _mountComponent('drawer', () => createDrawerPanelComponent({ playbackPort }), _regions.get('drawer'),
                 [['ab-set', 'ab-set'], ['tab-switch', 'tab-switch']]);
+            _mountComponent('status', () => createStatusComponent(), _regions.get('status'),
+                [['retry', 'refresh']]);
         },
 
         /**
          * 分发 update 到各组件（props 须为纯数据）。
-         * @param {Object} props - { subtitles?, activeLineIndex?, playbackState?, mediaTitle?, ... }
+         * @param {Object} props - { subtitles?, activeLineIndex?, playbackState?, mediaTitle?, errorState?, loadingState?, ... }
          */
         updateUI(props = {}) {
             if (!_root) return;
-            const { subtitles, activeLineIndex, playbackState, mediaTitle, language, ccSettings, drawerState } = props;
+            const { subtitles, activeLineIndex, playbackState, mediaTitle, language, ccSettings, drawerState, errorState, loadingState } = props;
 
             const _safeUpdate = (name, updateProps) => {
                 const comp = _components.get(name);
@@ -107,6 +110,9 @@ export function createUIOrchestrator() {
             if (mediaTitle !== undefined) _safeUpdate('header', { mediaTitle });
             if (ccSettings !== undefined) _safeUpdate('ccOverlay', { ccSettings });
             if (drawerState !== undefined) _safeUpdate('drawer', { drawerState });
+            if (errorState !== undefined || loadingState !== undefined) {
+                _safeUpdate('status', { errorState, loadingState });
+            }
         },
 
         /**

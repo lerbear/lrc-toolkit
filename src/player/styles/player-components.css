@@ -6128,3 +6128,64 @@ body.dark-mode .translate-progress {
         max-width: 100%;
     }
 }
+
+
+/* ============================================================
+   StatusComponent 样式（C3 新增）
+   design.md §2.3 CSS 注入策略 + §2.8.4 C4 决议
+   占据中央主视区，经 player-tokens.css 变量驱动
+   ============================================================ */
+.status-component {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 40px 20px;
+    min-height: 200px;
+    text-align: center;
+}
+
+.status-component[data-state="idle"] {
+    display: none;
+}
+
+.status-component__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+}
+
+.status-component__icon .icon {
+    width: 32px;
+    height: 32px;
+}
+
+.status-component[data-state="error"] .status-component__icon {
+    color: #ef4444;
+}
+
+.status-component[data-state="loading"] .status-component__icon {
+    color: var(--text-secondary, #6b7280);
+    animation: status-spin 1.2s linear infinite;
+}
+
+@keyframes status-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.status-component__text {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary, #6b7280);
+    max-width: 400px;
+    word-break: break-word;
+}
+
+.status-component[data-state="error"] .status-component__text {
+    color: #ef4444;
+    font-weight: 500;
+}

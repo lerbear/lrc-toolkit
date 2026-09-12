@@ -30,6 +30,8 @@ const _ICON_SYMBOLS = `
 <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
 <symbol id="icon-cc" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 12a2 2 0 0 1 4 0M13 12a2 2 0 0 1 4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></symbol>
 <symbol id="icon-translate" viewBox="0 0 24 24"><path d="M3 5h12M9 3v2c0 4-2 7-5 9M5 9c0 2 2 4 5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M14 19l3-8 3 8M15 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="icon-error" viewBox="0 0 24 24"><path d="M12 2L1 23h22L12 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/><line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/></symbol>
+<symbol id="icon-loading" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-10 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.3"/></symbol>
 `;
 
 /**

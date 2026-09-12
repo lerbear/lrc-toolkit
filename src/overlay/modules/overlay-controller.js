@@ -48,6 +48,8 @@ export class OverlayController {
         this._videoPollTimer = null;
         this._rafHandle = null;
         this._subtitlesData = [];
+        this._fullscreenHandler = null;
+        this._originalMountPoint = null;
     }
 
     /**
@@ -92,6 +94,7 @@ export class OverlayController {
             this._container.injectPageStyles(this._platform.getPageStyles());
             await this._injectStyles(root);
             this._createPanelShell(root);
+            this._setupFullscreenHandling();
 
             this._currentVideoId = this._platform.getVideoId();
             this._channel = createSameFrameChannel();
@@ -183,6 +186,27 @@ export class OverlayController {
     }
 
     /**
+     * 设置全屏处理：全屏时重评估挂载点，保持 overlay 可见。
+     */
+    _setupFullscreenHandling() {
+        this._originalMountPoint = this._container?._hostElement?.parentElement || null;
+        this._fullscreenHandler = () => {
+            const fsEl = document.fullscreenElement;
+            const wrapper = this._container?._hostElement;
+            if (!wrapper) return;
+
+            if (fsEl && !fsEl.contains(wrapper)) {
+                document.body.appendChild(wrapper);
+                wrapper.style.zIndex = '2147483647';
+            } else if (!fsEl && this._originalMountPoint && wrapper.parentElement !== this._originalMountPoint) {
+                this._originalMountPoint.appendChild(wrapper);
+                wrapper.style.zIndex = '';
+            }
+        };
+        document.addEventListener('fullscreenchange', this._fullscreenHandler);
+    }
+
+    /**
      * 轮询等待 video 元素就绪，然后创建宿主适配器、挂载 UI、加载字幕。
      */
     _waitForVideoAndLoad() {
@@ -223,6 +247,7 @@ export class OverlayController {
 
         this._abRepeat = new ABRepeat(this._hostAdapter);
         this._mountUI();
+        this._state = STATES.ACTIVE;
         this._loadSubtitles();
     }
 
@@ -368,6 +393,11 @@ export class OverlayController {
                 this._unsubscribeNav = null;
             }
 
+            if (this._fullscreenHandler) {
+                document.removeEventListener('fullscreenchange', this._fullscreenHandler);
+                this._fullscreenHandler = null;
+            }
+
             if (this._container) {
                 this._container.destroy();
             }
@@ -380,6 +410,7 @@ export class OverlayController {
             this._contentEl = null;
             this._currentVideoId = null;
             this._subtitlesData = [];
+            this._originalMountPoint = null;
             this._state = STATES.INACTIVE;
 
             try {
@@ -428,8 +459,7 @@ export class OverlayController {
             }
 
             this._waitForVideoAndLoad();
-            this._state = STATES.ACTIVE;
-            console.log('[OverlayController] 重绑定完成');
+            console.log('[OverlayController] 重绑定中，等待视频就绪');
         } catch (e) {
             console.error('[OverlayController] 重绑定失败:', e);
             this._state = STATES.FAILED;

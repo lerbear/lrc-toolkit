@@ -38,10 +38,6 @@ export class SubtitleCardPanel {
         this._lines = lines || [];
         if (!this._container) return;
 
-        if (this._lines.length === 0) {
-            this._container.innerHTML = '<div class="overlay-empty-state">无可用字幕</div>';
-            return;
-        }
 
         if (!this._cardComponent) {
             this._cardComponent = createCardListComponent({ playbackPort: this._playbackPort, language: 'ja' });
@@ -133,22 +129,13 @@ export class SubtitleCardPanel {
     }
 
     /**
-     * 过滤卡片（直接操作 DOM，overlay 业务逻辑）。
+     * 过滤卡片（经组件声明式接口）。
      * @param {(line: Object) => boolean} predicate
      */
     filter(predicate) {
         this._filterPredicate = predicate;
-        if (!this._container) return;
-        const cards = this._container.querySelectorAll('.subtitle-card');
-        cards.forEach(card => {
-            const lineIndex = parseInt(card.dataset.lineIndex, 10);
-            const line = this._lines[lineIndex];
-            if (line && predicate(line)) {
-                card.style.display = '';
-            } else {
-                card.style.display = 'none';
-            }
-        });
+        if (!this._cardComponent) return;
+        this._cardComponent.filter(predicate);
     }
 
     /**
@@ -156,9 +143,8 @@ export class SubtitleCardPanel {
      */
     clearFilter() {
         this._filterPredicate = null;
-        if (!this._container) return;
-        const cards = this._container.querySelectorAll('.subtitle-card');
-        cards.forEach(card => { card.style.display = ''; });
+        if (!this._cardComponent) return;
+        this._cardComponent.clearFilter();
     }
 
     /**
@@ -181,9 +167,7 @@ export class SubtitleCardPanel {
             this._cardComponent.destroy();
             this._cardComponent = null;
         }
-        if (this._container) {
-            this._container.innerHTML = '';
-        }
+
         this._lines = [];
     }
 }

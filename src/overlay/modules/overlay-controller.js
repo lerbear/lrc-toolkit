@@ -49,7 +49,7 @@ export class OverlayController {
         this._rafHandle = null;
         this._subtitlesData = [];
         this._fullscreenHandler = null;
-        this._originalMountPoint = null;
+
     }
 
     /**
@@ -178,7 +178,7 @@ export class OverlayController {
 
         this._contentEl = document.createElement('div');
         this._contentEl.className = 'overlay-content';
-        this._contentEl.innerHTML = '<div class="overlay-loading">等待视频元素就绪…</div>';
+
 
         this._panelEl.appendChild(toolbar);
         this._panelEl.appendChild(this._contentEl);
@@ -186,20 +186,19 @@ export class OverlayController {
     }
 
     /**
-     * 设置全屏处理：全屏时重评估挂载点，保持 overlay 可见。
+     * 设置全屏处理：全屏时经容器公开 API 移动宿主元素，保持 overlay 可见。
      */
     _setupFullscreenHandling() {
-        this._originalMountPoint = this._container?._hostElement?.parentElement || null;
         this._fullscreenHandler = () => {
             const fsEl = document.fullscreenElement;
-            const wrapper = this._container?._hostElement;
+            const wrapper = this._container?.getHostElement();
             if (!wrapper) return;
 
             if (fsEl && !fsEl.contains(wrapper)) {
-                document.body.appendChild(wrapper);
+                this._container.moveTo(document.body);
                 wrapper.style.zIndex = '2147483647';
-            } else if (!fsEl && this._originalMountPoint && wrapper.parentElement !== this._originalMountPoint) {
-                this._originalMountPoint.appendChild(wrapper);
+            } else if (!fsEl) {
+                this._container.restorePosition();
                 wrapper.style.zIndex = '';
             }
         };
@@ -221,8 +220,8 @@ export class OverlayController {
             }
             if (Date.now() - startTime > VIDEO_POLL_TIMEOUT_MS) {
                 console.warn('[OverlayController] video 元素等待超时');
-                if (this._contentEl) {
-                    this._contentEl.innerHTML = '<div class="overlay-loading">未找到视频元素（超时 10s）</div>';
+                if (this._orchestrator) {
+                    this._orchestrator.updateUI({ errorState: { message: '未找到视频元素（超时 10s）' } });
                 }
                 return;
             }
@@ -239,8 +238,8 @@ export class OverlayController {
         this._hostAdapter = createHostAdapter(this._platform, this._channel);
         if (!this._hostAdapter) {
             console.error('[OverlayController] 宿主适配器创建失败');
-            if (this._contentEl) {
-                this._contentEl.innerHTML = '<div class="overlay-loading">不支持的平台</div>';
+            if (this._orchestrator) {
+                this._orchestrator.updateUI({ errorState: { message: '不支持的平台' } });
             }
             return;
         }
@@ -255,8 +254,14 @@ export class OverlayController {
      * 挂载 UI 编排器到内容区，订阅组件聚合事件。
      */
     _mountUI() {
+        if (this._orchestrator) {
+            this._orchestrator.destroyUI();
+            this._orchestrator = null;
+        }
+
         this._orchestrator = createUIOrchestrator();
         this._orchestrator.mountUI(this._contentEl, { playbackPort: this._hostAdapter });
+        this._orchestrator.updateUI({ loadingState: { active: true, message: '加载字幕中…' } });
 
         this._orchestrator.on('card-click', ({ data }) => {
             if (data?.timestamp !== undefined) {
@@ -302,7 +307,7 @@ export class OverlayController {
      * 加载字幕并通过 ui-orchestrator 分发。
      */
     async _loadSubtitles() {
-        if (!this._contentEl || !this._orchestrator) return;
+        if (!this._orchestrator) return;
 
         try {
             const lines = await this._subtitleLoader.load(this._currentVideoId, {
@@ -311,21 +316,17 @@ export class OverlayController {
             console.log('[Overlay] SubtitleLoader.load 返回行数:', lines.length);
 
             if (lines.length === 0) {
-                if (this._contentEl) {
-                    this._contentEl.innerHTML = '<div class="overlay-loading">无字幕</div>';
-                }
+                this._orchestrator.updateUI({ errorState: { message: '无字幕' } });
                 return;
             }
 
             this._subtitlesData = lines;
-            this._orchestrator.updateUI({ subtitles: lines });
+            this._orchestrator.updateUI({ subtitles: lines, loadingState: { active: false } });
             this._startRAF();
             console.log(`[OverlayController] 字幕加载完成: ${lines.length} 行`);
         } catch (e) {
             console.error('[OverlayController] 加载异常:', e);
-            if (this._contentEl) {
-                this._contentEl.innerHTML = `<div class="overlay-loading">异常: ${e.message}</div>`;
-            }
+            this._orchestrator.updateUI({ errorState: { message: '字幕加载异常: ' + e.message } });
         }
     }
 
@@ -413,7 +414,7 @@ export class OverlayController {
             this._contentEl = null;
             this._currentVideoId = null;
             this._subtitlesData = [];
-            this._originalMountPoint = null;
+
             this._state = STATES.INACTIVE;
 
             try {
@@ -453,12 +454,7 @@ export class OverlayController {
             this._currentVideoId = videoId;
 
             if (this._orchestrator) {
-                this._orchestrator.destroyUI();
-                this._orchestrator = null;
-            }
-
-            if (this._contentEl) {
-                this._contentEl.innerHTML = '<div class="overlay-loading">加载中…</div>';
+                this._orchestrator.updateUI({ loadingState: { active: true, message: '加载中…' } });
             }
 
             this._waitForVideoAndLoad();

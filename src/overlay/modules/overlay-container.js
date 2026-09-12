@@ -11,6 +11,8 @@ export class OverlayContainer {
         this._hostElement = null;
         this._styleNode = null;
         this._pageStyleNode = null;
+        this._originalParent = null;
+        this._originalNextSibling = null;
     }
 
     /**
@@ -105,6 +107,51 @@ export class OverlayContainer {
     }
 
     /**
+     * 获取宿主元素引用（替代外部对私有属性 _hostElement 的越界访问）。
+     * @returns {HTMLElement | null}
+     */
+    getHostElement() {
+        return this._hostElement;
+    }
+
+    /**
+     * 将宿主元素移动到新父节点（用于全屏/画中画等场景）。
+     * 首次调用记录原始锚点，后续调用不覆盖原始锚点。
+     * @param {Element} newParent - 新父节点
+     * @throws {TypeError} newParent 非 Element 时抛出
+     */
+    moveTo(newParent) {
+        if (!(newParent instanceof Element)) {
+            throw new TypeError(`[OverlayContainer] moveTo: newParent 必须是 Element，收到 ${typeof newParent}`);
+        }
+        if (!this._hostElement) return;
+
+        if (this._originalParent === null) {
+            this._originalParent = this._hostElement.parentNode;
+            this._originalNextSibling = this._hostElement.nextSibling;
+        }
+
+        newParent.appendChild(this._hostElement);
+    }
+
+    /**
+     * 恢复宿主元素到最初挂载位置。
+     * 未调用 moveTo 时幂等无操作。
+     */
+    restorePosition() {
+        if (this._originalParent === null || !this._hostElement) return;
+
+        if (this._originalNextSibling) {
+            this._originalParent.insertBefore(this._hostElement, this._originalNextSibling);
+        } else {
+            this._originalParent.appendChild(this._hostElement);
+        }
+
+        this._originalParent = null;
+        this._originalNextSibling = null;
+    }
+
+    /**
      * 销毁 Shadow Root 并释放引用。
      */
     destroy() {
@@ -122,5 +169,7 @@ export class OverlayContainer {
         this._root = null;
         this._hostElement = null;
         this._styleNode = null;
+        this._originalParent = null;
+        this._originalNextSibling = null;
     }
 }

@@ -4,12 +4,19 @@
 // design.md §2.2.2 A 节 + §2.1.3 A 节状态机
 // 职责：协调 OverlayContainer / PlatformAdapter 生命周期、
 //       激活态状态机、SPA 导航事件路由、M3/M4 模块接线。
+// O6 改造：消费阶段1 产出（component-style-loader / ui-orchestrator /
+//   宿主适配器 / activation-store），不 import player。
 // ============================================================
 
 import { OverlayContainer } from './overlay-container.js';
-import { PlayerBridge } from './player-bridge.js';
 import { SubtitleLoader } from './subtitle-loader.js';
-import { SubtitleCardPanel } from './subtitle-card-panel.js';
+import { ABRepeat } from './ab-repeat.js';
+import { loadStyleIntoRoot } from '../../modules/ui-components/component-style-loader.js';
+import { createUIOrchestrator } from './ui-orchestrator.js';
+import { createSameFrameChannel } from './same-frame-channel.js';
+import { createHostAdapter } from './host-adapter-factory.js';
+import { setActivationPreference } from './activation-store.js';
+import { findActiveLineIndex } from '../../modules/cc-render-core.js';
 
 const STATES = {
     INACTIVE: 'inactive',
@@ -31,12 +38,16 @@ export class OverlayController {
         this._container = null;
         this._unsubscribeNav = null;
         this._currentVideoId = null;
-        this._playerBridge = null;
+        this._channel = null;
+        this._hostAdapter = null;
         this._subtitleLoader = null;
-        this._cardPanel = null;
+        this._orchestrator = null;
+        this._abRepeat = null;
         this._panelEl = null;
         this._contentEl = null;
         this._videoPollTimer = null;
+        this._rafHandle = null;
+        this._subtitlesData = [];
     }
 
     /**
@@ -80,17 +91,11 @@ export class OverlayController {
 
             this._container.injectPageStyles(this._platform.getPageStyles());
             await this._injectStyles(root);
-            this._createPanelStructure(root);
+            this._createPanelShell(root);
 
             this._currentVideoId = this._platform.getVideoId();
-
-            this._playerBridge = new PlayerBridge();
+            this._channel = createSameFrameChannel();
             this._subtitleLoader = new SubtitleLoader();
-            this._cardPanel = new SubtitleCardPanel();
-
-            this._cardPanel.onCardClick((time) => {
-                this._playerBridge?.seekTo(time);
-            });
 
             this._unsubscribeNav = this._platform.subscribeNavigation((videoId) => {
                 this.onSpaNavigate(videoId);
@@ -99,6 +104,12 @@ export class OverlayController {
             this._state = STATES.ACTIVE;
             const elapsed = Math.round(performance.now() - startTime);
             console.log(`[OverlayController] 激活成功 | platform=${this._platform.getSite()} | videoId=${this._currentVideoId} | 耗时=${elapsed}ms`);
+
+            try {
+                await setActivationPreference(this._platform.getSite(), true);
+            } catch (e) {
+                console.warn('[OverlayController] 激活偏好持久化失败:', e);
+            }
 
             this._waitForVideoAndLoad();
             return true;
@@ -110,107 +121,78 @@ export class OverlayController {
     }
 
     /**
-     * 注入样式到 Shadow Root。
+     * 三路并行 CSS 注入（经 component-style-loader）。
+     * (1) player-tokens.css → document（主题变量穿透 shadow boundary）
+     * (2) player-components.css → Shadow Root（组件样式）
+     * (3) overlay.css → Shadow Root（overlay 外壳样式）
      * @param {ShadowRoot} root
      */
     async _injectStyles(root) {
-        const cssUrls = [
-            chrome.runtime.getURL('src/overlay/overlay.css'),
-            chrome.runtime.getURL('dist/shared-styles.css'),
-        ];
-        for (const url of cssUrls) {
-            try {
-                const resp = await fetch(url);
-                if (resp.ok) {
-                    const css = await resp.text();
-                    this._container.injectStyles(css);
-                    console.log(`[OverlayController] 样式注入成功: ${url.split('/').pop()}`);
-                } else {
-                    console.warn(`[OverlayController] 样式 HTTP ${resp.status}: ${url}`);
-                }
-            } catch (e) {
-                console.warn(`[OverlayController] 样式注入失败: ${url}`, e);
-            }
-        }
+        const getURL = (p) => chrome.runtime.getURL(p);
+        await Promise.all([
+            loadStyleIntoRoot(getURL('src/player/styles/player-tokens.css'), document),
+            loadStyleIntoRoot(getURL('src/player/styles/player-components.css'), root),
+            loadStyleIntoRoot(getURL('src/overlay/overlay.css'), root),
+        ]);
+        console.log('[OverlayController] CSS 三路并行注入完成');
     }
 
     /**
-     * 创建可见面板结构。
+     * 创建 overlay 面板外壳（定位 + 工具栏 + 内容区）。
+     * 内容区由 ui-orchestrator 承载分区容器 DOM。
      * @param {ShadowRoot} root
      */
-    _createPanelStructure(root) {
+    _createPanelShell(root) {
         this._panelEl = document.createElement('div');
         this._panelEl.className = 'overlay-panel';
-        this._panelEl.style.cssText = `
-            position: fixed; top: 0; right: 0; width: 420px; max-width: 100vw; height: 100vh; max-height: 100vh;
-            background: #ffffff; border-left: 2px solid #FF6B35;
-            box-shadow: -4px 0 12px rgba(0,0,0,0.15); z-index: 2147483646;
-            display: flex; flex-direction: column; overflow: hidden;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            font-size: 14px; color: #1f2937;
-        `;
 
-        const header = document.createElement('div');
-        header.className = 'overlay-header';
-        header.style.cssText = `
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 8px 12px; border-bottom: 1px solid #f3f4f6;
-            background: #f9fafb; flex-shrink: 0; min-height: 40px;
-        `;
+        const toolbar = document.createElement('div');
+        toolbar.className = 'overlay-toolbar';
 
         const title = document.createElement('span');
         title.className = 'overlay-title';
-        title.textContent = `LRC v0910b — ${this._platform.getSite()}`;
-        title.style.cssText = 'font-size: 13px; font-weight: 600; color: #6b7280;';
-
-        const btnGroup = document.createElement('div');
-        btnGroup.style.cssText = 'display: flex; align-items: center; gap: 4px;';
+        title.textContent = `LRC — ${this._platform.getSite()}`;
 
         const refreshBtn = document.createElement('button');
         refreshBtn.className = 'overlay-refresh-btn';
-        refreshBtn.textContent = '↻ 刷新';
+        refreshBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>';
         refreshBtn.title = '重新加载字幕';
-        refreshBtn.style.cssText = 'background: #f3f4f6; border: 1px solid #d1d5db; cursor: pointer; font-size: 13px; color: #374151; padding: 4px 10px; border-radius: 4px; line-height: 1.4;';
         refreshBtn.addEventListener('click', () => {
             this._loadSubtitles();
         });
 
         const closeBtn = document.createElement('button');
         closeBtn.className = 'overlay-close-btn';
-        closeBtn.textContent = '×';
-        closeBtn.style.cssText = 'background: none; border: none; cursor: pointer; font-size: 24px; color: #9ca3af; padding: 0 4px; line-height: 1;';
+        closeBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>';
+        closeBtn.title = '关闭';
         closeBtn.addEventListener('click', () => {
             this.deactivate();
         });
 
-        header.appendChild(title);
-        btnGroup.appendChild(refreshBtn);
-        btnGroup.appendChild(closeBtn);
-        header.appendChild(btnGroup);
+        toolbar.appendChild(title);
+        toolbar.appendChild(refreshBtn);
+        toolbar.appendChild(closeBtn);
 
         this._contentEl = document.createElement('div');
         this._contentEl.className = 'overlay-content';
-        this._contentEl.style.cssText = 'flex: 1; overflow-y: auto; padding: 8px;';
-        this._contentEl.innerHTML = '<div class="overlay-loading" style="display:flex;align-items:center;justify-content:center;height:100%;color:#9ca3af;font-size:13px;">等待视频元素就绪…</div>';
+        this._contentEl.innerHTML = '<div class="overlay-loading">等待视频元素就绪…</div>';
 
-        this._panelEl.appendChild(header);
+        this._panelEl.appendChild(toolbar);
         this._panelEl.appendChild(this._contentEl);
         root.appendChild(this._panelEl);
-
-        const rect = this._panelEl.getBoundingClientRect();
-        console.log(`[OverlayController] 面板已创建 | ${rect.width}x${rect.height} | visible=${rect.width > 0 && rect.height > 0}`);
     }
 
     /**
-     * 轮询等待 video 元素就绪，然后加载字幕。
+     * 轮询等待 video 元素就绪，然后创建宿主适配器、挂载 UI、加载字幕。
      */
     _waitForVideoAndLoad() {
         const startTime = Date.now();
         const poll = () => {
-            if (this._state !== STATES.ACTIVE) return;
-            if (this._playerBridge.autoBind()) {
+            if (this._state !== STATES.ACTIVE && this._state !== STATES.REBINDING) return;
+            const videoEl = document.querySelector('video');
+            if (videoEl) {
                 console.log('[OverlayController] video 元素已就绪');
-                this._loadSubtitles();
+                this._onVideoReady(videoEl);
                 return;
             }
             if (Date.now() - startTime > VIDEO_POLL_TIMEOUT_MS) {
@@ -226,39 +208,135 @@ export class OverlayController {
     }
 
     /**
-     * 加载字幕并渲染卡片面板。
+     * video 元素就绪后：创建宿主适配器、挂载 UI、加载字幕。
+     * @param {HTMLVideoElement} videoEl
+     */
+    _onVideoReady(videoEl) {
+        this._hostAdapter = createHostAdapter(this._platform, this._channel);
+        if (!this._hostAdapter) {
+            console.error('[OverlayController] 宿主适配器创建失败');
+            if (this._contentEl) {
+                this._contentEl.innerHTML = '<div class="overlay-loading">不支持的平台</div>';
+            }
+            return;
+        }
+
+        this._abRepeat = new ABRepeat(this._hostAdapter);
+        this._mountUI();
+        this._loadSubtitles();
+    }
+
+    /**
+     * 挂载 UI 编排器到内容区，订阅组件聚合事件。
+     */
+    _mountUI() {
+        this._orchestrator = createUIOrchestrator();
+        this._orchestrator.mountUI(this._contentEl, { playbackPort: this._hostAdapter });
+
+        this._orchestrator.on('card-click', ({ data }) => {
+            if (data?.timestamp !== undefined) {
+                this._hostAdapter?.seekTo(data.timestamp / 1000);
+            }
+        });
+        this._orchestrator.on('seek', ({ data }) => {
+            if (data?.direction === -1 || data?.direction === 1) {
+                const cur = this._hostAdapter?.getCurrentTime?.() ?? 0;
+                this._hostAdapter?.seekTo(Math.max(0, cur + data.direction * 5));
+            } else if (data?.percent !== undefined) {
+                const dur = this._hostAdapter?.getDuration?.() ?? 0;
+                this._hostAdapter?.seekTo((data.percent / 100) * dur);
+            }
+        });
+        this._orchestrator.on('play-pause', () => {
+            const paused = this._hostAdapter?.isPaused?.();
+            if (paused) this._hostAdapter?.play?.();
+            else this._hostAdapter?.pause?.();
+        });
+        this._orchestrator.on('volume-change', ({ data }) => {
+            if (data?.volume !== undefined) {
+                this._hostAdapter?.setVolume?.(data.volume);
+            } else if (data?.muted) {
+                this._hostAdapter?.setMuted?.(true);
+            }
+        });
+        this._orchestrator.on('speed-change', () => {
+            // 倍速切换由 footer 组件内部处理，此处预留扩展
+        });
+        this._orchestrator.on('ab-set', ({ data }) => {
+            if (this._abRepeat && data) {
+                if (data.a !== undefined) this._abRepeat.setA(data.a);
+                if (data.b !== undefined) this._abRepeat.setB(data.b);
+            }
+        });
+    }
+
+    /**
+     * 加载字幕并通过 ui-orchestrator 分发。
      */
     async _loadSubtitles() {
-        if (!this._contentEl || !this._cardPanel) return;
-        const el = this._contentEl;
-        const log = (msg) => { el.innerHTML = `<div class="overlay-loading" style="font-size:12px;text-align:left;padding:8px;">${msg}</div>`; };
+        if (!this._contentEl || !this._orchestrator) return;
 
         try {
-            log('① 加载字幕（轨道获取 + 内容 fetch + 格式转换）…');
             const lines = await this._subtitleLoader.load(this._currentVideoId, {
                 site: this._platform.getSite(),
             });
             console.log('[Overlay] SubtitleLoader.load 返回行数:', lines.length);
 
             if (lines.length === 0) {
-                const trackLog = this._subtitleLoader?.logger?.getLog() || [];
-                log(`① 无字幕。降级日志: <pre style="font-size:10px;white-space:pre-wrap;">${JSON.stringify(trackLog, null, 1)}</pre>`);
+                if (this._contentEl) {
+                    this._contentEl.innerHTML = '<div class="overlay-loading">无字幕</div>';
+                }
                 return;
             }
 
-            log(`② 解析成功: ${lines.length} 行，渲染中…`);
-            el.innerHTML = '';
-            this._cardPanel.mount(el);
-            this._cardPanel.render(lines);
-            this._cardPanel.startRAF(() => this._playerBridge.getCurrentTime());
+            this._subtitlesData = lines;
+            this._orchestrator.updateUI({ subtitles: lines });
+            this._startRAF();
             console.log(`[OverlayController] 字幕加载完成: ${lines.length} 行`);
-
         } catch (e) {
             console.error('[OverlayController] 加载异常:', e);
-            log(`<span style="color:#ef4444;">异常: ${e.message}</span>`);
+            if (this._contentEl) {
+                this._contentEl.innerHTML = `<div class="overlay-loading">异常: ${e.message}</div>`;
+            }
         }
     }
 
+    /**
+     * rAF 循环：获取当前时间 → 查找活跃行 → 更新 UI。
+     */
+    _startRAF() {
+        this._stopRAF();
+        const tick = () => {
+            if (this._state !== STATES.ACTIVE && this._state !== STATES.REBINDING) return;
+            const currentTime = this._hostAdapter?.getCurrentTime?.() ?? 0;
+            if (this._subtitlesData.length > 0 && this._orchestrator) {
+                const activeIdx = findActiveLineIndex(this._subtitlesData, currentTime);
+                this._orchestrator.updateUI({ activeLineIndex: activeIdx });
+                this._orchestrator.updateUI({
+                    playbackState: {
+                        currentTime,
+                        duration: this._hostAdapter?.getDuration?.() ?? 0,
+                        paused: this._hostAdapter?.isPaused?.(),
+                    },
+                });
+            }
+            if (this._abRepeat) {
+                this._abRepeat.checkAndLoop(currentTime);
+            }
+            this._rafHandle = requestAnimationFrame(tick);
+        };
+        this._rafHandle = requestAnimationFrame(tick);
+    }
+
+    /**
+     * 停止 rAF 循环。
+     */
+    _stopRAF() {
+        if (this._rafHandle) {
+            cancelAnimationFrame(this._rafHandle);
+            this._rafHandle = null;
+        }
+    }
 
     /**
      * 停用 overlay。
@@ -273,14 +351,16 @@ export class OverlayController {
         this._state = STATES.DEACTIVATING;
 
         try {
+            this._stopRAF();
+
             if (this._videoPollTimer) {
                 clearTimeout(this._videoPollTimer);
                 this._videoPollTimer = null;
             }
 
-            if (this._cardPanel) {
-                this._cardPanel.destroy();
-                this._cardPanel = null;
+            if (this._orchestrator) {
+                this._orchestrator.destroyUI();
+                this._orchestrator = null;
             }
 
             if (this._unsubscribeNav) {
@@ -292,12 +372,22 @@ export class OverlayController {
                 this._container.destroy();
             }
 
-            this._playerBridge = null;
+            this._channel = null;
+            this._hostAdapter = null;
             this._subtitleLoader = null;
+            this._abRepeat = null;
             this._panelEl = null;
             this._contentEl = null;
             this._currentVideoId = null;
+            this._subtitlesData = [];
             this._state = STATES.INACTIVE;
+
+            try {
+                await setActivationPreference(this._platform.getSite(), false);
+            } catch (e) {
+                console.warn('[OverlayController] 去激活偏好持久化失败:', e);
+            }
+
             console.log('[OverlayController] 停用完成');
         } catch (e) {
             console.error('[OverlayController] 停用异常:', e);
@@ -325,16 +415,12 @@ export class OverlayController {
         this._state = STATES.REBINDING;
 
         try {
+            this._stopRAF();
             this._currentVideoId = videoId;
 
-            if (this._cardPanel) {
-                this._cardPanel.stopRAF();
-                this._cardPanel.destroy();
-                this._cardPanel = new SubtitleCardPanel();
-
-                this._cardPanel.onCardClick((time) => {
-                    this._playerBridge?.seekTo(time);
-                });
+            if (this._orchestrator) {
+                this._orchestrator.destroyUI();
+                this._orchestrator = null;
             }
 
             if (this._contentEl) {

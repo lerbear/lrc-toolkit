@@ -2,15 +2,15 @@
 // ab-repeat.js — AB 复读 overlay 特化（overlay 专用）
 // ============================================================
 // design.md §2.2.2 H 节
-// 职责：A/B 点 UI 标记 + 回跳执行（经 PlayerBridge.seekTo）。
+// 职责：A/B 点 UI 标记 + 回跳执行（经 playbackPort.seekTo）。
 // 状态机复用 shared 层 ab-loop（TM-103 提取）。
 // ============================================================
 
 import { createABLoopState } from '../../modules/ab-loop.js';
 
 export class ABRepeat {
-    constructor(playerBridge) {
-        this._playerBridge = playerBridge;
+    constructor(playbackPort) {
+        this._playbackPort = playbackPort;
         this._state = createABLoopState();
         this._onLoopCb = null;
     }
@@ -59,8 +59,8 @@ export class ABRepeat {
     checkAndLoop(currentTime) {
         if (this._state.checkAndLoop(currentTime * 1000)) {
             const state = this._state.getState();
-            if (this._playerBridge) {
-                this._playerBridge.seekTo(state.a / 1000);
+            if (this._playbackPort) {
+                this._playbackPort.seekTo(state.a / 1000);
             }
             if (this._onLoopCb) {
                 this._onLoopCb(state.a / 1000);

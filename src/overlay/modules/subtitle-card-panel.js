@@ -2,13 +2,11 @@
 // subtitle-card-panel.js — 卡片面板 + rAF 时间同步（overlay 专用）
 // ============================================================
 // design.md §2.2.2 F 节 + §2.1.3 B 节 rAF 同步
-// 职责：卡片列表渲染（复用 card-render-core）、rAF 高亮同步、
-//       点击跳转、自动滚动。
+// 职责：消费 shared CardList 组件渲染卡片、rAF 高亮同步、
+//       点击跳转、自动滚动、过滤。
 // ============================================================
 
-import { buildAllCardsHTML } from '../../modules/card-render-core.js';
-
-const MAX_LINE_LENGTH = 200;
+import { createCardListComponent } from '../../modules/ui-components/card-list-component.js';
 
 export class SubtitleCardPanel {
     constructor() {
@@ -20,7 +18,16 @@ export class SubtitleCardPanel {
         this._lastHighlightIndex = -1;
         this._cardClickCb = null;
         this._filterPredicate = null;
-        this._allCards = [];
+        this._cardComponent = null;
+        this._playbackPort = null;
+    }
+
+    /**
+     * 设置播放控制端口（传给 CardList 组件）。
+     * @param {PlaybackControlPort} port
+     */
+    setPlaybackPort(port) {
+        this._playbackPort = port;
     }
 
     /**
@@ -36,26 +43,17 @@ export class SubtitleCardPanel {
             return;
         }
 
-        this._container.innerHTML = buildAllCardsHTML(this._lines, 'ja');
-        this._allCards = Array.from(this._container.querySelectorAll('.subtitle-card'));
-        this._bindCardEvents();
-    }
-
-    /**
-     * 绑定卡片点击事件。
-     */
-    _bindCardEvents() {
-        this._allCards.forEach((card, index) => {
-            card.addEventListener('click', (e) => {
-                if (e.target.closest('.word')) return;
+        if (!this._cardComponent) {
+            this._cardComponent = createCardListComponent({ playbackPort: this._playbackPort, language: 'ja' });
+            this._cardComponent.mount(this._container);
+            this._cardComponent.on('card-click', ({ timestamp }) => {
                 if (this._cardClickCb) {
-                    const line = this._lines[index];
-                    if (line) {
-                        this._cardClickCb(line.timestamp / 1000);
-                    }
+                    this._cardClickCb(timestamp / 1000);
                 }
             });
-        });
+        }
+
+        this._cardComponent.update({ subtitles: this._lines });
     }
 
     /**
@@ -106,28 +104,12 @@ export class SubtitleCardPanel {
     }
 
     /**
-     * 高亮指定行。
+     * 高亮指定行（经组件 update，持 DOM 引用局部修改）。
      * @param {number} index - 行索引
      */
     highlight(index) {
-        this._allCards.forEach(card => card.classList.remove('active'));
-        if (index >= 0 && index < this._allCards.length) {
-            this._allCards[index].classList.add('active');
-            this._scrollToCard(index);
-        }
-    }
-
-    /**
-     * 滚动至卡片可视区。
-     * @param {number} index
-     */
-    _scrollToCard(index) {
-        const card = this._allCards[index];
-        if (!card || !this._container) return;
-        const containerRect = this._container.getBoundingClientRect();
-        const cardRect = card.getBoundingClientRect();
-        if (cardRect.top < containerRect.top || cardRect.bottom > containerRect.bottom) {
-            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (this._cardComponent) {
+            this._cardComponent.update({ activeLineIndex: index });
         }
     }
 
@@ -151,13 +133,16 @@ export class SubtitleCardPanel {
     }
 
     /**
-     * 过滤卡片。
+     * 过滤卡片（直接操作 DOM，overlay 业务逻辑）。
      * @param {(line: Object) => boolean} predicate
      */
     filter(predicate) {
         this._filterPredicate = predicate;
-        this._allCards.forEach((card, index) => {
-            const line = this._lines[index];
+        if (!this._container) return;
+        const cards = this._container.querySelectorAll('.subtitle-card');
+        cards.forEach(card => {
+            const lineIndex = parseInt(card.dataset.lineIndex, 10);
+            const line = this._lines[lineIndex];
             if (line && predicate(line)) {
                 card.style.display = '';
             } else {
@@ -171,9 +156,9 @@ export class SubtitleCardPanel {
      */
     clearFilter() {
         this._filterPredicate = null;
-        this._allCards.forEach(card => {
-            card.style.display = '';
-        });
+        if (!this._container) return;
+        const cards = this._container.querySelectorAll('.subtitle-card');
+        cards.forEach(card => { card.style.display = ''; });
     }
 
     /**
@@ -192,10 +177,13 @@ export class SubtitleCardPanel {
      */
     destroy() {
         this.stopRAF();
+        if (this._cardComponent) {
+            this._cardComponent.destroy();
+            this._cardComponent = null;
+        }
         if (this._container) {
             this._container.innerHTML = '';
         }
-        this._allCards = [];
         this._lines = [];
     }
 }

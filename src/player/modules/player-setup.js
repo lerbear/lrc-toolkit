@@ -1366,6 +1366,14 @@ export function setupPlayerPopups() {
     }
 }
 
+function _formatSrtTime(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.round((seconds % 1) * 1000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
 export async function initRemoteMode(urlParams) {
     const platform = urlParams.get('platform');
     const videoRefRaw = urlParams.get('videoRef');
@@ -1436,21 +1444,28 @@ export async function initRemoteMode(urlParams) {
             const firstVersion = transcript.versions?.[0];
             console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
             if (firstVersion?.cues?.length > 0) {
-                const subtitlesData = firstVersion.cues.map((cue) => ({
-                    timestamp: Math.round(cue.start * 1000),
-                    start: cue.start,
-                    end: cue.end,
-                    text: cue.text,
-                    language: firstVersion.language,
-                }));
-                if (typeof _deps._setSubtitlesData === 'function') {
-                    _deps._setSubtitlesData(subtitlesData);
-                }
-                if (typeof _deps._renderSubtitleCards === 'function') {
-                    _deps._renderSubtitleCards();
-                }
-                if (typeof _deps._initAfterDataLoaded === 'function') {
-                    _deps._initAfterDataLoaded();
+                const cues = firstVersion.cues;
+                const srtLines = cues.map((cue, i) => {
+                    const start = _formatSrtTime(cue.start);
+                    const end = _formatSrtTime(cue.end);
+                    return `${i + 1}\n${start} --> ${end}\n${cue.text}\n`;
+                });
+                const srtContent = srtLines.join('\n');
+                const lang = firstVersion.language?.startsWith('zh') ? 'zh' : 'auto';
+                if (typeof _deps.loadSubtitlesFromAPI === 'function') {
+                    await _deps.loadSubtitlesFromAPI(srtContent, 'srt', lang);
+                    console.log('[Player] Remote subtitles loaded via loadSubtitlesFromAPI (tokenized)');
+                } else {
+                    const subtitlesData = cues.map((cue) => ({
+                        timestamp: Math.round(cue.start * 1000),
+                        start: cue.start,
+                        end: cue.end,
+                        text: cue.text,
+                        language: firstVersion.language,
+                    }));
+                    if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
+                    if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
+                    if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
                 }
             }
         }

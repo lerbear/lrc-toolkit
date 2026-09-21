@@ -430,7 +430,7 @@ initMediaLoader({ initRemoteMode, mediaEngine, LearningDB, _setSubtitlesData, _r
 const _state = {};
 initPlayerSetup({
     FILE_STORE_DB, FILE_STORE_OBJ, KugouAPI, LearningDB, NetEaseAPI, OpenListClient, QQMusicAPI, RemoteBridgeCoordinator,
-    _initAfterDataLoaded, _renderSubtitleCards, _setSubtitlesData, adaptRemoteRuntime, applyVerbatimLines,
+    _initAfterDataLoaded, _renderSubtitleCards, _setSubtitlesData, loadSubtitlesFromAPI, adaptRemoteRuntime, applyVerbatimLines,
     assignFileToInput, detectSubtitleFormat, escapeHtml, formatFileSize, getFormat,
     isMediaFile, isSubtitleFile, isVideoFile, loadMediaWithLearning, loadSubtitlesFromAPI,
     mediaEngine, setLayout, setMediaEngine, setPlaybackRate, updateUI,

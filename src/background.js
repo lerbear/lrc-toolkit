@@ -347,7 +347,8 @@ async function setupBilibiliStreamRefererRules() {
             },
             condition: {
                 requestDomains: [domain],
-                resourceTypes: ['xmlhttprequest']
+                resourceTypes: ['xmlhttprequest'],
+                excludedInitiatorDomains: ['bilibili.com', 'www.bilibili.com', 'm.bilibili.com']
             }
         }));
 

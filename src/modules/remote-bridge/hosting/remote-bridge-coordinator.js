@@ -17,7 +17,7 @@ import { DegradationHandler } from '../permission/degradation-handler.js';
  * @typedef {import('../contract/contract-types.js').RuntimeEvent} RuntimeEvent
  */
 
-const HOST_TIMEOUT = 5000;
+const HOST_TIMEOUT = 30000;
 
 /**
  * 全流程编排器。

@@ -58,12 +58,16 @@ export class BilibiliStreamLoader {
     videoEl.src = objectUrl;
 
     const loadedDataPromise = this._waitForEvent(videoEl, 'loadeddata', FIRST_FRAME_TIMEOUT);
+    videoEl.addEventListener('loadeddata', () => console.log('[BiliStream] loadeddata fired'), { once: true });
 
     try {
       await this._waitForEvent(mediaSource, 'sourceopen', FIRST_FRAME_TIMEOUT);
+      console.log('[BiliStream] sourceopen fired');
 
       const videoCodec = dash.video[0].codecs ? `video/mp4; codecs="${dash.video[0].codecs}"` : MSE_VIDEO_CODEC;
       const audioCodec = dash.audio[0].codecs ? `audio/mp4; codecs="${dash.audio[0].codecs}"` : MSE_AUDIO_CODEC;
+
+      console.log(`[BiliStream] codecs: video=${dash.video[0].codecs}, audio=${dash.audio[0].codecs}`);
 
       const videoBuffer = mediaSource.addSourceBuffer(videoCodec);
       const audioBuffer = mediaSource.addSourceBuffer(audioCodec);
@@ -130,6 +134,7 @@ export class BilibiliStreamLoader {
 
     const reader = resp.body.getReader();
     let totalBytes = 0;
+    let chunkCount = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -139,8 +144,10 @@ export class BilibiliStreamLoader {
       const chunk = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
       await this._appendBuffer(sourceBuffer, chunk);
       totalBytes += value.byteLength;
+      chunkCount++;
+      if (chunkCount <= 3) console.log(`[BiliStream] ${track} chunk#${chunkCount} ${value.byteLength} bytes (total ${totalBytes})`);
     }
-    console.log(`[BiliStream] ${track} total ${totalBytes} bytes`);
+    console.log(`[BiliStream] ${track} total ${totalBytes} bytes (${chunkCount} chunks)`);
   }
 
   /**

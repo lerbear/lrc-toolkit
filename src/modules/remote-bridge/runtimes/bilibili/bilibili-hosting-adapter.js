@@ -38,7 +38,9 @@ export class BilibiliHostingAdapter {
     const videoEl = document.createElement('video');
     videoEl.style.width = '100%';
     videoEl.style.height = '100%';
+    videoEl.style.objectFit = 'contain';
     videoEl.setAttribute('playsinline', '');
+    videoEl.setAttribute('autoplay', '');
     parentEl.appendChild(videoEl);
     this._videoEl = videoEl;
 

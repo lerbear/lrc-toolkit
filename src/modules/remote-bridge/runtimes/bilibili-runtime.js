@@ -101,7 +101,7 @@ export class BilibiliRuntime {
     if (resolveRes.status !== 'ok') return resolveRes;
     this._resolved = resolveRes.result;
 
-    const parentEl = options?.parentEl || document.getElementById('remote-host-mount');
+    const parentEl = options?.parentEl || document.getElementById('stage') || document.getElementById('remote-host-mount');
     if (!parentEl) return { status: 'error', reason: 'noMountPoint' };
 
     this._hosting = new BilibiliHostingAdapter({
@@ -232,6 +232,10 @@ export class BilibiliRuntime {
   async captureFrame() {
     if (!this._ready) return { status: 'error', reason: 'video not ready' };
     return this._control.captureFrame();
+  }
+
+  getVideoEl() {
+    return this._hosting?.getVideoEl() ?? null;
   }
 
   onEvent(listener) {

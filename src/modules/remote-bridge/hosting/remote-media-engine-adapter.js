@@ -42,9 +42,11 @@ export function adapt(runtime) {
     }
   });
 
+  const videoEl = runtime.getVideoEl?.() ?? null;
+
   return {
     type: 'remote',
-    nativeEl: null,
+    nativeEl: videoEl,
     ytPlayer: null,
     _offEvent: off,
     _runtime: runtime,
@@ -111,7 +113,7 @@ export function adapt(runtime) {
     },
 
     getNativeEl() {
-      return null;
+      return runtime.getVideoEl?.() ?? null;
     },
 
     loadMedia() {

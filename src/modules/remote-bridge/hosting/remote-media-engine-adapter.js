@@ -74,10 +74,16 @@ export function adapt(runtime) {
     },
 
     getCurrentTime() {
+      if (videoEl && Number.isFinite(videoEl.currentTime)) {
+        cachedTime = videoEl.currentTime;
+      }
       return cachedTime;
     },
 
     getDuration() {
+      if (videoEl && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+        cachedDuration = videoEl.duration;
+      }
       return cachedDuration;
     },
 

@@ -64,6 +64,11 @@ export class BilibiliStreamLoader {
       await this._waitForEvent(mediaSource, 'sourceopen', FIRST_FRAME_TIMEOUT);
       console.log('[BiliStream] sourceopen fired');
 
+      if (dash.duration && Number.isFinite(dash.duration) && dash.duration > 0) {
+        try { mediaSource.duration = dash.duration; } catch (e) {}
+        console.log(`[BiliStream] mediaSource.duration set to ${dash.duration}`);
+      }
+
       const videoCodec = dash.video[0].codecs ? `video/mp4; codecs="${dash.video[0].codecs}"` : MSE_VIDEO_CODEC;
       const audioCodec = dash.audio[0].codecs ? `audio/mp4; codecs="${dash.audio[0].codecs}"` : MSE_AUDIO_CODEC;
 

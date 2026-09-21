@@ -103,6 +103,7 @@ export class BilibiliPlayurlFetcher {
         status: 'ok',
         result: {
           dash: {
+            duration: data.dash.duration,
             video: (data.dash.video ?? []).map(this._mapStreamInfo),
             audio: (data.dash.audio ?? []).map(this._mapStreamInfo),
           },

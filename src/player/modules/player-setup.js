@@ -1374,7 +1374,7 @@ export async function initRemoteMode(urlParams) {
         return;
     }
 
-    console.log(`[Player] Initializing remote mode: platform=${platform}`);
+    console.log(`[Player] Initializing remote mode: platform=${platform} (v=20260921-r5)`);
 
     const videoRef = {};
     if (platform === 'youtube') {
@@ -1396,8 +1396,6 @@ export async function initRemoteMode(urlParams) {
     const result = await coordinator.host({ platform, videoRef });
     if (result.status !== 'ok' && result.status !== 'degraded') {
         console.error('[Player] Remote bridge failed:', result.reason);
-        offState();
-        return;
     }
 
     const runtime = coordinator.getRuntime();
@@ -1409,6 +1407,7 @@ export async function initRemoteMode(urlParams) {
 
     const remoteMediaEngine = _deps.adaptRemoteRuntime(runtime);
     _deps.setMediaEngine(remoteMediaEngine);
+    console.log('[Player] Remote mediaEngine set, nativeEl=', remoteMediaEngine.nativeEl?.tagName);
 
     try {
         const transcriptRes = await runtime.getTranscript();

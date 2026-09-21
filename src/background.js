@@ -311,13 +311,10 @@ async function setupBilibiliRefererRules() {
 setupBilibiliRefererRules();
 
 // ============================================================
-// 哔哩哔哩视频流防盗链 DNR 规则
-// *.hdslb.com 是 bilibili 视频/音频分片 CDN，防盗链校验 Referer。
-// 非 bilibili.com 来源返回 403。用 DNR 伪造 Referer + 浏览器 UA。
-// 规则 ID 9402-9499 分段，与 9401（embed Referer）作用域不重叠。
+// 哔哩哔哩视频流防盗链 DNR 规则（session rules + tabIds）
+// 只对 player.html 标签页的请求生效，不影响 bilibili 页面原生播放器。
 // ============================================================
 const BILI_STREAM_RULE_RANGE_START = 9402;
-const BILI_STREAM_RULE_RANGE_END = 9500;
 const BILI_STREAM_BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 const BILI_STREAM_DOMAINS = [
@@ -326,13 +323,13 @@ const BILI_STREAM_DOMAINS = [
     'bilivideo.cn',
 ];
 
-async function setupBilibiliStreamRefererRules() {
+async function installBiliStreamRulesForTab(tabId) {
     try {
-        const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
-        const removeRuleIds = existingRules
-            .filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_END)
+        const existing = await chrome.declarativeNetRequest.getSessionRules();
+        const removeIds = existing
+            .filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_START + BILI_STREAM_DOMAINS.length)
             .map(r => r.id);
-        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+        await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: removeIds });
 
         const rules = BILI_STREAM_DOMAINS.map((domain, index) => ({
             id: BILI_STREAM_RULE_RANGE_START + index,
@@ -348,27 +345,46 @@ async function setupBilibiliStreamRefererRules() {
             condition: {
                 requestDomains: [domain],
                 resourceTypes: ['xmlhttprequest'],
-                excludedInitiatorDomains: ['bilibili.com', 'www.bilibili.com', 'm.bilibili.com']
+                tabIds: [tabId]
             }
         }));
 
-        await chrome.declarativeNetRequest.updateDynamicRules({ addRules: rules });
-        console.log(`[BG] Bilibili stream anti-leech DNR rules installed (${rules.length} rules, ids=${rules.map(r => r.id).join(',')})`);
-
-        if (chrome.declarativeNetRequest.onRuleMatchedDebug) {
-            chrome.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
-                if (info.rule.ruleId >= BILI_STREAM_RULE_RANGE_START && info.rule.ruleId < BILI_STREAM_RULE_RANGE_END) {
-                    console.log(`[BG] DNR matched rule ${info.rule.ruleId} for ${info.request.url}`);
-                }
-            });
-            console.log('[BG] DNR onRuleMatchedDebug listener installed');
-        }
+        await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
+        console.log(`[BG] Bili stream session rules installed for tab ${tabId}`);
     } catch (err) {
-        console.error('[BG] Failed to install bilibili stream DNR rules:', err);
+        console.error('[BG] Failed to install bili stream session rules:', err);
     }
 }
 
-setupBilibiliStreamRefererRules();
+async function removeBiliStreamRules() {
+    try {
+        const existing = await chrome.declarativeNetRequest.getSessionRules();
+        const removeIds = existing
+            .filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_START + BILI_STREAM_DOMAINS.length)
+            .map(r => r.id);
+        if (removeIds.length > 0) {
+            await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: removeIds });
+            console.log(`[BG] Bili stream session rules removed (${removeIds.length})`);
+        }
+    } catch (err) {
+        console.error('[BG] Failed to remove bili stream session rules:', err);
+    }
+}
+
+// 监听标签页：player.html 加载完成时安装规则，关闭时移除
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+    if (changeInfo.status === 'complete' && tab.url && tab.url.includes('player.html')) {
+        await installBiliStreamRulesForTab(tabId);
+    }
+});
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+    const existing = await chrome.declarativeNetRequest.getSessionRules();
+    const hasBiliRules = existing.some(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_START + BILI_STREAM_DOMAINS.length);
+    if (hasBiliRules) {
+        await removeBiliStreamRules();
+    }
+});
 
 // 显式禁用侧边栏自动打开，确保 popup 正常显示
 // （之前设置过 openPanelOnActionClick: true，Chrome 会持久化，必须显式关闭）

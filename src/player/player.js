@@ -434,6 +434,7 @@ initPlayerSetup({
     assignFileToInput, detectSubtitleFormat, escapeHtml, formatFileSize, getFormat,
     isMediaFile, isSubtitleFile, isVideoFile, loadMediaWithLearning, loadSubtitlesFromAPI,
     mediaEngine, setLayout, setMediaEngine, setPlaybackRate, updateUI,
+    updateSubtitleHighlight, updateMediaInfo,
     switchTab, toggleChapterFilterMode, toggleDocumentPiP, toggleDrawer, toggleFilterSection,
     toggleFocusMode, toggleFullscreen, toggleSearchBox, toggleTheme,
 }, _state);

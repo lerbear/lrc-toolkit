@@ -1415,9 +1415,16 @@ export async function initRemoteMode(urlParams) {
     const remoteVideoEl = remoteMediaEngine.nativeEl;
     if (remoteVideoEl && typeof _deps.updateUI === 'function') {
         console.log('[Player] Binding remote video event listeners for UI updates');
-        remoteVideoEl.addEventListener('timeupdate', () => { _deps.updateUI(); });
+        remoteVideoEl.addEventListener('timeupdate', () => {
+            _deps.updateUI();
+            if (typeof _deps.updateSubtitleHighlight === 'function') _deps.updateSubtitleHighlight();
+        });
         remoteVideoEl.addEventListener('loadedmetadata', () => {
             if (remoteVideoEl.duration > 0) remoteMediaEngine._cachedDuration = remoteVideoEl.duration;
+            if (typeof _deps.updateMediaInfo === 'function') _deps.updateMediaInfo();
+        });
+        remoteVideoEl.addEventListener('durationchange', () => {
+            if (typeof _deps.updateMediaInfo === 'function') _deps.updateMediaInfo();
         });
     }
 

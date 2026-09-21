@@ -28,7 +28,7 @@ import { BilibiliStreamLoader } from './bilibili/bilibili-stream-loader.js';
  * @typedef {import('../contract/contract-types.js').TranscriptCue} TranscriptCue
  */
 
-const READY_TIMEOUT = 5000;
+const READY_TIMEOUT = 30000;
 
 /**
  * 哔哩哔哩 Runtime。

@@ -1,68 +1,97 @@
 /**
- * @fileoverview BilibiliHostingAdapter - 哔哩哔哩 Embed Player 承载适配器
+ * @fileoverview BilibiliHostingAdapter - 哔哩哔哩本地 <video> 承载适配器
  *
- * 使用 Embed Player 页（player.bilibili.com/player.html）规避视频页
- * X-Frame-Options 限制（spec §5.3.1 规则 1/8）。
+ * 从 embed player iframe 承载改为本地 <video> + MSE 喂入，获得完全播放控制权。
+ * DASH 失败自动降级 MP4 直连。
  *
- * 对应 design.md §2.2.2 BilibiliHostingAdapter。
+ * 对应 design_batch2.md §2.2.2.4 + §2.1.3.4。
+ * 防盗链经 DNR 规则 9402 改写（批次 1 已交付）。
  */
-
-const EMBED_URL = 'https://player.bilibili.com/player.html';
 
 /**
  * 哔哩哔哩承载适配器。
  */
 export class BilibiliHostingAdapter {
-  constructor() {
-    /** @type {HTMLIFrameElement | null} */
-    this.iframe = null;
+  /**
+   * @param {Object} options
+   * @param {import('./bilibili-playurl-fetcher.js').BilibiliPlayurlFetcher} options.playurlFetcher
+   * @param {import('./bilibili-stream-loader.js').BilibiliStreamLoader} options.streamLoader
+   */
+  constructor({ playurlFetcher, streamLoader }) {
+    this._playurlFetcher = playurlFetcher;
+    this._streamLoader = streamLoader;
+    /** @type {HTMLVideoElement | null} */
+    this._videoEl = null;
   }
 
   /**
-   * 创建 Embed Player iframe。
+   * 创建本地 <video> 并加载流（替代旧 iframe 承载，异步）。
    * @param {HTMLElement} parentEl
    * @param {number} aid
    * @param {string} bvid
    * @param {number} cid
-   * @returns {HTMLIFrameElement}
+   * @returns {Promise<{ status: 'ok' | 'error' | 'degraded', reason?: string, code?: number | string }>}
    */
-  create(parentEl, aid, bvid, cid) {
-    if (this.iframe) this.destroy();
+  async create(parentEl, aid, bvid, cid) {
+    if (this._videoEl) this.destroy();
 
-    const params = new URLSearchParams({
-      aid: String(aid),
-      bvid,
-      cid: String(cid),
-      high_quality: '1',
-      autoplay: '0',
-      as_wide: '1',
-      page: '1',
-      danmaku: '0',
-    });
+    const videoEl = document.createElement('video');
+    videoEl.style.width = '100%';
+    videoEl.style.height = '100%';
+    videoEl.setAttribute('playsinline', '');
+    parentEl.appendChild(videoEl);
+    this._videoEl = videoEl;
 
-    const iframe = document.createElement('iframe');
-    iframe.src = `${EMBED_URL}?${params.toString()}`;
-    iframe.allow = 'autoplay; encrypted-media; fullscreen';
-    iframe.style.border = '0';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.setAttribute('allowfullscreen', '');
-    parentEl.appendChild(iframe);
-    this.iframe = iframe;
-    return iframe;
+    const dashRes = await this._playurlFetcher.fetch(bvid, cid, 16);
+    if (dashRes.status !== 'ok') {
+      if (dashRes.code === -403 || dashRes.code === -404 || dashRes.code === -509) {
+        return { status: 'error', code: dashRes.code, reason: dashRes.reason };
+      }
+      return this._fallbackToMp4(bvid, cid, dashRes.reason);
+    }
+
+    const loadRes = await this._streamLoader.load(videoEl, dashRes.result);
+    if (loadRes.status === 'ok') return { status: 'ok' };
+
+    return this._fallbackToMp4(bvid, cid, loadRes.reason);
   }
 
   /**
-   * @returns {HTMLIFrameElement | null}
+   * @param {string} bvid
+   * @param {number} cid
+   * @param {string} [dashFailReason]
+   * @returns {Promise<{ status: 'ok' | 'error', reason?: string, code?: number | string }>}
    */
-  getIframe() {
-    return this.iframe;
+  async _fallbackToMp4(bvid, cid, dashFailReason) {
+    const mp4Res = await this._playurlFetcher.fetch(bvid, cid, 1);
+    if (mp4Res.status !== 'ok') {
+      return { status: 'error', code: 'dashAndMp4Failed', reason: mp4Res.reason || dashFailReason };
+    }
+
+    const videoEl = this._videoEl;
+    if (!videoEl) return { status: 'error', reason: 'destroyed' };
+
+    const loadRes = await this._streamLoader.load(videoEl, mp4Res.result);
+    if (loadRes.status === 'ok') return { status: 'ok' };
+    return { status: 'error', code: 'dashAndMp4Failed', reason: loadRes.reason };
   }
 
+  /**
+   * 取得 <video> 元素（供 ControlAdapter 操作，替代旧 getIframe）。
+   * @returns {HTMLVideoElement | null}
+   */
+  getVideoEl() {
+    return this._videoEl;
+  }
+
+  /**
+   * 销毁（调用 streamLoader.destroy 并移除 <video>）。
+   */
   destroy() {
-    if (this.iframe) {
-      this.iframe.remove();
-      this.iframe = null;
+    this._streamLoader?.destroy();
+    if (this._videoEl) {
+      this._videoEl.remove();
+      this._videoEl = null;
     }
   }
 }

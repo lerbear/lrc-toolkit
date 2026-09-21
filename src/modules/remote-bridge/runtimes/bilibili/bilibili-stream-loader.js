@@ -103,7 +103,9 @@ export class BilibiliStreamLoader {
   }
 
   /**
-   * 喂入单个 SourceBuffer 的分片序列。
+   * 喂入单个 SourceBuffer 的分片序列（Range 分片加载）。
+   * 1. fetch init segment（~1KB）→ appendBuffer → loadeddata 触发
+   * 2. 流式 fetch media segments（从 indexRange 末尾+1 开始）→ 渐进式 appendBuffer
    * @param {SourceBuffer} sourceBuffer
    * @param {Object} streamInfo - StreamInfo
    * @param {AbortSignal} abortSignal
@@ -113,23 +115,85 @@ export class BilibiliStreamLoader {
     const url = streamInfo.baseUrl;
     if (!url) return;
 
-    console.log(`[BiliStream] fetch ${track}: ${url.substring(0, 120)}...`);
+    const segBase = streamInfo.segmentBase;
+    if (segBase?.initialization && segBase?.indexRange) {
+      await this._feedBufferRange(sourceBuffer, url, segBase, abortSignal, track);
+    } else {
+      await this._feedBufferStream(sourceBuffer, url, abortSignal, track);
+    }
+  }
+
+  async _feedBufferRange(sourceBuffer, url, segBase, abortSignal, track) {
+    console.log(`[BiliStream] ${track} Range mode: init=${segBase.initialization}, index=${segBase.indexRange}`);
+
+    // 1. fetch init segment
+    let initResp;
+    try {
+      initResp = await fetch(url, {
+        headers: { 'Range': `bytes=${segBase.initialization}` },
+        signal: abortSignal,
+      });
+    } catch (err) {
+      if (this._destroyed) return;
+      throw { code: 'network', reason: 'fetchFailed' };
+    }
+    if (initResp.status === 403) throw { code: 403, reason: '防盗链拒绝' };
+    if (!initResp.ok && initResp.status !== 206) throw { code: 'network', reason: `http${initResp.status}` };
+
+    const initData = await initResp.arrayBuffer();
+    console.log(`[BiliStream] ${track} init segment: ${initData.byteLength} bytes`);
+    if (this._destroyed) return;
+    if (!this._sourceBuffers.has(track)) return;
+    await this._appendBuffer(sourceBuffer, initData);
+
+    // 2. 流式 fetch media segments (from indexRange end + 1)
+    const [, idxEnd] = segBase.indexRange.split('-').map(Number);
+    const mediaStart = idxEnd + 1;
+
+    let mediaResp;
+    try {
+      mediaResp = await fetch(url, {
+        headers: { 'Range': `bytes=${mediaStart}-` },
+        signal: abortSignal,
+      });
+    } catch (err) {
+      if (this._destroyed) return;
+      throw { code: 'network', reason: 'fetchFailed' };
+    }
+    if (mediaResp.status === 403) throw { code: 403, reason: '防盗链拒绝' };
+    if (!mediaResp.ok && mediaResp.status !== 206) throw { code: 'network', reason: `http${mediaResp.status}` };
+
+    console.log(`[BiliStream] ${track} media stream from byte ${mediaStart}, status=${mediaResp.status}`);
+
+    const reader = mediaResp.body.getReader();
+    let totalBytes = initData.byteLength;
+    let chunkCount = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (this._destroyed) return;
+      if (!this._sourceBuffers.has(track)) return;
+
+      const chunk = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
+      await this._appendBuffer(sourceBuffer, chunk);
+      totalBytes += value.byteLength;
+      chunkCount++;
+      if (chunkCount <= 3) console.log(`[BiliStream] ${track} media chunk#${chunkCount} ${value.byteLength} bytes (total ${totalBytes})`);
+    }
+    console.log(`[BiliStream] ${track} total ${totalBytes} bytes (${chunkCount} media chunks)`);
+  }
+
+  async _feedBufferStream(sourceBuffer, url, abortSignal, track) {
+    console.log(`[BiliStream] ${track} fallback stream mode (no segmentBase)`);
 
     let resp;
     try {
       resp = await fetch(url, { signal: abortSignal });
     } catch (err) {
       if (this._destroyed) return;
-      console.error(`[BiliStream] fetch ${track} failed:`, err);
       throw { code: 'network', reason: 'fetchFailed' };
     }
-    console.log(`[BiliStream] fetch ${track} status=${resp.status}`);
-    if (resp.status === 403) {
-      const hdrs = {};
-      resp.headers.forEach((v, k) => { hdrs[k] = v; });
-      console.error(`[BiliStream] 403 response headers:`, hdrs);
-      throw { code: 403, reason: '防盗链拒绝' };
-    }
+    if (resp.status === 403) throw { code: 403, reason: '防盗链拒绝' };
     if (!resp.ok) throw { code: 'network', reason: `http${resp.status}` };
 
     const reader = resp.body.getReader();

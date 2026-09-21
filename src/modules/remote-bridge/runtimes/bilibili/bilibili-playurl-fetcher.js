@@ -131,11 +131,16 @@ export class BilibiliPlayurlFetcher {
    * @returns {StreamInfo}
    */
   _mapStreamInfo(raw) {
+    const segBase = raw.segment_base || raw.SegmentBase;
     return {
       id: raw.id ?? 0,
       baseUrl: raw.baseUrl ?? '',
       backupUrl: raw.backupUrl ?? raw.backup ?? [],
       codecs: raw.codecs ?? '',
+      segmentBase: segBase ? {
+        initialization: segBase.Initialization || segBase.initialization || '',
+        indexRange: segBase.IndexRange || segBase.index_range || segBase.indexRange || '',
+      } : null,
     };
   }
 }

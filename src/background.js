@@ -347,7 +347,7 @@ async function setupBilibiliStreamRefererRules() {
             },
             condition: {
                 requestDomains: [domain],
-                resourceTypes: ['xmlhttprequest', 'media']
+                resourceTypes: ['xmlhttprequest']
             }
         }));
 

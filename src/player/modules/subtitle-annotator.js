@@ -265,6 +265,10 @@ export const SKIP_WORDS_JA = new Set([
 ]);
 
 export async function annotateVocab(lines, dictManager) {
+    if (!dictManager) {
+        console.warn('[annotateVocab] dictManager not provided, skipping vocab annotation');
+        return;
+    }
     const levelSettings = await new Promise((resolve) => {
         chrome.storage.local.get('lrc_toolkit_settings', (result) => {
             resolve(result['lrc_toolkit_settings'] || {});

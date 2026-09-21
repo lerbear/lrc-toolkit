@@ -340,6 +340,7 @@ async function setupBilibiliStreamRefererRules() {
             type: 'modifyHeaders',
             requestHeaders: [
                 { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' },
+                { header: 'Origin', operation: 'set', value: 'https://www.bilibili.com' },
                 { header: 'User-Agent', operation: 'set', value: BILI_STREAM_BROWSER_UA }
             ]
         },

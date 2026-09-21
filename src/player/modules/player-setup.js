@@ -1077,8 +1077,27 @@ export function setupLoadButton() {
                 }
             } else if (_state._mediaUrlValue) {
                 const lowerUrl = _state._mediaUrlValue.toLowerCase();
-                if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be') ||
-                    lowerUrl.includes('bilibili.com') || lowerUrl.includes('b23.tv')) {
+                if (lowerUrl.includes('bilibili.com') || lowerUrl.includes('b23.tv')) {
+                    const bvidMatch = _state._mediaUrlValue.match(/\/(BV[\w]+)(?:\/|\?|#|$)/);
+                    const avidMatch = _state._mediaUrlValue.match(/\/av(\d+)(?:\/|\?|#|$)/);
+                    if (bvidMatch || avidMatch) {
+                        const urlParams = new URLSearchParams();
+                        urlParams.set('mode', 'remote');
+                        urlParams.set('platform', 'bilibili');
+                        urlParams.set('videoRef', bvidMatch ? bvidMatch[1] : 'av' + avidMatch[1]);
+                        loadBtn.textContent = '加载中...';
+                        loadBtn.disabled = true;
+                        await initRemoteMode(urlParams);
+                        loadBtn.textContent = '加载';
+                        loadBtn.disabled = false;
+                        return;
+                    }
+                    chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _state._mediaUrlValue });
+                    loadBtn.textContent = '加载';
+                    loadBtn.disabled = false;
+                    return;
+                }
+                if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) {
                     chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _state._mediaUrlValue });
                     loadBtn.textContent = '加载';
                     loadBtn.disabled = false;

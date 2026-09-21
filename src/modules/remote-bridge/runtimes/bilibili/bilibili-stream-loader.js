@@ -76,22 +76,23 @@ export class BilibiliStreamLoader {
 
       const abortSignal = this._abortController.signal;
 
-      const feedResults = await Promise.allSettled([
+      const feedPromise = Promise.allSettled([
         this._feedBuffer(videoBuffer, dash.video[0], abortSignal, 'video'),
         this._feedBuffer(audioBuffer, dash.audio[0], abortSignal, 'audio'),
       ]);
 
-      for (const r of feedResults) {
-        if (r.status === 'rejected') throw r.reason;
-      }
-
-      if (this._destroyed) return { status: 'error', reason: 'destroyed' };
-
-      if (mediaSource.readyState === 'open') {
-        mediaSource.endOfStream();
-      }
-
       await loadedDataPromise;
+
+      feedPromise.then((results) => {
+        for (const r of results) {
+          if (r.status === 'rejected') console.error(`[BiliStream] background feed error:`, r.reason);
+        }
+        if (!this._destroyed && this._mediaSource?.readyState === 'open') {
+          try { this._mediaSource.endOfStream(); } catch (e) {}
+          console.log('[BiliStream] endOfStream called (background feed complete)');
+        }
+      });
+
       return { status: 'ok' };
     } catch (err) {
       if (this._destroyed) return { status: 'error', reason: 'destroyed' };

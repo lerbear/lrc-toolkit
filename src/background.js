@@ -321,37 +321,50 @@ const BILI_STREAM_RULE_RANGE_END = 9500;
 const BILI_STREAM_BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 const BILI_STREAM_DOMAINS = [
-    '||hdslb.com',
-    '||bilivideo.com',
-    '||bilivideo.cn',
+    'hdslb.com',
+    'bilivideo.com',
+    'bilivideo.cn',
 ];
 
 async function setupBilibiliStreamRefererRules() {
-    const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
-    const removeRuleIds = existingRules
-        .filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_END)
-        .map(r => r.id);
-    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+    try {
+        const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
+        const removeRuleIds = existingRules
+            .filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_END)
+            .map(r => r.id);
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
 
-    const rules = BILI_STREAM_DOMAINS.map((domain, index) => ({
-        id: BILI_STREAM_RULE_RANGE_START + index,
-        priority: 1,
-        action: {
-            type: 'modifyHeaders',
-            requestHeaders: [
-                { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' },
-                { header: 'Origin', operation: 'set', value: 'https://www.bilibili.com' },
-                { header: 'User-Agent', operation: 'set', value: BILI_STREAM_BROWSER_UA }
-            ]
-        },
-        condition: {
-            urlFilter: domain,
-            resourceTypes: ['xmlhttprequest', 'media']
+        const rules = BILI_STREAM_DOMAINS.map((domain, index) => ({
+            id: BILI_STREAM_RULE_RANGE_START + index,
+            priority: 1,
+            action: {
+                type: 'modifyHeaders',
+                requestHeaders: [
+                    { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' },
+                    { header: 'Origin', operation: 'set', value: 'https://www.bilibili.com' },
+                    { header: 'User-Agent', operation: 'set', value: BILI_STREAM_BROWSER_UA }
+                ]
+            },
+            condition: {
+                requestDomains: [domain],
+                resourceTypes: ['xmlhttprequest', 'media']
+            }
+        }));
+
+        await chrome.declarativeNetRequest.updateDynamicRules({ addRules: rules });
+        console.log(`[BG] Bilibili stream anti-leech DNR rules installed (${rules.length} rules, ids=${rules.map(r => r.id).join(',')})`);
+
+        if (chrome.declarativeNetRequest.onRuleMatchedDebug) {
+            chrome.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
+                if (info.rule.ruleId >= BILI_STREAM_RULE_RANGE_START && info.rule.ruleId < BILI_STREAM_RULE_RANGE_END) {
+                    console.log(`[BG] DNR matched rule ${info.rule.ruleId} for ${info.request.url}`);
+                }
+            });
+            console.log('[BG] DNR onRuleMatchedDebug listener installed');
         }
-    }));
-
-    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: rules });
-    console.log(`[BG] Bilibili stream anti-leech DNR rules installed (${rules.length} rules, ids=${rules.map(r => r.id).join(',')})`);
+    } catch (err) {
+        console.error('[BG] Failed to install bilibili stream DNR rules:', err);
+    }
 }
 
 setupBilibiliStreamRefererRules();

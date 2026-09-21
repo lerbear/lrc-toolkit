@@ -8,7 +8,7 @@
  * 防盗链经 DNR 规则 9402 改写（批次 1 已交付）。
  */
 
-const FIRST_FRAME_TIMEOUT = 4000;
+const FIRST_FRAME_TIMEOUT = 15000;
 const MSE_VIDEO_CODEC = 'video/mp4; codecs="avc1.64000A"';
 const MSE_AUDIO_CODEC = 'audio/mp4; codecs="mp4a.40.2"';
 
@@ -57,6 +57,8 @@ export class BilibiliStreamLoader {
     this._objectUrl = objectUrl;
     videoEl.src = objectUrl;
 
+    const loadedDataPromise = this._waitForEvent(videoEl, 'loadeddata', FIRST_FRAME_TIMEOUT);
+
     try {
       await this._waitForEvent(mediaSource, 'sourceopen', FIRST_FRAME_TIMEOUT);
 
@@ -85,7 +87,7 @@ export class BilibiliStreamLoader {
         mediaSource.endOfStream();
       }
 
-      await this._waitForEvent(videoEl, 'loadeddata', FIRST_FRAME_TIMEOUT);
+      await loadedDataPromise;
       return { status: 'ok' };
     } catch (err) {
       if (this._destroyed) return { status: 'error', reason: 'destroyed' };
@@ -107,22 +109,38 @@ export class BilibiliStreamLoader {
     const url = streamInfo.baseUrl;
     if (!url) return;
 
+    console.log(`[BiliStream] fetch ${track}: ${url.substring(0, 120)}...`);
+
     let resp;
     try {
       resp = await fetch(url, { signal: abortSignal });
     } catch (err) {
       if (this._destroyed) return;
+      console.error(`[BiliStream] fetch ${track} failed:`, err);
       throw { code: 'network', reason: 'fetchFailed' };
     }
-    if (resp.status === 403) throw { code: 403, reason: '防盗链拒绝' };
+    console.log(`[BiliStream] fetch ${track} status=${resp.status}`);
+    if (resp.status === 403) {
+      const hdrs = {};
+      resp.headers.forEach((v, k) => { hdrs[k] = v; });
+      console.error(`[BiliStream] 403 response headers:`, hdrs);
+      throw { code: 403, reason: '防盗链拒绝' };
+    }
     if (!resp.ok) throw { code: 'network', reason: `http${resp.status}` };
 
-    const arrayBuffer = await resp.arrayBuffer();
+    const reader = resp.body.getReader();
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (this._destroyed) return;
+      if (!this._sourceBuffers.has(track)) return;
 
-    if (this._destroyed) return;
-    if (!this._sourceBuffers.has(track)) return;
-
-    await this._appendBuffer(sourceBuffer, arrayBuffer);
+      const chunk = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
+      await this._appendBuffer(sourceBuffer, chunk);
+      totalBytes += value.byteLength;
+    }
+    console.log(`[BiliStream] ${track} total ${totalBytes} bytes`);
   }
 
   /**

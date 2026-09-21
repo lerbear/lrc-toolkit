@@ -1430,6 +1430,7 @@ export async function initRemoteMode(urlParams) {
             console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
             if (firstVersion?.cues?.length > 0) {
                 const subtitlesData = firstVersion.cues.map((cue) => ({
+                    timestamp: Math.round(cue.start * 1000),
                     start: cue.start,
                     end: cue.end,
                     text: cue.text,
@@ -1440,6 +1441,9 @@ export async function initRemoteMode(urlParams) {
                 }
                 if (typeof _deps._renderSubtitleCards === 'function') {
                     _deps._renderSubtitleCards();
+                }
+                if (typeof _deps._initAfterDataLoaded === 'function') {
+                    _deps._initAfterDataLoaded();
                 }
             }
         }

@@ -43,7 +43,24 @@ export function adapt(runtime) {
   });
 
   const videoEl = runtime.getVideoEl?.() ?? null;
-  if (videoEl) ready = true;
+  if (videoEl) {
+    ready = true;
+    videoEl.addEventListener('loadedmetadata', () => {
+      if (videoEl.duration > 0 && !Number.isNaN(videoEl.duration)) {
+        cachedDuration = videoEl.duration;
+      }
+    });
+    videoEl.addEventListener('durationchange', () => {
+      if (videoEl.duration > 0 && !Number.isNaN(videoEl.duration)) {
+        cachedDuration = videoEl.duration;
+      }
+    });
+    videoEl.addEventListener('timeupdate', () => {
+      cachedTime = videoEl.currentTime;
+    });
+    videoEl.addEventListener('play', () => { cachedPaused = false; });
+    videoEl.addEventListener('pause', () => { cachedPaused = true; });
+  }
 
   return {
     type: 'remote',

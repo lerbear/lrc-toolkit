@@ -418,7 +418,7 @@ window.scrollToCard = scrollToCard;
 Object.defineProperty(window, 'mediaEngine', { get: () => mediaEngine, configurable: true });
 
 // 应用初始化（所有模块已求值完毕，DOM 已就绪）
-const playbackPort = createMediaEngineAdapter(mediaEngine);
+const playbackPort = createMediaEngineAdapter(() => mediaEngine);
 initSubtitleRender({ playbackPort, initPiPSettingsFn: initPiPSettings });
 initApp({ playbackPort });
 initSubtitleNavigate({ playbackPort, muteBtn, volumeSlider, updateVolumeIcon, setupSidebarScrollListeners });

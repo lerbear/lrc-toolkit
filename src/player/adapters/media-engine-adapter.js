@@ -12,18 +12,20 @@ import { PLAYBACK_CONTROL_PORT } from '../../modules/ports/port-token.js';
 
 /**
  * 创建 mediaEngine 端口适配器。
- * @param {Object} mediaEngine - player 专用 mediaEngine 对象
+ * @param {Object | (() => Object)} mediaEngineOrGetter - mediaEngine 对象或返回当前 mediaEngine 的 getter 函数
  * @returns {PlaybackControlPort}
  */
-export function createMediaEngineAdapter(mediaEngine) {
+export function createMediaEngineAdapter(mediaEngineOrGetter) {
     const _listeners = new Set();
+    const _get = typeof mediaEngineOrGetter === 'function' ? mediaEngineOrGetter : () => mediaEngineOrGetter;
 
     function _notifyStateChange() {
         if (_listeners.size === 0) return;
+        const engine = _get();
         const state = {
-            paused: _safeCall(() => mediaEngine.isPaused(), true),
-            currentTime: _safeCall(() => mediaEngine.getCurrentTime(), 0),
-            duration: _safeCall(() => mediaEngine.getDuration(), 0),
+            paused: _safeCall(() => engine.isPaused(), true),
+            currentTime: _safeCall(() => engine.getCurrentTime(), 0),
+            duration: _safeCall(() => engine.getDuration(), 0),
         };
         for (const cb of _listeners) {
             try { cb(state); } catch (e) { console.warn('[media-engine-adapter] listener error', e); }
@@ -33,62 +35,63 @@ export function createMediaEngineAdapter(mediaEngine) {
     return {
         [PLAYBACK_CONTROL_PORT]: true,
 
-        async play() { mediaEngine.play(); },
-        async pause() { mediaEngine.pause(); },
-        async togglePlay() { mediaEngine.togglePlay(); },
+        async play() { _get().play(); },
+        async pause() { _get().pause(); },
+        async togglePlay() { _get().togglePlay(); },
 
-        async seekTo(time) { mediaEngine.seekTo(time); },
-        async setCurrentTime(time) { mediaEngine.setCurrentTime(time); },
+        async seekTo(time) { _get().seekTo(time); },
+        async setCurrentTime(time) { _get().setCurrentTime?.(time); },
 
         getCurrentTime() {
-            return _safeCall(() => mediaEngine.getCurrentTime(), 0);
+            return _safeCall(() => _get().getCurrentTime(), 0);
         },
         getDuration() {
-            return _safeCall(() => mediaEngine.getDuration(), 0);
+            return _safeCall(() => _get().getDuration(), 0);
         },
         isPaused() {
-            return _safeCall(() => mediaEngine.isPaused(), true);
+            return _safeCall(() => _get().isPaused(), true);
         },
         hasMedia() {
-            return _safeCall(() => mediaEngine.hasMedia(), false);
+            return _safeCall(() => _get().hasMedia(), false);
         },
 
-        setPlaybackRate(rate) { mediaEngine.setPlaybackRate(rate); },
+        setPlaybackRate(rate) { _get().setPlaybackRate(rate); },
         getPlaybackRate() {
-            return _safeCall(() => mediaEngine.getPlaybackRate?.(), 1);
+            return _safeCall(() => _get().getPlaybackRate?.(), 1);
         },
 
-        setVolume(val) { mediaEngine.setVolume(val); },
+        setVolume(val) { _get().setVolume(val); },
         getVolume() {
-            return _safeCall(() => mediaEngine.getVolume(), 1);
+            return _safeCall(() => _get().getVolume(), 1);
         },
-        setMuted(val) { mediaEngine.setMuted(val); },
+        setMuted(val) { _get().setMuted(val); },
         isMuted() {
-            return _safeCall(() => mediaEngine.isMuted(), false);
+            return _safeCall(() => _get().isMuted(), false);
         },
 
         loadMedia(url, title, file = null, autoplay = true) {
-            mediaEngine.loadMedia(url, title, file, autoplay);
+            _get().loadMedia(url, title, file, autoplay);
         },
 
         getMediaMeta() {
+            const engine = _get();
             return {
-                currentUrl: mediaEngine.currentUrl ?? null,
-                currentFile: mediaEngine.currentFile ?? null,
-                currentBlobUrl: mediaEngine.currentBlobUrl ?? null,
-                mediaTitle: mediaEngine.mediaTitle ?? '未选择媒体文件',
-                type: mediaEngine.type ?? 'none',
+                currentUrl: engine.currentUrl ?? null,
+                currentFile: engine.currentFile ?? null,
+                currentBlobUrl: engine.currentBlobUrl ?? null,
+                mediaTitle: engine.mediaTitle ?? '未选择媒体文件',
+                type: engine.type ?? 'none',
             };
         },
 
         getVideoElement() {
-            return _safeCall(() => mediaEngine.getVideoElement?.(), null);
+            return _safeCall(() => _get().getVideoElement?.() ?? _get().nativeEl ?? null, null);
         },
 
-        setBlobUrl(url) { mediaEngine.currentBlobUrl = url; },
-        getBlobUrl() { return mediaEngine.currentBlobUrl ?? null; },
+        setBlobUrl(url) { _get().currentBlobUrl = url; },
+        getBlobUrl() { return _get().currentBlobUrl ?? null; },
 
-        stop() { mediaEngine.stop(); },
+        stop() { _get().stop?.(); },
 
         subscribe(callback) {
             _listeners.add(callback);

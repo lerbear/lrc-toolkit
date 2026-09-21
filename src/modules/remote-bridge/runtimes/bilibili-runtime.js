@@ -2,10 +2,11 @@
  * @fileoverview BilibiliRuntime - MediaRuntimeContract 的哔哩哔哩实现
  *
  * 组合 BilibiliVideoRefResolver / BilibiliHostingAdapter /
- * BilibiliControlAdapter / BilibiliSubtitleFetcher 四子组件。
- * Embed Player 承载规避 X-Frame-Options。
+ * BilibiliControlAdapter / BilibiliSubtitleFetcher / BilibiliWbiSigner /
+ * BilibiliPlayurlFetcher / BilibiliStreamLoader 七子组件。
+ * 本地 <video> 直拉取承载（DASH+MSE / MP4 直连 / DASH 失败降级 MP4）。
  *
- * 对应 design.md §2.2.2 BilibiliRuntime。
+ * 对应 design_batch2.md §2.2.2.6 + §2.5。
  */
 
 import { CONTRACT_VERSION } from '../contract/media-runtime-contract.js';
@@ -14,6 +15,9 @@ import { BilibiliVideoRefResolver } from './bilibili/bilibili-video-ref-resolver
 import { BilibiliHostingAdapter } from './bilibili/bilibili-hosting-adapter.js';
 import { BilibiliControlAdapter } from './bilibili/bilibili-control-adapter.js';
 import { BilibiliSubtitleFetcher } from './bilibili/bilibili-subtitle-fetcher.js';
+import { BilibiliWbiSigner } from './bilibili/bilibili-wbi-signer.js';
+import { BilibiliPlayurlFetcher } from './bilibili/bilibili-playurl-fetcher.js';
+import { BilibiliStreamLoader } from './bilibili/bilibili-stream-loader.js';
 
 /**
  * @typedef {import('../contract/contract-types.js').ActionResult} ActionResult
@@ -29,13 +33,16 @@ const READY_TIMEOUT = 5000;
 /**
  * 哔哩哔哩 Runtime。
  *
- * attach 流程：解析 BV→aid/cid → 创建 Embed Player iframe → 等就绪 → 输出 ready 事件。
+ * attach 流程：解析 BV→aid/cid → 创建本地 <video> → 拉取流 → 等首帧 → 输出 ready 事件。
  */
 export class BilibiliRuntime {
   constructor() {
     this.contractVersion = CONTRACT_VERSION;
     this.platform = 'bilibili';
     this._resolver = new BilibiliVideoRefResolver();
+    this._wbiSigner = new BilibiliWbiSigner();
+    this._playurlFetcher = new BilibiliPlayurlFetcher({ signer: this._wbiSigner });
+    this._streamLoader = new BilibiliStreamLoader();
     this._hosting = null;
     this._control = null;
     this._fetcher = new BilibiliSubtitleFetcher();
@@ -45,6 +52,8 @@ export class BilibiliRuntime {
     /** @type {Set<(event: RuntimeEvent) => void>} */
     this._eventListeners = new Set();
     this._pollTimer = null;
+    /** @type {((event: RuntimeEvent) => void) | null} */
+    this._timeupdateHandler = null;
     /** @type {{ aid: number; bvid: string; cid: number; title: string } | null} */
     this._resolved = null;
   }
@@ -55,6 +64,15 @@ export class BilibiliRuntime {
 
   _startPolling() {
     if (this._pollTimer) return;
+
+    const videoEl = this._hosting?.getVideoEl() ?? null;
+    if (videoEl) {
+      this._timeupdateHandler = () => {
+        this._emit({ type: 'timeupdate', currentTime: videoEl.currentTime });
+      };
+      videoEl.addEventListener('timeupdate', this._timeupdateHandler);
+    }
+
     this._pollTimer = setInterval(async () => {
       if (!this._ready) return;
       const res = await this._control.getCurrentTime();
@@ -64,6 +82,11 @@ export class BilibiliRuntime {
 
   _stopPolling() {
     if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+    if (this._timeupdateHandler) {
+      const videoEl = this._hosting?.getVideoEl() ?? null;
+      videoEl?.removeEventListener('timeupdate', this._timeupdateHandler);
+      this._timeupdateHandler = null;
+    }
   }
 
   /**
@@ -81,26 +104,31 @@ export class BilibiliRuntime {
     const parentEl = options?.parentEl || document.getElementById('remote-host-mount');
     if (!parentEl) return { status: 'error', reason: 'noMountPoint' };
 
-    this._hosting = new BilibiliHostingAdapter();
-    const { aid, bvid, cid } = this._resolved;
-    this._hosting.create(parentEl, aid, bvid, cid);
-
+    this._hosting = new BilibiliHostingAdapter({
+      playurlFetcher: this._playurlFetcher,
+      streamLoader: this._streamLoader,
+    });
     this._control = new BilibiliControlAdapter({
-      targetResolver: async () => {
-        const tab = await chrome.tabs.getCurrent();
-        return tab?.id ?? null;
-      },
+      videoElResolver: () => this._hosting?.getVideoEl() ?? null,
     });
 
+    const { aid, bvid, cid } = this._resolved;
+
     try {
-      await Promise.race([
-        this._waitForIframeLoad(),
+      const createRes = await Promise.race([
+        this._hosting.create(parentEl, aid, bvid, cid),
         new Promise((_, reject) => setTimeout(() => reject(new Error('readyTimeout')), READY_TIMEOUT)),
       ]);
-    } catch {
+
+      if (createRes.status !== 'ok') {
+        this._attached = true;
+        this._reportFailure(createRes);
+        return { status: 'degraded', reason: createRes.reason, code: createRes.code };
+      }
+    } catch (err) {
       this._attached = true;
-      this._emit({ type: 'degrade', mode: 'hostFailed', reason: 'iframeLoadTimeout' });
-      return { status: 'degraded', reason: 'iframeLoadTimeout' };
+      this._emit({ type: 'degrade', mode: 'hostFailed', reason: 'readyTimeout' });
+      return { status: 'degraded', reason: 'readyTimeout' };
     }
 
     this._attached = true;
@@ -110,12 +138,16 @@ export class BilibiliRuntime {
     return { status: 'ok' };
   }
 
-  _waitForIframeLoad() {
-    return new Promise((resolve) => {
-      const iframe = this._hosting.getIframe();
-      if (!iframe) return resolve();
-      if (iframe.contentWindow?.location?.href) return resolve();
-      iframe.addEventListener('load', () => resolve(), { once: true });
+  /**
+   * 失败信号透传（hosting.create 返回 error 时经 onEvent 上报）。
+   * @param {{ status: string; code?: number | string; reason?: string }} result
+   */
+  _reportFailure(result) {
+    this._emit({
+      type: 'degrade',
+      mode: 'hostFailed',
+      code: result.code,
+      reason: result.reason,
     });
   }
 
@@ -198,7 +230,8 @@ export class BilibiliRuntime {
   }
 
   async captureFrame() {
-    return { status: 'unsupported', reason: 'crossOriginIframe' };
+    if (!this._ready) return { status: 'error', reason: 'video not ready' };
+    return this._control.captureFrame();
   }
 
   onEvent(listener) {

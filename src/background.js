@@ -316,10 +316,15 @@ setupBilibiliRefererRules();
 // 非 bilibili.com 来源返回 403。用 DNR 伪造 Referer + 浏览器 UA。
 // 规则 ID 9402-9499 分段，与 9401（embed Referer）作用域不重叠。
 // ============================================================
-const BILI_STREAM_REFERER_RULE_ID = 9402;
 const BILI_STREAM_RULE_RANGE_START = 9402;
 const BILI_STREAM_RULE_RANGE_END = 9500;
 const BILI_STREAM_BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+const BILI_STREAM_DOMAINS = [
+    '||hdslb.com',
+    '||bilivideo.com',
+    '||bilivideo.cn',
+];
 
 async function setupBilibiliStreamRefererRules() {
     const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
@@ -328,8 +333,8 @@ async function setupBilibiliStreamRefererRules() {
         .map(r => r.id);
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
 
-    const streamRule = {
-        id: BILI_STREAM_REFERER_RULE_ID,
+    const rules = BILI_STREAM_DOMAINS.map((domain, index) => ({
+        id: BILI_STREAM_RULE_RANGE_START + index,
         priority: 1,
         action: {
             type: 'modifyHeaders',
@@ -339,13 +344,13 @@ async function setupBilibiliStreamRefererRules() {
             ]
         },
         condition: {
-            urlFilter: '||hdslb.com',
+            urlFilter: domain,
             resourceTypes: ['xmlhttprequest', 'media']
         }
-    };
+    }));
 
-    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [streamRule] });
-    console.log('[BG] Bilibili stream anti-leech DNR rule installed (id=9402, domain=*.hdslb.com)');
+    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: rules });
+    console.log(`[BG] Bilibili stream anti-leech DNR rules installed (${rules.length} rules, ids=${rules.map(r => r.id).join(',')})`);
 }
 
 setupBilibiliStreamRefererRules();

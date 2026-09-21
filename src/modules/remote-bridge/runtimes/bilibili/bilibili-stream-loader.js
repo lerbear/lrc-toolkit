@@ -1,0 +1,242 @@
+/**
+ * @fileoverview BilibiliStreamLoader - 哔哩哔哩流加载器
+ *
+ * 将 playurl 返回的流加载到本地 <video> 元素。支持 DASH+MSE 喂入与 MP4 直连。
+ * destroy 资源释放满足 spec §5.1.1 规则 10 四项要求。
+ *
+ * 对应 design_batch2.md §2.2.2.3 + §2.1.3.2/§2.1.3.3。
+ * 防盗链经 DNR 规则 9402 改写（批次 1 已交付）。
+ */
+
+const FIRST_FRAME_TIMEOUT = 4000;
+const MSE_VIDEO_CODEC = 'video/mp4; codecs="avc1.64000A"';
+const MSE_AUDIO_CODEC = 'audio/mp4; codecs="mp4a.40.2"';
+
+/**
+ * 哔哩哔哩流加载器。
+ */
+export class BilibiliStreamLoader {
+  constructor() {
+    this._resetState();
+  }
+
+  /**
+   * 加载流到 <video>（自动选择 DASH+MSE 或 MP4 直连）。
+   * @param {HTMLVideoElement} videoEl
+   * @param {Object} playurlResult - PlayurlData
+   * @returns {Promise<{ status: 'ok' | 'error', reason?: string, code?: number | string }>}
+   */
+  async load(videoEl, playurlResult) {
+    if (this._destroyed) this._resetState();
+
+    this._videoEl = videoEl;
+
+    if (this._isMseSupported() && playurlResult.dash) {
+      return this._loadDash(videoEl, playurlResult.dash);
+    }
+    if (playurlResult.mp4) {
+      return this._loadMp4(videoEl, playurlResult.mp4);
+    }
+    return { status: 'error', reason: 'noStreamAvailable' };
+  }
+
+  /**
+   * MSE 喂入 DASH 分片（视频+音频同步）。
+   * @param {HTMLVideoElement} videoEl
+   * @param {Object} dash - DashData
+   * @returns {Promise<{ status: 'ok' | 'error', reason?: string, code?: number | string }>}
+   */
+  async _loadDash(videoEl, dash) {
+    if (!dash.video?.length || !dash.audio?.length) {
+      return { status: 'error', reason: 'noStreamAvailable' };
+    }
+
+    const mediaSource = new MediaSource();
+    this._mediaSource = mediaSource;
+    const objectUrl = URL.createObjectURL(mediaSource);
+    this._objectUrl = objectUrl;
+    videoEl.src = objectUrl;
+
+    try {
+      await this._waitForEvent(mediaSource, 'sourceopen', FIRST_FRAME_TIMEOUT);
+
+      const videoCodec = dash.video[0].codecs ? `video/mp4; codecs="${dash.video[0].codecs}"` : MSE_VIDEO_CODEC;
+      const audioCodec = dash.audio[0].codecs ? `audio/mp4; codecs="${dash.audio[0].codecs}"` : MSE_AUDIO_CODEC;
+
+      const videoBuffer = mediaSource.addSourceBuffer(videoCodec);
+      const audioBuffer = mediaSource.addSourceBuffer(audioCodec);
+      this._sourceBuffers.set('video', videoBuffer);
+      this._sourceBuffers.set('audio', audioBuffer);
+
+      const abortSignal = this._abortController.signal;
+
+      const feedResults = await Promise.allSettled([
+        this._feedBuffer(videoBuffer, dash.video[0], abortSignal, 'video'),
+        this._feedBuffer(audioBuffer, dash.audio[0], abortSignal, 'audio'),
+      ]);
+
+      for (const r of feedResults) {
+        if (r.status === 'rejected') throw r.reason;
+      }
+
+      if (this._destroyed) return { status: 'error', reason: 'destroyed' };
+
+      if (mediaSource.readyState === 'open') {
+        mediaSource.endOfStream();
+      }
+
+      await this._waitForEvent(videoEl, 'loadeddata', FIRST_FRAME_TIMEOUT);
+      return { status: 'ok' };
+    } catch (err) {
+      if (this._destroyed) return { status: 'error', reason: 'destroyed' };
+      if (err?.code === 403) return { status: 'error', code: 403, reason: '防盗链拒绝' };
+      if (err?.signal === 'mseDecodeError') return { status: 'error', code: 'mseDecodeError', reason: 'MSE解码失败' };
+      if (err?.reason === 'timeout') return { status: 'error', reason: 'firstFrameTimeout' };
+      return { status: 'error', reason: err?.message || 'loadFailed' };
+    }
+  }
+
+  /**
+   * 喂入单个 SourceBuffer 的分片序列。
+   * @param {SourceBuffer} sourceBuffer
+   * @param {Object} streamInfo - StreamInfo
+   * @param {AbortSignal} abortSignal
+   * @param {string} track - 'video' | 'audio'
+   */
+  async _feedBuffer(sourceBuffer, streamInfo, abortSignal, track) {
+    const url = streamInfo.baseUrl;
+    if (!url) return;
+
+    let resp;
+    try {
+      resp = await fetch(url, { signal: abortSignal });
+    } catch (err) {
+      if (this._destroyed) return;
+      throw { code: 'network', reason: 'fetchFailed' };
+    }
+    if (resp.status === 403) throw { code: 403, reason: '防盗链拒绝' };
+    if (!resp.ok) throw { code: 'network', reason: `http${resp.status}` };
+
+    const arrayBuffer = await resp.arrayBuffer();
+
+    if (this._destroyed) return;
+    if (!this._sourceBuffers.has(track)) return;
+
+    await this._appendBuffer(sourceBuffer, arrayBuffer);
+  }
+
+  /**
+   * @param {SourceBuffer} sourceBuffer
+   * @param {ArrayBuffer} data
+   */
+  _appendBuffer(sourceBuffer, data) {
+    return new Promise((resolve, reject) => {
+      const onUpdateEnd = () => {
+        sourceBuffer.removeEventListener('updateend', onUpdateEnd);
+        sourceBuffer.removeEventListener('error', onError);
+        resolve();
+      };
+      const onError = (e) => {
+        sourceBuffer.removeEventListener('updateend', onUpdateEnd);
+        sourceBuffer.removeEventListener('error', onError);
+        reject({ signal: 'mseDecodeError', reason: 'MSE解码失败' });
+      };
+      sourceBuffer.addEventListener('updateend', onUpdateEnd);
+      sourceBuffer.addEventListener('error', onError);
+      try {
+        sourceBuffer.appendBuffer(data);
+      } catch (err) {
+        sourceBuffer.removeEventListener('updateend', onUpdateEnd);
+        sourceBuffer.removeEventListener('error', onError);
+        reject({ signal: 'mseDecodeError', reason: 'MSE解码失败' });
+      }
+    });
+  }
+
+  /**
+   * MP4 直连。
+   * @param {HTMLVideoElement} videoEl
+   * @param {Object} mp4 - Mp4Data
+   * @returns {Promise<{ status: 'ok' | 'error', reason?: string }>}
+   */
+  async _loadMp4(videoEl, mp4) {
+    videoEl.src = mp4.url;
+    try {
+      await this._waitForEvent(videoEl, 'loadeddata', FIRST_FRAME_TIMEOUT);
+      return { status: 'ok' };
+    } catch (err) {
+      if (this._destroyed) return { status: 'error', reason: 'destroyed' };
+      if (err?.reason === 'timeout') return { status: 'error', reason: 'firstFrameTimeout' };
+      return { status: 'error', reason: 'loadFailed' };
+    }
+  }
+
+  /**
+   * 检测浏览器 MSE 支持。
+   * @returns {boolean}
+   */
+  _isMseSupported() {
+    return typeof window !== 'undefined'
+      && typeof window.MediaSource !== 'undefined'
+      && typeof window.SourceBuffer !== 'undefined';
+  }
+
+  /**
+   * @param {EventTarget} target
+   * @param {string} eventName
+   * @param {number} timeoutMs
+   */
+  _waitForEvent(target, eventName, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        target.removeEventListener(eventName, handler);
+        reject({ reason: 'timeout' });
+      }, timeoutMs);
+      const handler = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      target.addEventListener(eventName, handler, { once: true });
+    });
+  }
+
+  /**
+   * 销毁（清理 MediaSource、abort fetch，幂等，spec §5.1.1 规则 10）。
+   */
+  destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+
+    this._abortController?.abort();
+
+    if (this._mediaSource && this._mediaSource.readyState === 'open') {
+      try {
+        this._mediaSource.endOfStream();
+      } catch (err) {
+        // ignore
+      }
+    }
+
+    if (this._objectUrl) {
+      URL.revokeObjectURL(this._objectUrl);
+      this._objectUrl = null;
+    }
+
+    this._sourceBuffers.clear();
+    this._mediaSource = null;
+    this._videoEl = null;
+  }
+
+  /**
+   * 重置内部状态（destroy 后再次 load 时调用）。
+   */
+  _resetState() {
+    this._destroyed = false;
+    this._abortController = new AbortController();
+    /** @type {Map<string, SourceBuffer>} */
+    this._sourceBuffers = new Map();
+    this._mediaSource = null;
+    this._objectUrl = null;
+    this._videoEl = null;
+  }
+}

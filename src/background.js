@@ -323,6 +323,23 @@ const BILI_STREAM_DOMAINS = [
     'bilivideo.cn',
 ];
 
+// 清理旧的 dynamic rules（从之前 excludedInitiatorDomains 方案遗留）
+async function cleanupOldBiliDynamicRules() {
+    try {
+        const existing = await chrome.declarativeNetRequest.getDynamicRules();
+        const removeIds = existing
+            .filter(r => r.id >= 9402 && r.id < 9500)
+            .map(r => r.id);
+        if (removeIds.length > 0) {
+            await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: removeIds });
+            console.log(`[BG] Cleaned up ${removeIds.length} old bili dynamic rules`);
+        }
+    } catch (e) {
+        console.error('[BG] Failed to cleanup old bili dynamic rules:', e);
+    }
+}
+cleanupOldBiliDynamicRules();
+
 async function installBiliStreamRulesForTab(tabId) {
     try {
         const existing = await chrome.declarativeNetRequest.getSessionRules();

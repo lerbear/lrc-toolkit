@@ -43,6 +43,7 @@ export function adapt(runtime) {
   });
 
   const videoEl = runtime.getVideoEl?.() ?? null;
+  if (videoEl) ready = true;
 
   return {
     type: 'remote',
@@ -52,7 +53,7 @@ export function adapt(runtime) {
     _runtime: runtime,
 
     hasMedia() {
-      return ready;
+      return ready || runtime.getVideoEl?.() != null;
     },
 
     getCurrentTime() {
@@ -64,6 +65,10 @@ export function adapt(runtime) {
     },
 
     seekTo(time) {
+      runtime.seek(time);
+    },
+
+    setCurrentTime(time) {
       runtime.seek(time);
     },
 

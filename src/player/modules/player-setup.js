@@ -1409,6 +1409,15 @@ export async function initRemoteMode(urlParams) {
     _deps.setMediaEngine(remoteMediaEngine);
     console.log('[Player] Remote mediaEngine set, nativeEl=', remoteMediaEngine.nativeEl?.tagName);
 
+    const remoteVideoEl = remoteMediaEngine.nativeEl;
+    if (remoteVideoEl && typeof _deps.updateUI === 'function') {
+        console.log('[Player] Binding remote video event listeners for UI updates');
+        remoteVideoEl.addEventListener('timeupdate', () => { _deps.updateUI(); });
+        remoteVideoEl.addEventListener('loadedmetadata', () => {
+            if (remoteVideoEl.duration > 0) remoteMediaEngine._cachedDuration = remoteVideoEl.duration;
+        });
+    }
+
     try {
         const transcriptRes = await runtime.getTranscript();
         console.log('[Player] Remote transcript result:', transcriptRes.status, transcriptRes.reason || '');

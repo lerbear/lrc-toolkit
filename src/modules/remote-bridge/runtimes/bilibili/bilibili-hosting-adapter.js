@@ -42,6 +42,7 @@ export class BilibiliHostingAdapter {
     videoEl.setAttribute('playsinline', '');
     videoEl.setAttribute('autoplay', '');
     parentEl.appendChild(videoEl);
+    parentEl.classList.add('has-video');
     this._videoEl = videoEl;
 
     const dashRes = await this._playurlFetcher.fetch(bvid, cid, 16);

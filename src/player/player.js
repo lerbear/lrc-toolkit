@@ -433,7 +433,7 @@ initPlayerSetup({
     _initAfterDataLoaded, _renderSubtitleCards, _setSubtitlesData, adaptRemoteRuntime, applyVerbatimLines,
     assignFileToInput, detectSubtitleFormat, escapeHtml, formatFileSize, getFormat,
     isMediaFile, isSubtitleFile, isVideoFile, loadMediaWithLearning, loadSubtitlesFromAPI,
-    mediaEngine, setLayout, setMediaEngine, setPlaybackRate,
+    mediaEngine, setLayout, setMediaEngine, setPlaybackRate, updateUI,
     switchTab, toggleChapterFilterMode, toggleDocumentPiP, toggleDrawer, toggleFilterSection,
     toggleFocusMode, toggleFullscreen, toggleSearchBox, toggleTheme,
 }, _state);

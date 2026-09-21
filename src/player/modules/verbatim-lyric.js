@@ -15,7 +15,7 @@ import { _setSubtitlesData, _renderSubtitleCards, _initAfterDataLoaded } from '.
  * @param {Array} verbatimLines - parsed verbatim lines (YRC/QRC/KRC)
  * @param {string} translation - optional translation text
  */
-export async function applyVerbatimLines(verbatimLines, translation) {
+export async function applyVerbatimLines(verbatimLines, translation, dictManager) {
     const allText = verbatimLines.map(l => l.text).join(' ');
     const detectedLang = detectLanguageFromText(allText);
 
@@ -55,7 +55,7 @@ export async function applyVerbatimLines(verbatimLines, translation) {
     }
 
     if (detectedLang === 'ja') {
-        await annotateVocab(segmentedLines);
+        await annotateVocab(segmentedLines, dictManager);
     }
 
     const lines = convertLinesToSubtitlesData(segmentedLines);

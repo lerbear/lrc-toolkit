@@ -745,7 +745,7 @@ export async function loadMusicSong(song) {
         if (welcomeScreen) welcomeScreen.style.display = 'none';
 
         if (verbatimLines) {
-            await _deps.applyVerbatimLines(verbatimLines, lyricData.translation);
+            await _deps.applyVerbatimLines(verbatimLines, lyricData.translation, _deps.dictManager);
         } else {
             // Regular LRC: go through the standard pipeline
             const extras = {};
@@ -911,7 +911,7 @@ export async function applyCrossVerbatim(song) {
     }
 
     console.log(`[CrossLyric] applying verbatim from ${song.source}: ${song.name} (${crossVerbatim.length} lines)`);
-    await _deps.applyVerbatimLines(crossVerbatim, crossTranslation);
+    await _deps.applyVerbatimLines(crossVerbatim, crossTranslation, _deps.dictManager);
     return true;
 }
 

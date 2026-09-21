@@ -477,6 +477,9 @@ export function updateUI() {
         updateSliderBackground(percent);
     }
     if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
+    if (totalTimeEl && duration > 0 && Number.isFinite(duration)) {
+        totalTimeEl.textContent = formatTime(duration);
+    }
 }
 
 // 更新播放按钮图标

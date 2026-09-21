@@ -264,7 +264,7 @@ export const SKIP_WORDS_JA = new Set([
     'です', 'ます', 'でした', 'ました', 'ではない', 'ません',
 ]);
 
-export async function annotateVocab(lines) {
+export async function annotateVocab(lines, dictManager) {
     const levelSettings = await new Promise((resolve) => {
         chrome.storage.local.get('lrc_toolkit_settings', (result) => {
             resolve(result['lrc_toolkit_settings'] || {});

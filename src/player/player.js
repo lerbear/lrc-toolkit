@@ -244,7 +244,7 @@ window.fetch = async function(url, options = {}) {
 
                 // Annotate vocab for Japanese (dictionary lookup)
                 if (detectedLang === 'ja') {
-                    await annotateVocab(segmentedData);
+                    await annotateVocab(segmentedData, dictManager);
                 }
 
                 lines = convertLinesToSubtitlesData(segmentedData);
@@ -336,7 +336,7 @@ window.fetch = async function(url, options = {}) {
 
                 // Annotate vocab for Japanese (dictionary lookup)
                 if (detectedLang === 'ja') {
-                    await annotateVocab(segmentedLines);
+                    await annotateVocab(segmentedLines, dictManager);
                 }
 
                 lines = convertLinesToSubtitlesData(segmentedLines);

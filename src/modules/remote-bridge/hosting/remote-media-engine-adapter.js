@@ -81,8 +81,14 @@ export function adapt(runtime) {
     },
 
     getDuration() {
-      if (videoEl && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
-        cachedDuration = videoEl.duration;
+      if (videoEl) {
+        if (videoEl.seekable && videoEl.seekable.length > 0) {
+          const end = videoEl.seekable.end(0);
+          if (Number.isFinite(end) && end > 0) cachedDuration = end;
+        }
+        if (cachedDuration === 0 && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+          cachedDuration = videoEl.duration;
+        }
       }
       return cachedDuration;
     },

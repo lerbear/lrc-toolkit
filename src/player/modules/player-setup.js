@@ -1409,6 +1409,9 @@ export async function initRemoteMode(urlParams) {
     _deps.setMediaEngine(remoteMediaEngine);
     console.log('[Player] Remote mediaEngine set, nativeEl=', remoteMediaEngine.nativeEl?.tagName);
 
+    const welcomeScreen = document.getElementById('welcome-screen');
+    if (welcomeScreen) welcomeScreen.style.display = 'none';
+
     const remoteVideoEl = remoteMediaEngine.nativeEl;
     if (remoteVideoEl && typeof _deps.updateUI === 'function') {
         console.log('[Player] Binding remote video event listeners for UI updates');

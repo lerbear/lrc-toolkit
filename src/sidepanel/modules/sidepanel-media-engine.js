@@ -97,22 +97,46 @@ export const mediaEngine = {
                 const video = document.querySelector('video');
                 if (!video) return;
                 const seekableInfo = video.seekable.length > 0
-                    ? `[${video.seekable.start(0).toFixed(1)}, ${video.seekable.end(0).toFixed(1)}]`
+                    ? '[' + video.seekable.start(0).toFixed(1) + ',' + video.seekable.end(0).toFixed(1) + ']'
                     : 'empty';
                 console.log('[SeekDiagnose] before', { target: t, cur: video.currentTime.toFixed(1), dur: video.duration, seekable: seekableInfo });
+
                 video.currentTime = t;
+
                 if (video.seekable.length > 0 && t >= video.seekable.start(0) && t <= video.seekable.end(0) + 0.5) {
                     return;
                 }
-                const progressBar = document.querySelector('.bpx-player-progress')
-                    || document.querySelector('.bilibili-player-video-progress');
-                if (progressBar && video.duration > 0 && isFinite(video.duration)) {
-                    const rect = progressBar.getBoundingClientRect();
+
+                const biliPlayer = window.player
+                    || (document.querySelector('.bpx-player-container') && document.querySelector('.bpx-player-container').__bpxPlayer)
+                    || window.__bpxPlayer;
+                if (biliPlayer && typeof biliPlayer.seek === 'function') {
+                    biliPlayer.seek(t);
+                    console.log('[SeekDiagnose] bpxPlayer.seek fallback', { target: t });
+                    return;
+                }
+
+                const progressSelectors = [
+                    '.bpx-player-progress',
+                    '.bpx-player-progress-bar',
+                    '.bilibili-player-video-progress',
+                    '.squirtle-progress',
+                    '.bpx-progress-bar',
+                ];
+                for (const sel of progressSelectors) {
+                    const bar = document.querySelector(sel);
+                    if (!bar || video.duration <= 0 || !isFinite(video.duration)) continue;
+                    const rect = bar.getBoundingClientRect();
+                    if (rect.width <= 0) continue;
                     const x = rect.left + Math.min(1, t / video.duration) * rect.width;
                     const y = rect.top + rect.height / 2;
-                    progressBar.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true }));
-                    progressBar.dispatchEvent(new MouseEvent('mouseup', { clientX: x, clientY: y, bubbles: true }));
-                    console.log('[SeekDiagnose] progress bar click fallback', { target: t, x, y });
+                    const opts = { clientX: x, clientY: y, bubbles: true, cancelable: true };
+                    bar.dispatchEvent(new PointerEvent('pointerdown', opts));
+                    bar.dispatchEvent(new PointerEvent('pointerup', opts));
+                    bar.dispatchEvent(new MouseEvent('mousedown', opts));
+                    bar.dispatchEvent(new MouseEvent('mouseup', opts));
+                    console.log('[SeekDiagnose] progress click fallback', { sel, target: t, x, y });
+                    return;
                 }
                 return;
             }

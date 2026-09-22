@@ -4,6 +4,7 @@ import { translateWithGLM, explainWordWithGLM } from './modules/glm-translate.js
 import { streamDictLookup } from './modules/readfrog-ai-client.js';
 import { callThirdPartyDictAPI, PRESET_GLM } from './modules/third-party-ai-client.js';
 import { _isAllowedBilibiliDomain } from './modules/bilibili-domain-allowlist.js';
+import { classifyAbortReason, logTranslateAbort } from './modules/translate-abort-utils.js';
 
 console.log('[BG] streamDictLookup loaded:', typeof streamDictLookup);
 
@@ -738,7 +739,11 @@ async function translateWithGoogleBatch(texts, sl, tl, signal) {
         } catch (e) {
             clearTimeout(timeout);
             if (signal) signal.removeEventListener('abort', onExternalAbort);
-            if (signal?.aborted) return empty();
+            const reason = classifyAbortReason(signal, controller);
+            if (reason !== null) {
+                logTranslateAbort(reason, texts.length, reason !== 'external-abort' ? TRANSLATE_FETCH_TIMEOUT_MS : undefined);
+                return empty();
+            }
             console.error('[LRC Toolkit] Google batch error:', e.message);
             endpointReachable = false;
             return empty();

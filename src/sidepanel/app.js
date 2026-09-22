@@ -15,7 +15,7 @@ import { initTheme, toggleFullscreen, toggleTheme } from '../player/modules/them
 import { _renderSubtitleCards, toggleEditMode } from '../player/modules/subtitle-render.js';
 import { initCards, initGlobalScrollListeners, initSubtitles, setRepeatInterval, toggleRepeatMode, updateCardDOM } from '../player/modules/card-management.js';
 import { clearAllHighlights, scrollToCard, setRepeatFromToolbar, switchTab, toggleDrawer, updateSubtitleHighlight, initSubtitleNavigate } from '../player/modules/subtitle-navigate.js';
-import { generateOutline, isInFilteredChapter, mapFilteredToGlobalTime, mapGlobalToFilteredProgress, toggleChapterFilter, toggleChapterFilterMode, updateChapterStatus } from '../player/modules/search-outline.js';
+import { generateOutline, isInFilteredChapter, mapFilteredToGlobalTime, mapGlobalToFilteredProgress, toggleChapterFilter, toggleChapterFilterMode, updateChapterStatus, initSearchOutline } from '../player/modules/search-outline.js';
 import { hideTooltip, highlightSameWords, showTooltip, toggleTooltipBookmark } from '../player/modules/tooltip-bookmark.js';
 import { initSpeakerFilter } from '../player/modules/speaker-filter.js';
 import { millisecondsToSRT } from '../modules/subtitle-export.js';
@@ -368,6 +368,7 @@ if (playBtn) {
 }
 
 initSubtitleNavigate({ playbackPort: mediaEngine });
+initSearchOutline({ playbackPort: mediaEngine });
 
 if (seekBar) {
     seekBar.addEventListener('input', function () {

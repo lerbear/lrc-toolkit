@@ -47,7 +47,10 @@ export const mediaEngine = {
                 args: args,
             });
             return results?.[0]?.result;
-        } catch (e) { return null; }
+        } catch (e) {
+            console.error('[SeekDiagnose] _executeInMainWorld FAILED:', e.message, 'tabId:', this._tabId);
+            return null;
+        }
     },
 
     async play() {
@@ -92,6 +95,7 @@ export const mediaEngine = {
     getPlaybackRate() { return this._playbackRate || 1; },
 
     async setCurrentTime(time) {
+        console.log('[SeekDiagnose] setCurrentTime tabId=' + this._tabId + ' time=' + time);
         await this._executeInMainWorld((t) => {
             if (location.hostname.includes('bilibili.com')) {
                 const video = document.querySelector('video');

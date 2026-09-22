@@ -14,6 +14,7 @@ import { renderRecentWatchList } from './sidepanel-chrome-bridge.js';
 import { state } from './sidepanel-shared.js';;
 
 const DEBUG_SEEK_DIAGNOSE = false;
+let _refreshDiagCount = 0;
 
 export const playBtn = document.getElementById('custom-play-btn');
 export const seekBar = document.getElementById('seek-bar');
@@ -187,12 +188,16 @@ export const mediaEngine = {
                     if (!video) return null;
                     const ct = video.currentTime;
                     const dur = video.duration;
+                    const seekable = video.seekable.length > 0
+                        ? { start: video.seekable.start(0), end: video.seekable.end(0) }
+                        : null;
                     return {
                         currentTime: (ct && isFinite(ct) && ct >= 0) ? ct : 0,
                         duration: (dur && isFinite(dur) && dur > 0) ? dur : 0,
                         state: video.paused ? 2 : 1,
                         volume: video.volume || 1,
                         muted: video.muted || false,
+                        seekable,
                     };
                 }
                 const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');
@@ -207,6 +212,15 @@ export const mediaEngine = {
             } catch (e) { return null; }
         });
         if (result) {
+            if (_refreshDiagCount < 5) {
+                _refreshDiagCount++;
+                console.log('[SeekDiagnose] refreshState', {
+                    currentTime: result.currentTime,
+                    duration: result.duration,
+                    seekable: result.seekable,
+                    paused: result.state !== 1,
+                });
+            }
             const wasPaused = this._paused;
             this._currentTime = result.currentTime || 0;
             this._duration = result.duration || 0;

@@ -94,7 +94,25 @@ export const mediaEngine = {
         await this._executeInMainWorld((t) => {
             if (location.hostname.includes('bilibili.com')) {
                 const video = document.querySelector('video');
-                if (video) video.currentTime = t;
+                if (!video) return;
+                const seekableInfo = video.seekable.length > 0
+                    ? `[${video.seekable.start(0).toFixed(1)}, ${video.seekable.end(0).toFixed(1)}]`
+                    : 'empty';
+                console.log('[SeekDiagnose] before', { target: t, cur: video.currentTime.toFixed(1), dur: video.duration, seekable: seekableInfo });
+                video.currentTime = t;
+                if (video.seekable.length > 0 && t >= video.seekable.start(0) && t <= video.seekable.end(0) + 0.5) {
+                    return;
+                }
+                const progressBar = document.querySelector('.bpx-player-progress')
+                    || document.querySelector('.bilibili-player-video-progress');
+                if (progressBar && video.duration > 0 && isFinite(video.duration)) {
+                    const rect = progressBar.getBoundingClientRect();
+                    const x = rect.left + Math.min(1, t / video.duration) * rect.width;
+                    const y = rect.top + rect.height / 2;
+                    progressBar.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true }));
+                    progressBar.dispatchEvent(new MouseEvent('mouseup', { clientX: x, clientY: y, bubbles: true }));
+                    console.log('[SeekDiagnose] progress bar click fallback', { target: t, x, y });
+                }
                 return;
             }
             const player = document.querySelector('#shorts-player') || document.querySelector('#movie_player');

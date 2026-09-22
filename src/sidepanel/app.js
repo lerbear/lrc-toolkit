@@ -14,7 +14,7 @@ import { renderMarkdown, insertMarkdownSyntax, simpleMarkdown, escapeRegExp, deb
 import { initTheme, toggleFullscreen, toggleTheme } from '../player/modules/theme-fullscreen.js';
 import { _renderSubtitleCards, toggleEditMode } from '../player/modules/subtitle-render.js';
 import { initCards, initGlobalScrollListeners, initSubtitles, setRepeatInterval, toggleRepeatMode, updateCardDOM } from '../player/modules/card-management.js';
-import { clearAllHighlights, scrollToCard, setRepeatFromToolbar, switchTab, toggleDrawer, updateSubtitleHighlight } from '../player/modules/subtitle-navigate.js';
+import { clearAllHighlights, scrollToCard, setRepeatFromToolbar, switchTab, toggleDrawer, updateSubtitleHighlight, initSubtitleNavigate } from '../player/modules/subtitle-navigate.js';
 import { generateOutline, isInFilteredChapter, mapFilteredToGlobalTime, mapGlobalToFilteredProgress, toggleChapterFilter, toggleChapterFilterMode, updateChapterStatus } from '../player/modules/search-outline.js';
 import { hideTooltip, highlightSameWords, showTooltip, toggleTooltipBookmark } from '../player/modules/tooltip-bookmark.js';
 import { initSpeakerFilter } from '../player/modules/speaker-filter.js';
@@ -366,6 +366,8 @@ if (playBtn) {
         mediaEngine.togglePlay();
     });
 }
+
+initSubtitleNavigate({ playbackPort: mediaEngine });
 
 if (seekBar) {
     seekBar.addEventListener('input', function () {

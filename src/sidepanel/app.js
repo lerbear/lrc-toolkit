@@ -372,12 +372,10 @@ initSearchOutline({ playbackPort: mediaEngine });
 
 if (seekBar) {
     seekBar.addEventListener('input', function () {
-        console.log('[SeekDiagnose] seekBar input', { value: this.value, hasMedia: mediaEngine.hasMedia(), duration: mediaEngine.getDuration() });
         if (mediaEngine.hasMedia()) {
             const duration = mediaEngine.getDuration();
             if (duration > 0) {
                 const time = mapFilteredToGlobalTime(this.value);
-                console.log('[SeekDiagnose] seeking to', { time, barValue: this.value, duration });
                 mediaEngine.setCurrentTime(time);
                 if (currentTimeEl) currentTimeEl.textContent = formatTime(time);
                 updateSliderBackground(this.value);

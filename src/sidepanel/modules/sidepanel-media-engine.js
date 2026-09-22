@@ -14,7 +14,7 @@ import { renderRecentWatchList } from './sidepanel-chrome-bridge.js';
 import { state } from './sidepanel-shared.js';;
 
 const DEBUG_SEEK_DIAGNOSE = false;
-let _refreshDiagCount = 0;
+
 
 export const playBtn = document.getElementById('custom-play-btn');
 export const seekBar = document.getElementById('seek-bar');
@@ -95,31 +95,21 @@ export const mediaEngine = {
     getPlaybackRate() { return this._playbackRate || 1; },
 
     async setCurrentTime(time) {
-        console.log('[SeekDiagnose] setCurrentTime tabId=' + this._tabId + ' time=' + time);
         await this._executeInMainWorld((t) => {
             if (location.hostname.includes('bilibili.com')) {
                 const video = document.querySelector('video');
                 if (!video) return;
-                const seekableInfo = video.seekable.length > 0
-                    ? '[' + video.seekable.start(0).toFixed(1) + ',' + video.seekable.end(0).toFixed(1) + ']'
-                    : 'empty';
-                console.log('[SeekDiagnose] before', { target: t, cur: video.currentTime.toFixed(1), dur: video.duration, seekable: seekableInfo });
-
                 video.currentTime = t;
-
                 if (video.seekable.length > 0 && t >= video.seekable.start(0) && t <= video.seekable.end(0) + 0.5) {
                     return;
                 }
-
                 const biliPlayer = window.player
                     || (document.querySelector('.bpx-player-container') && document.querySelector('.bpx-player-container').__bpxPlayer)
                     || window.__bpxPlayer;
                 if (biliPlayer && typeof biliPlayer.seek === 'function') {
                     biliPlayer.seek(t);
-                    console.log('[SeekDiagnose] bpxPlayer.seek fallback', { target: t });
                     return;
                 }
-
                 const progressSelectors = [
                     '.bpx-player-progress',
                     '.bpx-player-progress-bar',
@@ -139,7 +129,6 @@ export const mediaEngine = {
                     bar.dispatchEvent(new PointerEvent('pointerup', opts));
                     bar.dispatchEvent(new MouseEvent('mousedown', opts));
                     bar.dispatchEvent(new MouseEvent('mouseup', opts));
-                    console.log('[SeekDiagnose] progress click fallback', { sel, target: t, x, y });
                     return;
                 }
                 return;
@@ -240,15 +229,7 @@ export const mediaEngine = {
             } catch (e) { return null; }
         });
         if (result) {
-            if (_refreshDiagCount < 5) {
-                _refreshDiagCount++;
-                console.log('[SeekDiagnose] refreshState', {
-                    currentTime: result.currentTime,
-                    duration: result.duration,
-                    seekable: result.seekable,
-                    paused: result.state !== 1,
-                });
-            }
+
             const wasPaused = this._paused;
             this._currentTime = result.currentTime || 0;
             this._duration = result.duration || 0;

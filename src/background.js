@@ -326,18 +326,32 @@ const BILI_STREAM_DOMAINS = [
 
 // 清理旧的 dynamic rules（从之前 excludedInitiatorDomains 方案遗留）
 async function cleanupOldBiliDynamicRules() {
-    try {
-        const existing = await chrome.declarativeNetRequest.getDynamicRules();
-        const removeIds = existing
-            .filter(r => r.id >= 9402 && r.id < 9500)
-            .map(r => r.id);
-        if (removeIds.length > 0) {
-            await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: removeIds });
-            console.log(`[BG] Cleaned up ${removeIds.length} old bili dynamic rules`);
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY_MS = 100;
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        try {
+            const existing = await chrome.declarativeNetRequest.getDynamicRules();
+            const removeIds = existing
+                .filter(r => r.id >= 9402 && r.id < 9500)
+                .map(r => r.id);
+            if (removeIds.length > 0) {
+                await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: removeIds });
+                console.log(`[BG] Cleaned up ${removeIds.length} old bili dynamic rules (attempt ${attempt})`);
+            }
+            const remaining = await chrome.declarativeNetRequest.getDynamicRules();
+            const residue = remaining.filter(r => r.id >= 9402 && r.id < 9500);
+            if (residue.length === 0) return;
+            if (attempt < MAX_RETRIES) {
+                await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+            }
+        } catch (e) {
+            console.error(`[BG] Failed to cleanup old bili dynamic rules (attempt ${attempt}):`, e);
+            if (attempt < MAX_RETRIES) {
+                await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+            }
         }
-    } catch (e) {
-        console.error('[BG] Failed to cleanup old bili dynamic rules:', e);
     }
+    console.error('[BG] Old bili dynamic rules still present after max retries');
 }
 cleanupOldBiliDynamicRules();
 
@@ -388,6 +402,27 @@ async function removeBiliStreamRules() {
         console.error('[BG] Failed to remove bili stream session rules:', err);
     }
 }
+
+// 清理孤儿 session rules（对应已关闭 tab 的规则）
+async function cleanupOrphanSessionRules() {
+    try {
+        const sessionRules = await chrome.declarativeNetRequest.getSessionRules();
+        const biliRules = sessionRules.filter(r => r.id >= BILI_STREAM_RULE_RANGE_START && r.id < BILI_STREAM_RULE_RANGE_START + BILI_STREAM_DOMAINS.length);
+        if (biliRules.length === 0) return;
+        const tabIds = [...new Set(biliRules.flatMap(r => r.condition?.tabIds || []))];
+        const checks = await Promise.allSettled(
+            tabIds.map(id => chrome.tabs.get(id).then(() => ({ id, alive: true })).catch(() => ({ id, alive: false })))
+        );
+        const orphanTabIds = checks.filter(r => r.status === 'fulfilled' && !r.value.alive).map(r => r.value.id);
+        if (orphanTabIds.length > 0) {
+            await removeBiliStreamRules();
+            console.log(`[BG] Cleaned up orphan bili session rules for tabs: ${orphanTabIds}`);
+        }
+    } catch (e) {
+        console.error('[BG] Failed to cleanup orphan session rules:', e);
+    }
+}
+cleanupOrphanSessionRules();
 
 // 监听标签页：player.html 加载完成时安装规则，关闭时移除
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {

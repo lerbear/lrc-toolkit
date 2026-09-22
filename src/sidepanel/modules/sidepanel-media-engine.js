@@ -13,6 +13,8 @@ import { updateCCOverlayContent } from './sidepanel-cc-inject.js';
 import { renderRecentWatchList } from './sidepanel-chrome-bridge.js';
 import { state } from './sidepanel-shared.js';;
 
+const DEBUG_SEEK_DIAGNOSE = false;
+
 export const playBtn = document.getElementById('custom-play-btn');
 export const seekBar = document.getElementById('seek-bar');
 export const currentTimeEl = document.getElementById('current-time');
@@ -99,6 +101,10 @@ export const mediaEngine = {
             if (player && player.seekTo) player.seekTo(t, true);
         }, [time]);
         this._currentTime = time;
+        if (DEBUG_SEEK_DIAGNOSE && this._tabId) {
+            chrome.runtime.sendMessage({ type: 'SEEK_DIAGNOSE', tabId: this._tabId })
+                .catch(() => {});
+        }
     },
 
     async seekTo(time) { await this.setCurrentTime(time); },

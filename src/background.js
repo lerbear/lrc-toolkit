@@ -404,7 +404,91 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     }
 });
 
-// 显式禁用侧边栏自动打开，确保 popup 正常显示
+// ============================================================
+// sidepanel seek 回归根因诊断（仅调试模式使用）
+// ============================================================
+const DEBUG_SEEK_DIAGNOSE = false;
+
+async function diagnoseSeekRegression(tabId) {
+    const report = { tabId, timestamp: new Date().toISOString() };
+
+    // 1. DNR dynamic rules（9402-9499 分段）
+    try {
+        const dynamicRules = await chrome.declarativeNetRequest.getDynamicRules();
+        report.dnrDynamicRules = dynamicRules.filter(r => r.id >= 9402 && r.id < 9500);
+        report.dnrDynamicResidue = report.dnrDynamicRules.length > 0;
+    } catch (e) {
+        report.dnrError = `dynamic: ${e.message}`;
+    }
+
+    // 2. DNR session rules（9402-9499 分段）
+    try {
+        const sessionRules = await chrome.declarativeNetRequest.getSessionRules();
+        report.dnrSessionRules = sessionRules.filter(r => r.id >= 9402 && r.id < 9500);
+        // 检查 tabIds 是否含非 player.html tab（session-misinclude）
+        report.sessionTabIdsMisinclude = report.dnrSessionRules.some(r =>
+            r.condition?.tabIds?.some(id => id !== tabId)
+        );
+        // 检查孤儿规则（对应已关闭 tab）
+        const orphanChecks = await Promise.allSettled(
+            [...new Set(report.dnrSessionRules.flatMap(r => r.condition?.tabIds || []))]
+                .map(id => chrome.tabs.get(id).then(() => ({ id, alive: true })).catch(() => ({ id, alive: false })))
+        );
+        report.orphanRules = orphanChecks.filter(r => r.status === 'fulfilled' && !r.value.alive).map(r => r.value.id);
+    } catch (e) {
+        report.dnrError = (report.dnrError || '') + ` session: ${e.message}`;
+    }
+
+    // 3. tab 信息
+    try {
+        const tab = await chrome.tabs.get(tabId);
+        report.tabUrl = tab.url;
+    } catch (e) {
+        report.tabError = e.message;
+    }
+
+    // 4. bilibili <video> seekable 范围
+    try {
+        const results = await chrome.scripting.executeScript({
+            target: { tabId },
+            world: 'MAIN',
+            func: () => {
+                const video = document.querySelector('video');
+                if (!video) return { videoFound: false };
+                return {
+                    videoFound: true,
+                    videoDuration: video.duration,
+                    videoCurrentTime: video.currentTime,
+                    seekable: video.seekable.length > 0
+                        ? { start: video.seekable.start(0), end: video.seekable.end(0), length: video.seekable.length }
+                        : { length: 0 },
+                };
+            },
+        });
+        const diag = results?.[0]?.result;
+        if (diag) Object.assign(report, diag);
+    } catch (e) {
+        report.injectError = e.message;
+    }
+
+    // 5. 综合判定 rootCauseHint
+    if (report.dnrDynamicResidue) {
+        report.rootCauseHint = 'dynamic-residue';
+    } else if (report.sessionTabIdsMisinclude) {
+        report.rootCauseHint = 'session-misinclude';
+    } else if (report.orphanRules?.length > 0) {
+        report.rootCauseHint = 'orphan-rule';
+    } else if (report.seekable && report.videoDuration &&
+               report.seekable.end < report.videoDuration * 0.9) {
+        report.rootCauseHint = 'non-dnr';
+    } else {
+        report.rootCauseHint = 'clean';
+    }
+
+    return report;
+}
+
+
 // （之前设置过 openPanelOnActionClick: true，Chrome 会持久化，必须显式关闭）
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
 
@@ -931,6 +1015,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ success: true });
         }).catch(err => {
             sendResponse({ error: err.message });
+        });
+        return true;
+    }
+
+    // sidepanel seek 根因诊断（仅调试模式）
+    if (message.type === 'SEEK_DIAGNOSE' && DEBUG_SEEK_DIAGNOSE) {
+        diagnoseSeekRegression(message.tabId).then(report => {
+            console.warn('[SeekDiagnose]', report);
+            sendResponse({ report });
+        }).catch(e => {
+            console.warn('[SeekDiagnose] error:', e.message);
+            sendResponse({ error: e.message });
         });
         return true;
     }

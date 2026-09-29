@@ -24,7 +24,7 @@ export function adapt(runtime) {
   let cachedRate = 1;
   let cachedVolume = 1;
   let cachedMuted = false;
-  let ready = false;
+  let ready = true;
 
   const off = runtime.onEvent((event) => {
     if (event.type === 'ready') {

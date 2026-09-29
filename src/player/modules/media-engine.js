@@ -423,6 +423,7 @@ const totalTimeEl = document.getElementById('total-time');
 // 播放按钮点击
 if (playBtn) {
     playBtn.addEventListener('click', function () {
+
         mediaEngine.togglePlay();
     });
 }

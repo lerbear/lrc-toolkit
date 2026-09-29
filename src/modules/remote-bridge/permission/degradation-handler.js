@@ -31,7 +31,7 @@ export class DegradationHandler {
     }
 
     if (/iframeReadyTimeout|iframeLoadTimeout|controlOnly|postMessage.*not.*available/i.test(reason)) {
-      return { mode: 'controlOnly', reason };
+      return { mode: 'iframeFallback', reason };
     }
 
     if (/hostFailed|embed.*reject/i.test(reason)) {

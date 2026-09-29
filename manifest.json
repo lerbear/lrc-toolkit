@@ -97,6 +97,7 @@
       "js": ["dist/overlay-bundle.js"],
       "run_at": "document_idle",
       "world": "ISOLATED"
+
     }
   ],
   "options_ui": {

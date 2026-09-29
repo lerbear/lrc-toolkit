@@ -87,6 +87,13 @@ export class YouTubeControlAdapter {
       return;
     }
 
+    if (parsed.event === 'onError') {
+      const errorCode = typeof parsed.data === 'number' ? parsed.data : parsed.info;
+      const cbs = this._listeners.get('onError');
+      if (cbs) cbs.forEach((cb) => cb(errorCode));
+      return;
+    }
+
     if (parsed.event === 'response' && parsed.id) {
       const cb = this._listeners.get(`response:${parsed.id}`);
       if (cb) cb(parsed.info);
@@ -199,6 +206,19 @@ export class YouTubeControlAdapter {
   async setVolume(volume) {
     this.iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [volume] }), YT_ORIGIN);
     return { status: 'ok' };
+  }
+
+  /**
+   * 订阅 onError 事件。
+   * @param {(errorCode: number) => void} callback
+   * @returns {() => void}
+   */
+  onError(callback) {
+    if (!this._listeners.has('onError')) {
+      this._listeners.set('onError', new Set());
+    }
+    this._listeners.get('onError').add(callback);
+    return () => this._listeners.get('onError')?.delete(callback);
   }
 
   /**

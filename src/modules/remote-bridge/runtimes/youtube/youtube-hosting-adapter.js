@@ -33,11 +33,11 @@ export class YouTubeHostingAdapter {
 
     const iframe = document.createElement('iframe');
     iframe.src = `${this.origin}/embed/${videoId}?enablejsapi=1&playsinline=1&rel=0`;
-    iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
     iframe.style.border = '0';
     iframe.style.width = '100%';
     iframe.style.height = '100%';
-    iframe.setAttribute('allowfullscreen', '');
+
     parentEl.appendChild(iframe);
     this.iframe = iframe;
     return iframe;

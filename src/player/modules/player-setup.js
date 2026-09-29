@@ -1098,10 +1098,21 @@ export function setupLoadButton() {
                     return;
                 }
                 if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) {
-                    chrome.runtime.sendMessage({ type: 'OPEN_REMOTE_VIDEO', url: _state._mediaUrlValue });
-                    loadBtn.textContent = '加载';
-                    loadBtn.disabled = false;
-                    return;
+                    const ytMatch = _state._mediaUrlValue.match(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
+                    const videoId = (ytMatch && ytMatch[2].length === 11) ? ytMatch[2] : null;
+                    if (videoId) {
+                        const urlParams = new URLSearchParams();
+                        urlParams.set('mode', 'remote');
+                        urlParams.set('platform', 'youtube');
+                        urlParams.set('videoRef', videoId);
+                        loadBtn.textContent = '加载中...';
+                        loadBtn.disabled = true;
+                        await initRemoteMode(urlParams);
+                        loadBtn.textContent = '加载';
+                        loadBtn.disabled = false;
+                        return;
+                    }
+                    console.warn('[Player] YouTube URL detected but videoId invalid:', _state._mediaUrlValue);
                 }
                 if (_deps.mediaEngine) {
                     const sourceInfo = {
@@ -1468,9 +1479,20 @@ export async function initRemoteMode(urlParams) {
                     if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
                 }
             }
+        } else if (transcriptRes.status === 'ok' && transcriptRes.result?.noSubtitle) {
+            console.warn('[Player] No subtitle available for this video');
+        } else if (transcriptRes.status === 'error') {
+            if (platform === 'youtube') {
+                console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions:', transcriptRes.reason);
+            } else {
+                console.warn('[Player] Subtitle fetch failed:', transcriptRes.reason);
+            }
         }
     } catch (err) {
         console.warn('[Player] Failed to load remote subtitles:', err);
+        if (platform === 'youtube') {
+            console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions as fallback');
+        }
     }
 
     window.__remoteBridgeCoordinator = coordinator;

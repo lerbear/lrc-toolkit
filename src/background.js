@@ -312,6 +312,41 @@ async function setupBilibiliRefererRules() {
 setupBilibiliRefererRules();
 
 // ============================================================
+// YouTube Embed Player Referer DNR 规则
+// chrome-extension:// 页面加载 YouTube embed iframe 时不发送 Referer，
+// YouTube 判定调用凭证非法抛 error 153。用 DNR 伪造 Referer。
+// ============================================================
+const YT_REFERER_RULE_ID = 9410;
+
+async function setupYouTubeRefererRules() {
+    const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const removeRuleIds = existingRules.filter(r => r.id === YT_REFERER_RULE_ID).map(r => r.id);
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+
+    const ytRule = {
+        id: YT_REFERER_RULE_ID,
+        priority: 1,
+        action: {
+            type: 'modifyHeaders',
+            requestHeaders: [
+                { header: 'Referer', operation: 'set', value: 'https://www.youtube.com/' },
+                { header: 'Origin', operation: 'set', value: 'https://www.youtube.com' }
+            ]
+        },
+        condition: {
+            urlFilter: '||youtube.com/',
+            resourceTypes: ['sub_frame', 'xmlhttprequest']
+        }
+    };
+
+    await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [ytRule] });
+    console.log('[BG] YouTube Embed Player Referer DNR rule installed');
+}
+
+setupYouTubeRefererRules().catch(e => console.warn('[BG] YouTube referer rules failed:', e.message));
+
+// ============================================================
+
 // 哔哩哔哩视频流防盗链 DNR 规则（session rules + tabIds）
 // 只对 player.html 标签页的请求生效，不影响 bilibili 页面原生播放器。
 // ============================================================
@@ -1005,6 +1040,7 @@ function classifyTranslateError(err) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+
     if (message.target === 'background') {
         return false;
     }
@@ -1035,6 +1071,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ success: true });
         return false;
     }
+
 
     if (message.type === 'INJECT_PAGE_SCRIPT') {
         const tabId = message.tabId;
@@ -1487,4 +1524,94 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     return false;
+});
+chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== 'fetch-via-iframe') return;
+    console.log('[BG] fetch-via-iframe port connected');
+    port.onMessage.addListener(async (msg) => {
+        console.log('[BG] fetch-via-iframe received videoId:', msg.videoId);
+        try {
+            const watchUrl = `https://www.youtube.com/watch?v=${msg.videoId}&hl=en`;
+            const tab = await chrome.tabs.create({ url: watchUrl, active: false });
+            console.log('[BG] Created hidden tab', tab.id, 'for', watchUrl);
+
+            await new Promise((resolve) => {
+                let done = false;
+                const listener = (tabId, info) => {
+                    if (tabId === tab.id && info.status === 'complete' && !done) {
+                        done = true;
+                        chrome.tabs.onUpdated.removeListener(listener);
+                        resolve();
+                    }
+                };
+                chrome.tabs.onUpdated.addListener(listener);
+                setTimeout(() => {
+                    if (!done) { done = true; chrome.tabs.onUpdated.removeListener(listener); resolve(); }
+                }, 15000);
+            });
+            console.log('[BG] Hidden tab loaded');
+
+            const results = await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                world: 'MAIN',
+                func: async (videoId) => {
+                    try {
+                        let lrcToolkit = null, player = null;
+                        for (let i = 0; i < 40; i++) {
+                            lrcToolkit = window.__lrcToolkit;
+                            player = document.getElementById('movie_player');
+                            if (lrcToolkit && player) break;
+                            await new Promise(r => setTimeout(r, 500));
+                        }
+                        if (!lrcToolkit) return { error: '__lrcToolkit not available (content.js not injected?)' };
+                        if (!player) return { error: 'movie_player not found' };
+
+                        try { player.loadModule('captions'); } catch (e) {}
+                        await new Promise(r => setTimeout(r, 2000));
+
+                        let tracklist = [];
+                        try { tracklist = player.getOption('captions', 'tracklist') || []; } catch (e) {}
+                        if (!tracklist.length) return { error: 'no caption tracks via player API' };
+
+                        try { player.setOption('captions', 'track', tracklist[0]); } catch (e) {}
+                        try { player.playVideo(); } catch (e) {}
+
+                        const capturedUrl = await lrcToolkit.waitForTimedtextUrl(videoId, 15000);
+                        try { player.pauseVideo(); } catch (e) {}
+
+                        if (!capturedUrl) return { error: 'waitForTimedtextUrl returned null (no XHR intercepted)' };
+
+                        const json3Url = capturedUrl.includes('fmt=')
+                            ? capturedUrl.replace(/fmt=[^&]*/, 'fmt=json3')
+                            : capturedUrl + (capturedUrl.includes('?') ? '&' : '?') + 'fmt=json3';
+
+                        const resp = await fetch(json3Url, { credentials: 'include' });
+                        const text = await resp.text();
+                        if (!text || text.length < 10) return { error: `empty response from captured URL (status ${resp.status})`, capturedUrl: capturedUrl.substring(0, 200) };
+
+                        return {
+                            ok: true,
+                            status: resp.status,
+                            text: text,
+                            track: { languageCode: tracklist[0].languageCode || '', kind: '', name: tracklist[0]?.name?.simpleText || '' },
+                            trackCount: tracklist.length,
+                            cueCount: -1,
+                            capturedUrl: capturedUrl.substring(0, 200),
+                            hasPot: capturedUrl.includes('pot='),
+                        };
+                    } catch (e) {
+                        return { error: e.message };
+                    }
+                },
+                args: [msg.videoId]
+            });
+
+            await chrome.tabs.remove(tab.id).catch(() => {});
+            console.log('[BG] Hidden tab result:', results?.[0]?.result?.ok, 'textLen:', results?.[0]?.result?.text?.length, 'cueCount:', results?.[0]?.result?.cueCount, 'err:', results?.[0]?.result?.error, 'debug:', JSON.stringify(results?.[0]?.result?.debug));
+            port.postMessage(results?.[0]?.result || { error: 'no result' });
+        } catch (e) {
+            console.warn('[BG] fetch-via-iframe error:', e.message);
+            port.postMessage({ error: e.message });
+        }
+    });
 });

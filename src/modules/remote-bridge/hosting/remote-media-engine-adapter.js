@@ -150,6 +150,13 @@ export function adapt(runtime) {
       return runtime.getVideoEl?.() ?? null;
     },
 
+    async refreshState() {
+      const t = await runtime.getCurrentTime();
+      if (t.status === 'ok') cachedTime = t.result;
+      const d = await runtime.getDuration();
+      if (d.status === 'ok') cachedDuration = d.result;
+    },
+
     loadMedia() {
       console.warn('[RemoteMediaEngineAdapter] loadMedia not supported in remote mode');
     },

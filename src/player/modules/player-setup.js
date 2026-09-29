@@ -1428,6 +1428,8 @@ export async function initRemoteMode(urlParams) {
     _deps.setMediaEngine(remoteMediaEngine);
     console.log('[Player] Remote mediaEngine set, nativeEl=', remoteMediaEngine.nativeEl?.tagName);
 
+    setupYouTubeTimePolling(remoteMediaEngine);
+
     const welcomeScreen = document.getElementById('welcome-screen');
     if (welcomeScreen) welcomeScreen.style.display = 'none';
 

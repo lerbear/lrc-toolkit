@@ -65,6 +65,15 @@
     "https://*.tts.speech.microsoft.com/*",
     "https://api.readfrog.app/*"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "youtube_rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
   "background": {
     "service_worker": "src/background.js",
     "type": "module"

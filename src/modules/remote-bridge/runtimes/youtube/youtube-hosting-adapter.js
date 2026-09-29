@@ -32,7 +32,7 @@ export class YouTubeHostingAdapter {
     if (this.iframe) this.destroy();
 
     const iframe = document.createElement('iframe');
-    iframe.src = `${this.origin}/embed/${videoId}?enablejsapi=1&playsinline=1&rel=0`;
+    iframe.src = `${this.origin}/embed/${videoId}?enablejsapi=1&playsinline=1&rel=0&__ytpp=1`;
     iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
     iframe.style.border = '0';
     iframe.style.width = '100%';

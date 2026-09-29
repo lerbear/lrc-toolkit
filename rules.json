@@ -1,5 +1,19 @@
 [
   {
+    "id": 3,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "Referer", "operation": "set", "value": "https://www.youtube-nocookie.com/" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||youtube.com/embed*__ytpp=1",
+      "resourceTypes": ["main_frame", "sub_frame"]
+    }
+  },
+  {
     "id": 1,
     "priority": 1,
     "action": {

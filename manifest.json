@@ -91,6 +91,13 @@
   },
   "content_scripts": [
     {
+      "matches": ["https://www.youtube.com/embed/*"],
+      "js": ["src/youtube-embed-poller.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
       "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"],
       "js": ["src/content.js"],
       "run_at": "document_start",

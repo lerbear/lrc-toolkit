@@ -3,6 +3,7 @@
 
   console.log('[LRC Toolkit MAIN] content.js loaded in', location.hostname, 'URL:', location.href);
 
+
   const timedtextUrlMap = new Map();
   const pendingTimedtext = new Map();
   const TIMEDTEXT_PATTERN = /api\/timedtext/;
@@ -640,6 +641,7 @@
     waitForTimedtextUrl,
     version: '0.4.2'
   };
+
 
   console.log('[LRC Toolkit] Interceptor ready. Video ID:', getVideoId());
 })();

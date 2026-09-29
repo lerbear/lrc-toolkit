@@ -1428,7 +1428,7 @@ export async function initRemoteMode(urlParams) {
     _deps.setMediaEngine(remoteMediaEngine);
     console.log('[Player] Remote mediaEngine set, nativeEl=', remoteMediaEngine.nativeEl?.tagName);
 
-    setupYouTubeTimePolling(remoteMediaEngine);
+    setupYouTubeTimePolling(remoteMediaEngine, _deps.updateSubtitleHighlight, _deps.updateUI);
 
     const welcomeScreen = document.getElementById('welcome-screen');
     if (welcomeScreen) welcomeScreen.style.display = 'none';
@@ -1687,9 +1687,13 @@ export async function initYouTubeMode() {
     }
 }
 
-export function setupYouTubeTimePolling(ytEngine) {
-    let lastActiveLineIndex = -1;
+export function setupYouTubeTimePolling(ytEngine, updateSubtitleHighlight, updateUI) {
 
+    const formatTime = (s) => {
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return `${m}:${sec.toString().padStart(2, '0')}`;
+    };
     async function poll() {
         if (!ytEngine.hasMedia()) return;
 
@@ -1698,58 +1702,24 @@ export function setupYouTubeTimePolling(ytEngine) {
         const currentTime = ytEngine.getCurrentTime();
         const duration = ytEngine.getDuration();
 
-        // Update seek bar
-        const seekBar = document.getElementById('seek-bar');
-        if (seekBar && duration > 0) {
-            seekBar.value = (currentTime / duration) * 100;
-        }
 
-        // Update time display
-        const timeDisplay = document.getElementById('time-display');
-        if (timeDisplay) {
-            const formatTime = (s) => {
-                const m = Math.floor(s / 60);
-                const sec = Math.floor(s % 60);
-                return `${m}:${sec.toString().padStart(2, '0')}`;
-            };
-            timeDisplay.textContent = `${formatTime(currentTime)} / ${formatTime(duration)}`;
-        }
-
-        // Update active subtitle line
-        if (window.subtitlesData && window.subtitlesData.length > 0) {
-            const currentTimeMs = currentTime * 1000;
-            let cardIndex = -1;
-            for (let i = 0; i < window.subtitlesData.length; i++) {
-                const line = window.subtitlesData[i];
-                const start = line.timestamp != null ? line.timestamp : (line.startTime || 0) * 1000;
-                const end = line.endTimestamp != null ? line.endTimestamp : (line.endTime || start + 5000) * 1000;
-                if (currentTimeMs >= start && currentTimeMs <= end) {
-                    cardIndex = i;
-                    break;
-                }
+        if (typeof updateUI === 'function') {
+            updateUI();
+        } else {
+            const seekBar = document.getElementById('seek-bar');
+            if (seekBar && duration > 0) {
+                seekBar.value = (currentTime / duration) * 100;
             }
-
-            if (cardIndex !== lastActiveLineIndex) {
-                lastActiveLineIndex = cardIndex;
-                // Update active card styling
-                document.querySelectorAll('.subtitle-card').forEach((card, idx) => {
-                    card.classList.toggle('active', idx === cardIndex);
-                });
-                // Scroll to active card
-                if (cardIndex >= 0) {
-                    const activeCard = document.querySelectorAll('.subtitle-card')[cardIndex];
-                    if (activeCard) {
-                        activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
-                }
-                // Update CC overlay
-                if (typeof window._updateCC === 'function' && cardIndex >= 0) {
-                    window._updateCC(window.subtitlesData[cardIndex]);
-                }
-            }
+            const currentTimeEl = document.getElementById('current-time');
+            if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
+            const totalTimeEl = document.getElementById('total-time');
+            if (totalTimeEl) totalTimeEl.textContent = formatTime(duration);
         }
 
-        // Update play/pause button
+        if (typeof updateSubtitleHighlight === 'function') {
+            updateSubtitleHighlight();
+        }
+
         const playPauseBtn = document.getElementById('custom-play-btn');
         if (playPauseBtn) {
             const isPaused = ytEngine.isPaused();
@@ -1760,7 +1730,6 @@ export function setupYouTubeTimePolling(ytEngine) {
         }
     }
 
-    // Poll every 500ms
     setInterval(poll, 500);
-    poll(); // Initial poll
+    poll();
 }

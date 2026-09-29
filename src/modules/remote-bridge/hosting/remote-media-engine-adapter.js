@@ -36,6 +36,7 @@ export function adapt(runtime) {
     }
     if (event.type === 'timeupdate') {
       cachedTime = event.currentTime;
+      if (typeof event.paused === 'boolean') cachedPaused = event.paused;
     }
     if (event.type === 'disconnect') {
       ready = false;
@@ -152,8 +153,9 @@ export function adapt(runtime) {
 
     async refreshState() {
       const t = await runtime.getCurrentTime();
-      if (t.status === 'ok') cachedTime = t.result;
       const d = await runtime.getDuration();
+
+      if (t.status === 'ok') cachedTime = t.result;
       if (d.status === 'ok') cachedDuration = d.result;
     },
 

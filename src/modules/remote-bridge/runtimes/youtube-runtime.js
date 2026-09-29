@@ -66,7 +66,7 @@ export class YouTubeRuntime {
       if (!this._ready) return;
       const res = await this._control.getCurrentTime();
       if (res.status === 'ok') {
-        this._emit({ type: 'timeupdate', currentTime: res.result });
+        this._emit({ type: 'timeupdate', currentTime: res.result, paused: this._control._cachedPaused });
       }
     }, 200);
   }
@@ -290,7 +290,7 @@ export class YouTubeRuntime {
   async seek(timeSeconds) {
     if (!this._ready) return { status: 'notReady' };
     const durRes = await this._control.getDuration();
-    const dur = durRes.status === 'ok' ? durRes.result : Infinity;
+    const dur = durRes.status === 'ok' && durRes.result > 0 ? durRes.result : Infinity;
     const clamped = Math.max(0, Math.min(timeSeconds, dur));
     return this._control.seekTo(clamped);
   }

@@ -16,10 +16,10 @@
  */
 
 const YT_ORIGIN = 'https://www.youtube.com';
-const COMMAND_TIMEOUT = 300;
+const COMMAND_TIMEOUT = 2000;
 
 /**
- * YouTube 控制适配器（iframe 承载场景，postMessage 协议）。
+ * YouTube 控制适配器（iframe 承载场景，postMessage 协议 + 注入轮询）。
  */
 export class YouTubeControlAdapter {
   /**
@@ -34,9 +34,14 @@ export class YouTubeControlAdapter {
     this._iframeLoaded = false;
     /** @type {Array<() => void>} */
     this._pendingReady = [];
+    this._cachedTime = 0;
+    this._cachedDuration = 0;
+    this._cachedPaused = true;
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
-    this._onIframeLoad = () => { this._iframeLoaded = true; };
+    this._onIframeLoad = () => {
+      this._iframeLoaded = true;
+    };
     iframe.addEventListener('load', this._onIframeLoad);
     this._startListening();
   }
@@ -67,14 +72,26 @@ export class YouTubeControlAdapter {
    * @param {MessageEvent} event
    */
   _onMessage(event) {
-    if (event.source !== this.iframe?.contentWindow) return;
     const data = event.data;
+
+    if (typeof data === 'object' && data !== null) {
+      if (data.type === 'YT_TIME_UPDATE') {
+        this._cachedTime = data.currentTime || 0;
+        this._cachedDuration = data.duration || 0;
+        this._cachedPaused = !!data.paused;
+
+        return;
+      }
+    }
+
+    if (event.source !== this.iframe?.contentWindow) return;
+
     if (typeof data !== 'string') return;
     let parsed;
     try { parsed = JSON.parse(data); } catch { return; }
     if (!parsed.event) return;
 
-    if (parsed.event === 'onReady') {
+    if (parsed.event === 'onReady' || parsed.event === 'alreadyInitialized') {
       this._ready = true;
       this._pendingReady.forEach((resolve) => resolve());
       this._pendingReady = [];
@@ -96,7 +113,7 @@ export class YouTubeControlAdapter {
 
     if (parsed.event === 'response' && parsed.id) {
       const cb = this._listeners.get(`response:${parsed.id}`);
-      if (cb) cb(parsed.info);
+      if (cb) cb(parsed.value);
     }
   }
 
@@ -167,18 +184,14 @@ export class YouTubeControlAdapter {
    * @returns {Promise<ActionResult<number>>}
    */
   async getCurrentTime() {
-    const time = await this._sendCommand('getCurrentTime');
-    if (time == null) return { status: 'timeout' };
-    return { status: 'ok', result: time };
+    return { status: 'ok', result: this._cachedTime };
   }
 
   /**
    * @returns {Promise<ActionResult<number>>}
    */
   async getDuration() {
-    const dur = await this._sendCommand('getDuration');
-    if (dur == null) return { status: 'timeout' };
-    return { status: 'ok', result: dur };
+    return { status: 'ok', result: this._cachedDuration };
   }
 
   /**

@@ -39,6 +39,7 @@ export class YouTubeHostingAdapter {
     iframe.style.height = '100%';
 
     parentEl.appendChild(iframe);
+    parentEl.classList.add('active');
     this.iframe = iframe;
     return iframe;
   }

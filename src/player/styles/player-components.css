@@ -265,10 +265,15 @@
         }
 
         #remote-host-mount {
+            display: none;
             width: 100%;
             aspect-ratio: 16/9;
             max-height: 60vh;
             background-color: #000;
+        }
+
+        #remote-host-mount.active {
+            display: block;
         }
 
         #remote-host-mount iframe {

@@ -239,6 +239,7 @@ export class YouTubeRuntime {
       }
 
       console.log('[YouTubeRuntime] fetchTrack OK, cues:', normalized.versions?.[0]?.cues?.length || 0);
+      normalized.rawJson3 = bgResult.data;
       const result = { status: 'ok', result: normalized };
       if (bgResult.useMachineTranslation) result.useMachineTranslation = true;
       return result;

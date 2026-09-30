@@ -1438,55 +1438,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     // ============================================================
-    // Overlay 中转：overlay → BG → chrome.tabs.sendMessage → content-bridge
-    // 走和 sidepanel 完全一样的路径
-    // ============================================================
-    if (message.type === 'OVERLAY_GET_CAPTION_TRACKS') {
-        const tabId = sender.tab?.id;
-        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
-        chrome.tabs.sendMessage(tabId, { type: 'GET_CAPTION_TRACKS' })
-            .then(result => sendResponse(result))
-            .catch(err => sendResponse({ error: err.message }));
-        return true;
-    }
 
-    if (message.type === 'OVERLAY_FETCH_JSON3') {
-        const tabId = sender.tab?.id;
-        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
-        chrome.tabs.sendMessage(tabId, { type: 'FETCH_JSON3', baseUrl: message.baseUrl })
-            .then(result => sendResponse(result))
-            .catch(err => sendResponse({ error: err.message }));
-        return true;
-    }
-
-    if (message.type === 'OVERLAY_PING') {
-        const tabId = sender.tab?.id;
-        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
-        chrome.tabs.sendMessage(tabId, { type: 'PING' })
-            .then(result => sendResponse(result))
-            .catch(err => sendResponse({ error: err.message }));
-        return true;
-    }
-
-    if (message.type === 'OVERLAY_PLAYER_COMMAND') {
-        const tabId = sender.tab?.id;
-        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
-        chrome.tabs.sendMessage(tabId, { type: 'PLAYER_COMMAND', action: message.action, params: message.params || {} })
-            .then(result => sendResponse(result))
-            .catch(err => sendResponse({ error: err.message }));
-        return true;
-    }
-
-    if (message.type === 'OVERLAY_GET_PLAYER_STATE') {
-        const tabId = sender.tab?.id;
-        if (!tabId) { sendResponse({ error: 'No tabId' }); return false; }
-        chrome.tabs.sendMessage(tabId, { type: 'GET_PLAYER_STATE' })
-            .then(result => sendResponse(result))
-            .catch(err => sendResponse({ error: err.message }));
-        return true;
-    }
-
-    // ============================================================
     // Bilibili API 代理（service worker 不受 CORS 限制）
     // 当 content.js 未加载或 MAIN world fetch 因 CORS 失败时使用
     // ============================================================

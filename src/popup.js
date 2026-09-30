@@ -5,23 +5,8 @@ document.getElementById('btn-study').addEventListener('click', async () => {
         return;
     }
 
-    const { learn_button_behavior } = await chrome.storage.local.get('learn_button_behavior');
-    const behavior = learn_button_behavior || 'sidepanel';
-
-    const hostname = tab.url ? new URL(tab.url).hostname : '';
-    const isTarget = hostname.includes('youtube.com') || hostname.includes('bilibili.com');
-
-    if (behavior === 'overlay' && isTarget) {
-        try {
-            await chrome.tabs.sendMessage(tab.id, { type: 'OVERLAY_ACTIVATE', activate: true });
-        } catch (e) {
-            console.warn('[popup] OVERLAY_ACTIVATE 失败，降级至 sidepanel:', e);
-            await chrome.sidePanel.open({ tabId: tab.id });
-        }
-    } else {
-        await chrome.storage.session.set({ autoLoadSubtitles: true });
-        await chrome.sidePanel.open({ tabId: tab.id });
-    }
+    await chrome.storage.session.set({ autoLoadSubtitles: true });
+    await chrome.sidePanel.open({ tabId: tab.id });
     window.close();
 });
 

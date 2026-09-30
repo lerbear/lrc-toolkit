@@ -107,12 +107,6 @@
       "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"],
       "js": ["src/content-bridge.js"],
       "run_at": "document_idle"
-    },
-    {
-      "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"],
-      "js": ["dist/overlay-bundle.js"],
-      "run_at": "document_idle",
-      "world": "ISOLATED"
 
     }
   ],
@@ -127,7 +121,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["dict/*", "dicts/*", "src/pageScript.js", "src/overlay/overlay.css", "dist/shared-styles.css"],
+      "resources": ["dict/*", "dicts/*", "src/pageScript.js"],
       "matches": ["https://www.youtube.com/*", "https://www.bilibili.com/*"]
     },
     {

@@ -3,6 +3,9 @@
 
 import { translateAllSubtitles } from './player-translate.js';
 import { showTrackSelector } from '../../sidepanel/modules/caption-track-fetch.js';
+import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
+import { subtitleSegmenter } from '../../modules/subtitle-segmenter.js';
+import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../sidepanel/modules/subtitle-segment-annotate.js';
 
 let _deps = {};
 let _state = {};
@@ -1388,6 +1391,102 @@ function _formatSrtTime(seconds) {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
+async function _applyJson3DirectPath(rawJson3, lang, cues) {
+    const parseResult = parseJson3(rawJson3, lang);
+    if (!parseResult.wordsWithTime || parseResult.wordsWithTime.length === 0) {
+        alert('未找到字幕内容');
+        return { linesCount: 0, wordsCount: 0, preciseCount: 0 };
+    }
+
+    if (lang === 'auto') lang = detectLanguage(parseResult);
+    if (_state) _state.currentLanguage = lang;
+    if (typeof window !== 'undefined') window.currentLanguage = lang;
+
+    let lines;
+    if (lang === 'ja') {
+        let kuromojiReady = false;
+        try {
+            const statusResp = await chrome.runtime.sendMessage({ type: 'CHECK_STATUS' });
+            kuromojiReady = statusResp?.ready;
+        } catch (e) {}
+
+        if (kuromojiReady) {
+            try {
+                lines = await segmentWithTokenizer(parseResult);
+            } catch (e) {
+                console.warn('[Player] Kuromoji segmentation failed, falling back to BudouX:', e);
+                try {
+                    lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+                } catch (e2) {
+                    lines = segmentJapaneseSubtitles(parseResult, null);
+                }
+            }
+        } else {
+            try {
+                lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+            } catch (e) {
+                console.warn('[Player] BudouX segmentation failed, falling back:', e);
+                lines = segmentJapaneseSubtitles(parseResult, null);
+            }
+        }
+    } else {
+        try {
+            lines = segmentSubtitlesUnified(parseResult, lang, subtitleSegmenter);
+        } catch (e) {
+            console.warn('[Player] Unified segmentation failed, falling back:', e);
+            lines = segmentEnglishSubtitles(parseResult);
+        }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].durationMs) {
+            if (i + 1 < lines.length) {
+                lines[i].durationMs = lines[i + 1].tStartMs - lines[i].tStartMs;
+            } else {
+                lines[i].durationMs = 3000;
+            }
+        }
+    }
+
+    if (lang === 'ja') {
+        try { await annotateVocab(lines); } catch (e) { console.warn('[Player] annotateVocab failed:', e.message); }
+    }
+
+    const subtitlesData = convertLinesToSubtitlesData(lines);
+    if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
+    if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
+    if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
+
+    const preciseCount = parseResult.wordsWithTime.filter(w => w.isPrecise).length;
+    const wordsCount = parseResult.wordsWithTime.length;
+    return { linesCount: lines.length, wordsCount, preciseCount };
+}
+
+async function _applySrtPath(cues, lang, firstVersion) {
+    const srtLines = cues.map((cue, i) => {
+        const start = _formatSrtTime(cue.start);
+        const end = _formatSrtTime(cue.end);
+        return `${i + 1}\n${start} --> ${end}\n${cue.text}\n`;
+    });
+    const srtContent = srtLines.join('\n');
+    if (typeof _deps.loadSubtitlesFromAPI === 'function') {
+        await _deps.loadSubtitlesFromAPI(srtContent, 'srt', lang);
+        console.log('[Player] Remote subtitles loaded via loadSubtitlesFromAPI (tokenized)');
+    } else {
+        const subtitlesData = cues.map((cue) => ({
+            timestamp: Math.round(cue.start * 1000),
+            start: cue.start,
+            end: cue.end,
+            text: cue.text,
+            translation: cue.translation || '',
+            language: firstVersion.language,
+        }));
+        if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
+        if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
+        if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
+    }
+}
+
 async function _loadRemoteSubtitles(runtime, platform, ctx) {
     try {
         const tracksRes = await runtime.listTracks();
@@ -1430,28 +1529,20 @@ async function _loadRemoteSubtitles(runtime, platform, ctx) {
             console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
             if (firstVersion?.cues?.length > 0) {
                 const cues = firstVersion.cues;
-                const srtLines = cues.map((cue, i) => {
-                    const start = _formatSrtTime(cue.start);
-                    const end = _formatSrtTime(cue.end);
-                    return `${i + 1}\n${start} --> ${end}\n${cue.text}\n`;
-                });
-                const srtContent = srtLines.join('\n');
                 const lang = firstVersion.language?.startsWith('zh') ? 'zh' : 'auto';
-                if (typeof _deps.loadSubtitlesFromAPI === 'function') {
-                    await _deps.loadSubtitlesFromAPI(srtContent, 'srt', lang);
-                    console.log('[Player] Remote subtitles loaded via loadSubtitlesFromAPI (tokenized)');
+                if (platform === 'youtube' && transcript.rawJson3) {
+                    try {
+                        const stats = await _applyJson3DirectPath(transcript.rawJson3, lang, cues);
+                        console.log('[Player] json3 direct path:', stats);
+                    } catch (e) {
+                        console.warn('[Player] json3 direct path failed, fallback to srt:', e.message);
+                        await _applySrtPath(cues, lang, firstVersion);
+                    }
                 } else {
-                    const subtitlesData = cues.map((cue) => ({
-                        timestamp: Math.round(cue.start * 1000),
-                        start: cue.start,
-                        end: cue.end,
-                        text: cue.text,
-                        translation: cue.translation || '',
-                        language: firstVersion.language,
-                    }));
-                    if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
-                    if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
-                    if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
+                    if (platform === 'youtube' && !transcript.rawJson3) {
+                        console.warn('[Player] rawJson3 missing, fallback to srt path');
+                    }
+                    await _applySrtPath(cues, lang, firstVersion);
                 }
 
                 const hasTrackTranslation = cues.some(c => c.translation);

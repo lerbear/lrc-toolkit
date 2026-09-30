@@ -1,6 +1,9 @@
 // player-setup.js — Player setup functions extracted from player.js (C6 batch 5+6)
 // All external dependencies injected via initPlayerSetup(deps, state)
 
+import { translateAllSubtitles } from './player-translate.js';
+import { showTrackSelector } from '../../sidepanel/modules/caption-track-fetch.js';
+
 let _deps = {};
 let _state = {};
 
@@ -1385,6 +1388,217 @@ function _formatSrtTime(seconds) {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
+async function _loadRemoteSubtitles(runtime, platform, ctx) {
+    try {
+        const tracksRes = await runtime.listTracks();
+        console.log('[Player] listTracks result:', tracksRes.status, tracksRes.reason || '');
+        if (tracksRes.status === 'error') {
+            const reason = tracksRes.reason || 'listTracks error';
+            if (ctx?.onError) ctx.onError(reason);
+            return { status: 'error', reason };
+        }
+        if (tracksRes.status === 'ok' && tracksRes.result?.noSubtitle) {
+            console.warn('[Player] No subtitle available for this video');
+            if (ctx?.onNoSubtitle) ctx.onNoSubtitle();
+            return { status: 'noSubtitle' };
+        }
+        const tracks = tracksRes.result?.tracks || [];
+        console.log('[Player] listTracks tracks count:', tracks.length, 'langs:', tracks.map(t => `${t.languageCode}(${t.name})`).join(', '));
+        if (tracks.length === 0) {
+            console.warn('[Player] No subtitle available for this video');
+            if (ctx?.onNoSubtitle) ctx.onNoSubtitle();
+            return { status: 'noSubtitle' };
+        }
+
+        let selection;
+        if (tracks.length === 1) {
+            selection = { trackIndex: 0 };
+        } else {
+            selection = await showTrackSelector(tracks, platform);
+            if (selection === null) {
+                console.log('[Player] Track selection cancelled');
+                if (ctx?.onNoSubtitle) ctx.onNoSubtitle();
+                return { status: 'noSubtitle' };
+            }
+        }
+
+        const transcriptRes = await runtime.fetchTrack(selection);
+        console.log('[Player] Remote transcript result:', transcriptRes.status, transcriptRes.reason || '');
+        if (transcriptRes.status === 'ok' && !transcriptRes.result.noSubtitle) {
+            const transcript = transcriptRes.result;
+            const firstVersion = transcript.versions?.[0];
+            console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
+            if (firstVersion?.cues?.length > 0) {
+                const cues = firstVersion.cues;
+                const srtLines = cues.map((cue, i) => {
+                    const start = _formatSrtTime(cue.start);
+                    const end = _formatSrtTime(cue.end);
+                    return `${i + 1}\n${start} --> ${end}\n${cue.text}\n`;
+                });
+                const srtContent = srtLines.join('\n');
+                const lang = firstVersion.language?.startsWith('zh') ? 'zh' : 'auto';
+                if (typeof _deps.loadSubtitlesFromAPI === 'function') {
+                    await _deps.loadSubtitlesFromAPI(srtContent, 'srt', lang);
+                    console.log('[Player] Remote subtitles loaded via loadSubtitlesFromAPI (tokenized)');
+                } else {
+                    const subtitlesData = cues.map((cue) => ({
+                        timestamp: Math.round(cue.start * 1000),
+                        start: cue.start,
+                        end: cue.end,
+                        text: cue.text,
+                        translation: cue.translation || '',
+                        language: firstVersion.language,
+                    }));
+                    if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
+                    if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
+                    if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
+                }
+
+                const hasTrackTranslation = cues.some(c => c.translation);
+                if (hasTrackTranslation && window.subtitlesData) {
+                    for (let i = 0; i < window.subtitlesData.length && i < cues.length; i++) {
+                        if (cues[i].translation) window.subtitlesData[i].translation = cues[i].translation;
+                    }
+                    console.log('[Player] Track translation applied to subtitlesData');
+                }
+
+                if (transcriptRes.useMachineTranslation) {
+                    console.log('[Player] Triggering machine translation');
+                    try { await translateAllSubtitles(false); } catch (e) { console.warn('[Player] Machine translation failed:', e.message); }
+                }
+
+                if (ctx?.onSuccess) ctx.onSuccess(transcript);
+                return { status: 'ok' };
+            }
+            console.warn('[Player] No subtitle available for this video');
+            if (ctx?.onNoSubtitle) ctx.onNoSubtitle();
+            return { status: 'noSubtitle' };
+        } else if (transcriptRes.status === 'ok' && transcriptRes.result?.noSubtitle) {
+            console.warn('[Player] No subtitle available for this video');
+            if (ctx?.onNoSubtitle) ctx.onNoSubtitle();
+            return { status: 'noSubtitle' };
+        } else if (transcriptRes.status === 'error') {
+            const reason = transcriptRes.reason || 'unknown error';
+            if (platform === 'youtube') {
+                console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions:', reason);
+            } else {
+                console.warn('[Player] Subtitle fetch failed:', reason);
+            }
+            if (ctx?.onError) ctx.onError(reason);
+            return { status: 'error', reason };
+        }
+        const reason = `unexpected status: ${transcriptRes.status}`;
+        if (ctx?.onError) ctx.onError(reason);
+        return { status: 'error', reason };
+    } catch (err) {
+        console.warn('[Player] Failed to load remote subtitles:', err);
+        if (platform === 'youtube') {
+            console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions as fallback');
+        }
+        const reason = err.message || 'exception';
+        if (ctx?.onError) ctx.onError(reason);
+        return { status: 'error', reason };
+    }
+}
+
+function createRetryButtonController(container) {
+    let state = 'hidden';
+    let clickHandler = null;
+    let blockEl = null;
+
+    const _ensureDom = (failReason) => {
+        if (blockEl) blockEl.remove();
+        blockEl = document.createElement('div');
+        blockEl.className = 'retry-subtitle-block';
+        blockEl.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 20px;';
+
+        if (failReason) {
+            const reasonEl = document.createElement('div');
+            reasonEl.className = 'retry-subtitle-reason';
+            reasonEl.style.cssText = 'font-size:13px;color:#6b7280;text-align:center;max-width:400px;';
+            reasonEl.textContent = failReason;
+            blockEl.appendChild(reasonEl);
+        }
+
+        const btn = document.createElement('button');
+        btn.className = 'retry-subtitle-btn';
+        btn.textContent = '再次获取字幕';
+        btn.title = '重新获取当前视频字幕';
+        btn.setAttribute('aria-label', '重新获取当前视频字幕');
+        btn.style.cssText = 'padding:8px 24px;border-radius:8px;border:none;background:#4f86f7;color:#fff;font-size:14px;cursor:pointer;font-weight:500;';
+        btn.addEventListener('click', () => {
+            if (state === 'loading') return;
+            if (clickHandler) clickHandler();
+        });
+        blockEl.appendChild(btn);
+
+        container.appendChild(blockEl);
+        return btn;
+    };
+
+    return {
+        show(failReason) {
+            _ensureDom(failReason);
+            state = 'visible';
+        },
+        hide() {
+            if (blockEl) { blockEl.remove(); blockEl = null; }
+            state = 'hidden';
+        },
+        setLoading(loading) {
+            const btn = blockEl?.querySelector('.retry-subtitle-btn');
+            if (!btn) return;
+            if (loading) {
+                state = 'loading';
+                btn.disabled = true;
+                btn.textContent = '加载中…';
+            } else {
+                state = 'visible';
+                btn.disabled = false;
+                btn.textContent = '再次获取字幕';
+            }
+        },
+        onClick(handler) { clickHandler = handler; },
+        destroy() {
+            if (blockEl) { blockEl.remove(); blockEl = null; }
+            clickHandler = null;
+            state = 'hidden';
+        }
+    };
+}
+
+async function runAutoRetry(task, options) {
+    const { maxCount = 2, intervalMs = 2000, signal } = options || {};
+    let lastResult = { status: 'error', reason: 'no attempt' };
+
+    for (let attempt = 0; attempt <= maxCount; attempt++) {
+        if (signal?.aborted) return { ...lastResult, retryCount: attempt };
+
+        try {
+            lastResult = await task();
+        } catch (e) {
+            lastResult = { status: 'error', reason: e.message || 'exception' };
+        }
+
+        if (lastResult.status === 'ok') {
+            return { ...lastResult, retryCount: attempt };
+        }
+
+        if (attempt < maxCount) {
+            console.log(`[Player] auto retry ${attempt + 1}/${maxCount} result: ${lastResult.status}`);
+            if (signal?.aborted) return { ...lastResult, retryCount: attempt + 1 };
+            await new Promise((resolve) => {
+                const timer = setTimeout(resolve, intervalMs);
+                if (signal) {
+                    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+                }
+            });
+        }
+    }
+
+    return { ...lastResult, retryCount: maxCount };
+}
+
 export async function initRemoteMode(urlParams) {
     const platform = urlParams.get('platform');
     const videoRefRaw = urlParams.get('videoRef');
@@ -1449,51 +1663,45 @@ export async function initRemoteMode(urlParams) {
         });
     }
 
-    try {
-        const transcriptRes = await runtime.getTranscript();
-        console.log('[Player] Remote transcript result:', transcriptRes.status, transcriptRes.reason || '');
-        if (transcriptRes.status === 'ok' && !transcriptRes.result.noSubtitle) {
-            const transcript = transcriptRes.result;
-            const firstVersion = transcript.versions?.[0];
-            console.log('[Player] Remote subtitle versions:', transcript.versions?.length, 'cues:', firstVersion?.cues?.length);
-            if (firstVersion?.cues?.length > 0) {
-                const cues = firstVersion.cues;
-                const srtLines = cues.map((cue, i) => {
-                    const start = _formatSrtTime(cue.start);
-                    const end = _formatSrtTime(cue.end);
-                    return `${i + 1}\n${start} --> ${end}\n${cue.text}\n`;
-                });
-                const srtContent = srtLines.join('\n');
-                const lang = firstVersion.language?.startsWith('zh') ? 'zh' : 'auto';
-                if (typeof _deps.loadSubtitlesFromAPI === 'function') {
-                    await _deps.loadSubtitlesFromAPI(srtContent, 'srt', lang);
-                    console.log('[Player] Remote subtitles loaded via loadSubtitlesFromAPI (tokenized)');
-                } else {
-                    const subtitlesData = cues.map((cue) => ({
-                        timestamp: Math.round(cue.start * 1000),
-                        start: cue.start,
-                        end: cue.end,
-                        text: cue.text,
-                        language: firstVersion.language,
-                    }));
-                    if (typeof _deps._setSubtitlesData === 'function') _deps._setSubtitlesData(subtitlesData);
-                    if (typeof _deps._renderSubtitleCards === 'function') _deps._renderSubtitleCards();
-                    if (typeof _deps._initAfterDataLoaded === 'function') _deps._initAfterDataLoaded();
-                }
-            }
-        } else if (transcriptRes.status === 'ok' && transcriptRes.result?.noSubtitle) {
-            console.warn('[Player] No subtitle available for this video');
-        } else if (transcriptRes.status === 'error') {
-            if (platform === 'youtube') {
-                console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions:', transcriptRes.reason);
-            } else {
-                console.warn('[Player] Subtitle fetch failed:', transcriptRes.reason);
-            }
+    const subtitlesContainer = document.getElementById('subtitles-container');
+    let retryBtn = null;
+    let abortController = null;
+
+    const _manualRetry = async () => {
+        if (abortController) abortController.abort();
+        abortController = new AbortController();
+        if (retryBtn) retryBtn.setLoading(true);
+        if (subtitlesContainer) subtitlesContainer.innerHTML = '';
+        const result = await _loadRemoteSubtitles(runtime, platform, null);
+        if (result.status === 'ok') {
+            if (retryBtn) retryBtn.hide();
+        } else {
+            const reason = result.status === 'noSubtitle' ? '该视频无字幕' : (result.reason || '获取失败');
+            if (retryBtn) { retryBtn.show(reason); retryBtn.setLoading(false); }
         }
-    } catch (err) {
-        console.warn('[Player] Failed to load remote subtitles:', err);
-        if (platform === 'youtube') {
-            console.warn('[Player] YouTube subtitle fetch failed, using embed built-in captions as fallback');
+    };
+
+    const firstResult = await _loadRemoteSubtitles(runtime, platform, null);
+    if (firstResult.status !== 'ok') {
+        const reason = firstResult.status === 'noSubtitle' ? '该视频无字幕' : (firstResult.reason || '获取失败');
+        if (subtitlesContainer) {
+            retryBtn = createRetryButtonController(subtitlesContainer);
+            retryBtn.show(reason);
+            retryBtn.onClick(() => _manualRetry());
+        }
+
+        abortController = new AbortController();
+        if (retryBtn) retryBtn.setLoading(true);
+        const autoResult = await runAutoRetry(
+            () => _loadRemoteSubtitles(runtime, platform, null),
+            { maxCount: 2, intervalMs: 2000, signal: abortController.signal }
+        );
+
+        if (autoResult.status === 'ok') {
+            if (retryBtn) retryBtn.hide();
+        } else {
+            const autoReason = autoResult.status === 'noSubtitle' ? '该视频无字幕' : (autoResult.reason || '获取失败');
+            if (retryBtn) { retryBtn.show(autoReason); retryBtn.setLoading(false); }
         }
     }
 

@@ -1477,13 +1477,230 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     return false;
 });
+
+const captionTracksCache = new Map();
+function _putCaptionTracksCache(videoId, tracks) {
+    const now = Date.now();
+    for (const [key, val] of captionTracksCache) {
+        if (val.ts < now - 300000) captionTracksCache.delete(key);
+    }
+    if (captionTracksCache.size >= 10) {
+        let oldestKey = null, oldestTs = Infinity;
+        for (const [key, val] of captionTracksCache) {
+            if (val.ts < oldestTs) { oldestTs = val.ts; oldestKey = key; }
+        }
+        if (oldestKey) captionTracksCache.delete(oldestKey);
+    }
+    captionTracksCache.set(videoId, { tracks, ts: now });
+}
+function _getCaptionTracksCache(videoId) {
+    const entry = captionTracksCache.get(videoId);
+    if (!entry) return undefined;
+    if (entry.ts < Date.now() - 300000) { captionTracksCache.delete(videoId); return undefined; }
+    return entry.tracks;
+}
+
+async function _waitForHiddenTabLoad(tabId) {
+    return new Promise((resolve) => {
+        let done = false;
+        const listener = (tid, info) => {
+            if (tid === tabId && info.status === 'complete' && !done) {
+                done = true;
+                chrome.tabs.onUpdated.removeListener(listener);
+                resolve();
+            }
+        };
+        chrome.tabs.onUpdated.addListener(listener);
+        setTimeout(() => {
+            if (!done) { done = true; chrome.tabs.onUpdated.removeListener(listener); resolve(); }
+        }, 15000);
+    });
+}
+
+async function listTracksHandler(msg, port) {
+    try {
+        const watchUrl = `https://www.youtube.com/watch?v=${msg.videoId}`;
+        const tab = await chrome.tabs.create({ url: watchUrl, active: false });
+        console.log('[BG] listTracks: Created hidden tab', tab.id, 'for', watchUrl);
+
+        await _waitForHiddenTabLoad(tab.id);
+
+        const results = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'MAIN',
+            func: async (videoId) => {
+                try {
+                    let lrcToolkit = null;
+                    for (let i = 0; i < 10; i++) {
+                        lrcToolkit = window.__lrcToolkit;
+                        if (lrcToolkit) break;
+                        await new Promise(r => setTimeout(r, 500));
+                    }
+                    if (!lrcToolkit) return { error: '__lrcToolkit not available' };
+                    if (typeof lrcToolkit.extractCaptionTracks !== 'function') return { error: 'extractCaptionTracks not available' };
+                    return await lrcToolkit.extractCaptionTracks();
+                } catch (e) { return { error: 'executeScript failed: ' + e.message }; }
+            },
+            args: [msg.videoId]
+        });
+
+        await chrome.tabs.remove(tab.id).catch(() => {});
+        const result = results?.[0]?.result;
+        console.log('[BG] listTracks result:', result?.error ? 'err=' + result.error : 'tracks=' + (result?.tracks?.length || 0), 'dbg:', JSON.stringify(result?.debugInfo || {}));
+
+        if (!result || result.error || !result.tracks || result.tracks.length === 0) {
+            port.postMessage({ error: result?.error || 'No caption tracks found', debugInfo: result?.debugInfo });
+            return;
+        }
+
+        _putCaptionTracksCache(msg.videoId, result.tracks);
+        const trackMetas = result.tracks.map((t, i) => ({
+            languageCode: t.languageCode || '',
+            kind: t.kind || '',
+            name: (typeof t.name === 'string' ? t.name : (t.name?.simpleText || '')),
+            origIndex: i
+        }));
+        port.postMessage({ ok: true, tracks: trackMetas, trackCount: trackMetas.length, debugInfo: result.debugInfo });
+    } catch (e) {
+        console.warn('[BG] listTracks error:', e.message);
+        port.postMessage({ error: e.message });
+    }
+}
+
+async function fetchTrackHandler(msg, port) {
+    try {
+        const cached = _getCaptionTracksCache(msg.videoId);
+        if (!cached) { port.postMessage({ error: 'no cached tracks, listTracks required first' }); return; }
+        if (msg.trackIndex < 0 || msg.trackIndex >= cached.length) { port.postMessage({ error: 'trackIndex out of range' }); return; }
+
+        const trackObject = cached[msg.trackIndex];
+        const watchUrl = `https://www.youtube.com/watch?v=${msg.videoId}`;
+        const tab = await chrome.tabs.create({ url: watchUrl, active: false });
+        console.log('[BG] fetchTrack: Created hidden tab', tab.id, 'for', watchUrl);
+
+        await _waitForHiddenTabLoad(tab.id);
+
+        const results = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'MAIN',
+            func: async (videoId, trackObj) => {
+                try {
+                    const dbg = {};
+                    let lrcToolkit = null, player = null;
+                    for (let i = 0; i < 10; i++) {
+                        lrcToolkit = window.__lrcToolkit;
+                        player = document.getElementById('movie_player');
+                        if (lrcToolkit && player) break;
+                        await new Promise(r => setTimeout(r, 500));
+                    }
+                    dbg.playerFound = !!player;
+                    dbg.lrcToolkitFound = !!lrcToolkit;
+                    if (!lrcToolkit) return { error: '__lrcToolkit not available', dbg };
+                    if (!player) return { error: 'movie_player not found', dbg };
+
+                    try { player.loadModule('captions'); } catch (e) {}
+
+                    let tracklist = [];
+                    for (let i = 0; i < 30; i++) {
+                        try { tracklist = player.getOption('captions', 'tracklist') || []; } catch (e) {}
+                        if (tracklist.length) break;
+                        await new Promise(r => setTimeout(r, 500));
+                    }
+                    dbg.tracklistLen = tracklist.length;
+
+                    let matchedTrack = null;
+                    if (tracklist.length) {
+                        matchedTrack = tracklist.find(t => t.languageCode === trackObj.languageCode) || tracklist[0];
+                    }
+                    if (matchedTrack) {
+                        try { player.setOption('captions', 'track', matchedTrack); } catch (e) { dbg.setOptionError = e.message; }
+                    } else {
+                        dbg.setOptionError = 'no tracklist to setOption';
+                    }
+                    try { player.playVideo(); } catch (e) {}
+
+                    const capturedUrl = await lrcToolkit.waitForTimedtextUrl(videoId, 12000);
+                    try { player.pauseVideo(); } catch (e) {}
+
+                    dbg.capturedUrl = capturedUrl ? capturedUrl.substring(0, 100) : null;
+                    if (!capturedUrl) return { error: 'waitForTimedtextUrl returned null', dbg };
+                    dbg.hasPot = capturedUrl.includes('pot=');
+
+                    const json3Url = capturedUrl.includes('fmt=')
+                        ? capturedUrl.replace(/fmt=[^&]*/, 'fmt=json3')
+                        : capturedUrl + (capturedUrl.includes('?') ? '&' : '?') + 'fmt=json3';
+
+                    const resp = await fetch(json3Url, { credentials: 'include' });
+                    const text = await resp.text();
+                    if (!text || text.length < 10) return { error: `empty response (status ${resp.status})`, dbg, capturedUrl: capturedUrl.substring(0, 200) };
+
+                    return { ok: true, text, status: resp.status, capturedUrl: capturedUrl.substring(0, 200), hasPot: capturedUrl.includes('pot='), dbg };
+                } catch (e) { return { error: e.message }; }
+            },
+            args: [msg.videoId, trackObject]
+        });
+
+        await chrome.tabs.remove(tab.id).catch(() => {});
+        const result = results?.[0]?.result;
+        console.log('[BG] fetchTrack result:', result?.ok ? 'ok textLen=' + result.text?.length : 'err=' + result?.error, 'hasPot:', result?.hasPot, 'dbg:', JSON.stringify(result?.dbg || {}));
+
+        if (!result || result.error || !result.ok) {
+            port.postMessage({ error: result?.error || 'fetchTrack failed', debugInfo: result?.dbg });
+            return;
+        }
+
+        let translationText = null;
+        if (msg.translationTrackIndex !== undefined && msg.translationTrackIndex !== null) {
+            const transTrack = cached[msg.translationTrackIndex];
+            if (transTrack) {
+                try {
+                    const transLang = transTrack.languageCode;
+                    let transUrl = result.capturedUrl;
+                    if (transUrl.includes('lang=')) {
+                        transUrl = transUrl.replace(/lang=[^&]*/, 'lang=' + transLang);
+                    } else {
+                        transUrl += '&lang=' + transLang;
+                    }
+                    if (!transUrl.includes('tlang=')) {
+                        transUrl += '&tlang=' + transLang;
+                    }
+                    const transResp = await fetch(transUrl, { credentials: 'include' });
+                    translationText = await transResp.text();
+                    if (!translationText || translationText.length < 10) translationText = null;
+                } catch (e) { console.warn('[BG] fetchTrack translation fetch failed:', e.message); }
+            }
+        }
+
+        port.postMessage({
+            ok: true,
+            text: result.text,
+            track: { languageCode: trackObject.languageCode || '', kind: trackObject.kind || '', name: (typeof trackObject.name === 'string' ? trackObject.name : (trackObject.name?.simpleText || '')) },
+            trackCount: cached.length,
+            hasPot: result.hasPot,
+            capturedUrl: result.capturedUrl,
+            translationText,
+            translationTrack: msg.translationTrackIndex !== undefined ? { languageCode: cached[msg.translationTrackIndex]?.languageCode || '' } : null,
+            useMachineTranslation: !!msg.useMachineTranslation
+        });
+    } catch (e) {
+        console.warn('[BG] fetchTrack error:', e.message);
+        port.postMessage({ error: e.message });
+    }
+}
+
 chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== 'fetch-via-iframe') return;
     console.log('[BG] fetch-via-iframe port connected');
     port.onMessage.addListener(async (msg) => {
-        console.log('[BG] fetch-via-iframe received videoId:', msg.videoId);
-        try {
-            const watchUrl = `https://www.youtube.com/watch?v=${msg.videoId}&hl=en`;
+        const phase = msg.phase;
+        if (phase === 'listTracks') {
+            await listTracksHandler(msg, port);
+        } else if (phase === 'fetchTrack') {
+            await fetchTrackHandler(msg, port);
+        } else {
+            console.log('[BG] fetch-via-iframe received videoId:', msg.videoId);
+            try {
+            const watchUrl = `https://www.youtube.com/watch?v=${msg.videoId}`;
             const tab = await chrome.tabs.create({ url: watchUrl, active: false });
             console.log('[BG] Created hidden tab', tab.id, 'for', watchUrl);
 
@@ -1508,6 +1725,7 @@ chrome.runtime.onConnect.addListener((port) => {
                 world: 'MAIN',
                 func: async (videoId) => {
                     try {
+                        const dbg = {};
                         let lrcToolkit = null, player = null;
                         for (let i = 0; i < 40; i++) {
                             lrcToolkit = window.__lrcToolkit;
@@ -1515,23 +1733,43 @@ chrome.runtime.onConnect.addListener((port) => {
                             if (lrcToolkit && player) break;
                             await new Promise(r => setTimeout(r, 500));
                         }
-                        if (!lrcToolkit) return { error: '__lrcToolkit not available (content.js not injected?)' };
-                        if (!player) return { error: 'movie_player not found' };
+                        dbg.playerFound = !!player;
+                        dbg.lrcToolkitFound = !!lrcToolkit;
+                        if (!lrcToolkit) return { error: '__lrcToolkit not available (content.js not injected?)', dbg };
+                        if (!player) return { error: 'movie_player not found', dbg };
 
-                        try { player.loadModule('captions'); } catch (e) {}
-                        await new Promise(r => setTimeout(r, 2000));
+                        try { player.loadModule('captions'); } catch (e) { dbg.loadModuleError = e.message; }
 
                         let tracklist = [];
-                        try { tracklist = player.getOption('captions', 'tracklist') || []; } catch (e) {}
-                        if (!tracklist.length) return { error: 'no caption tracks via player API' };
+                        for (let i = 0; i < 60; i++) {
+                            try { tracklist = player.getOption('captions', 'tracklist') || []; } catch (e) {}
+                            if (tracklist.length) break;
+                            await new Promise(r => setTimeout(r, 500));
+                        }
+                        dbg.tracklistLen = tracklist.length;
+                        if (!tracklist.length) return { error: 'no caption tracks via player API', dbg };
 
-                        try { player.setOption('captions', 'track', tracklist[0]); } catch (e) {}
+                        const _isChineseLang = (code, name) => {
+                            const lower = (code || '').toLowerCase();
+                            if (lower.startsWith('zh') || lower.startsWith('yue') || lower.startsWith('ai-zh')) return true;
+                            if (name && /中文|簡體|繁體|简体|繁体/.test(name)) return true;
+                            return false;
+                        };
+                        let selectedIdx = 0;
+                        for (let i = 0; i < tracklist.length; i++) {
+                            const t = tracklist[i];
+                            const name = t?.name?.simpleText || '';
+                            if (!_isChineseLang(t.languageCode, name)) { selectedIdx = i; break; }
+                        }
+
+                        try { player.setOption('captions', 'track', tracklist[selectedIdx]); } catch (e) {}
                         try { player.playVideo(); } catch (e) {}
 
                         const capturedUrl = await lrcToolkit.waitForTimedtextUrl(videoId, 15000);
                         try { player.pauseVideo(); } catch (e) {}
 
-                        if (!capturedUrl) return { error: 'waitForTimedtextUrl returned null (no XHR intercepted)' };
+                        dbg.capturedUrl = capturedUrl ? capturedUrl.substring(0, 100) : null;
+                        if (!capturedUrl) return { error: 'waitForTimedtextUrl returned null (no XHR intercepted)', dbg };
 
                         const json3Url = capturedUrl.includes('fmt=')
                             ? capturedUrl.replace(/fmt=[^&]*/, 'fmt=json3')
@@ -1545,7 +1783,7 @@ chrome.runtime.onConnect.addListener((port) => {
                             ok: true,
                             status: resp.status,
                             text: text,
-                            track: { languageCode: tracklist[0].languageCode || '', kind: '', name: tracklist[0]?.name?.simpleText || '' },
+                            track: { languageCode: tracklist[selectedIdx].languageCode || '', kind: '', name: tracklist[selectedIdx]?.name?.simpleText || '' },
                             trackCount: tracklist.length,
                             cueCount: -1,
                             capturedUrl: capturedUrl.substring(0, 200),
@@ -1559,11 +1797,12 @@ chrome.runtime.onConnect.addListener((port) => {
             });
 
             await chrome.tabs.remove(tab.id).catch(() => {});
-            console.log('[BG] Hidden tab result:', results?.[0]?.result?.ok, 'textLen:', results?.[0]?.result?.text?.length, 'cueCount:', results?.[0]?.result?.cueCount, 'err:', results?.[0]?.result?.error, 'debug:', JSON.stringify(results?.[0]?.result?.debug));
+            console.log('[BG] Hidden tab result:', results?.[0]?.result?.ok, 'textLen:', results?.[0]?.result?.text?.length, 'cueCount:', results?.[0]?.result?.cueCount, 'err:', results?.[0]?.result?.error, 'dbg:', JSON.stringify(results?.[0]?.result?.dbg));
             port.postMessage(results?.[0]?.result || { error: 'no result' });
         } catch (e) {
             console.warn('[BG] fetch-via-iframe error:', e.message);
             port.postMessage({ error: e.message });
+        }
         }
     });
 });

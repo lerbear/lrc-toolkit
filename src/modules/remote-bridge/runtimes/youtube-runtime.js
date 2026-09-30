@@ -166,73 +166,167 @@ export class YouTubeRuntime {
   }
 
   /**
-   * 取得字幕。TM-4 归一化前返回原始 json3 包装为 NormalizedTranscript 骨架。
-   * @param {string} [versionId]
+   * 向后兼容包装器：listTracks → 自动选第一个非中文 → fetchTrack
    * @returns {Promise<ActionResult<NormalizedTranscript | { noSubtitle: true }>>}
    */
-  async getTranscript(versionId) {
-    if (!this._attached) return { status: 'notReady' };
+  async getTranscript() {
+    const tracksRes = await this.listTracks();
+    if (tracksRes.status !== 'ok' || tracksRes.result?.noSubtitle) return tracksRes;
+    const tracks = tracksRes.result.tracks;
+    if (!tracks || tracks.length === 0) return { status: 'ok', result: { noSubtitle: true } };
+    const _isChineseLang = (code, name) => {
+      const lower = (code || '').toLowerCase();
+      if (lower.startsWith('zh') || lower.startsWith('yue') || lower.startsWith('ai-zh')) return true;
+      if (name && /中文|簡體|繁體|简体|繁体/.test(name)) return true;
+      return false;
+    };
+    let trackIndex = 0;
+    for (let i = 0; i < tracks.length; i++) {
+      if (!_isChineseLang(tracks[i].languageCode, tracks[i].name)) { trackIndex = i; break; }
+    }
+    return this.fetchTrack({ trackIndex });
+  }
 
+  /**
+   * 取得字幕。TM-4 归一化前返回原始 json3 包装为 NormalizedTranscript 骨架。
+   * @returns {Promise<ActionResult<{ tracks: TrackMeta[] } | { noSubtitle: true }>>}
+   */
+  async listTracks() {
+    if (!this._attached) return { status: 'notReady' };
     try {
-      const bgResult = await this._fetchTranscriptViaBackground(this._videoId, versionId);
-      if (bgResult) {
-        const normalized = this._normalizer.normalize(bgResult.data, 'youtube', bgResult.track);
-        if (!('parseFailed' in normalized)) {
-          console.log('[YouTubeRuntime] Subtitle fetched via background hidden tab');
-          return { status: 'ok', result: normalized };
-        }
-        console.warn('[YouTubeRuntime] normalize failed:', normalized.reason);
+      const bgResult = await this._listTracksViaBackground(this._videoId);
+      if (!bgResult || bgResult.error) {
+        return { status: 'ok', result: { noSubtitle: true } };
       }
-      return { status: 'ok', result: { noSubtitle: true } };
+      if (!bgResult.tracks || bgResult.tracks.length === 0) {
+        return { status: 'ok', result: { noSubtitle: true } };
+      }
+      console.log('[YouTubeRuntime] listTracks OK, tracks:', bgResult.tracks.length);
+      return { status: 'ok', result: { tracks: bgResult.tracks } };
     } catch (err) {
-      return { status: 'error', reason: `getTranscript failed: ${err.message}` };
+      return { status: 'error', reason: `listTracks failed: ${err.message}` };
     }
   }
 
-  async _fetchTranscriptViaBackground(videoId, versionId) {
-    console.log('[YouTubeRuntime] Fetching subtitle via background hidden tab');
+  /**
+   * @param {Object} selection - { trackIndex, useMachineTranslation?, translationTrackIndex? }
+   * @returns {Promise<ActionResult<NormalizedTranscript | { noSubtitle: true }>>}
+   */
+  async fetchTrack(selection) {
+    if (!this._attached) return { status: 'notReady' };
+    try {
+      const bgResult = await this._fetchTrackViaBackground(this._videoId, selection);
+      if (!bgResult) {
+        return { status: 'ok', result: { noSubtitle: true } };
+      }
+      const normalized = this._normalizer.normalize(bgResult.data, 'youtube', bgResult.track);
+      if ('parseFailed' in normalized) {
+        console.warn('[YouTubeRuntime] normalize failed:', normalized.reason);
+        return { status: 'ok', result: { noSubtitle: true } };
+      }
+
+      if (bgResult.translationData) {
+        const transNormalized = this._normalizer.normalize(bgResult.translationData, 'youtube', bgResult.translationTrack || {});
+        if (!('parseFailed' in transNormalized)) {
+          const mainCues = normalized.versions?.[0]?.cues;
+          const transCues = transNormalized.versions?.[0]?.cues;
+          if (mainCues && transCues) {
+            for (let i = 0; i < mainCues.length; i++) {
+              if (transCues[i]) mainCues[i].translation = transCues[i].text;
+            }
+          }
+        }
+      }
+
+      console.log('[YouTubeRuntime] fetchTrack OK, cues:', normalized.versions?.[0]?.cues?.length || 0);
+      const result = { status: 'ok', result: normalized };
+      if (bgResult.useMachineTranslation) result.useMachineTranslation = true;
+      return result;
+    } catch (err) {
+      return { status: 'error', reason: `fetchTrack failed: ${err.message}` };
+    }
+  }
+
+  async _listTracksViaBackground(videoId) {
+    console.log('[YouTubeRuntime] listTracks via background');
     try {
       const tab = await chrome.tabs.getCurrent();
-      if (!tab) {
-        console.warn('[YouTubeRuntime] No current tab');
-        return null;
-      }
+      if (!tab) { console.warn('[YouTubeRuntime] No current tab'); return null; }
       const result = await new Promise((resolve) => {
         const port = chrome.runtime.connect({ name: 'fetch-via-iframe' });
+        let settled = false;
         const timeout = setTimeout(() => {
-          console.warn('[YouTubeRuntime] Port fetch timeout');
-          port.disconnect();
-          resolve(null);
+          if (settled) return; settled = true;
+          console.warn('[YouTubeRuntime] listTracks port timeout');
+          port.disconnect(); resolve(null);
         }, 45000);
         port.onMessage.addListener((msg) => {
-          clearTimeout(timeout);
-          port.disconnect();
-          resolve(msg);
+          if (settled) return; settled = true;
+          clearTimeout(timeout); port.disconnect(); resolve(msg);
         });
         port.onDisconnect.addListener(() => {
-          clearTimeout(timeout);
-          resolve(null);
+          if (settled) return; settled = true;
+          clearTimeout(timeout); resolve(null);
         });
-        port.postMessage({ tabId: tab.id, videoId });
+        port.postMessage({ phase: 'listTracks', tabId: tab.id, videoId });
       });
-      console.log('[YouTubeRuntime] Background result:', result ? `ok=${result.ok} err=${result.error || 'none'} textLen=${result.text?.length || 0}` : 'null');
-      if (!result || result.error || !result.ok || !result.text) {
-        return null;
-      }
+      console.log('[YouTubeRuntime] listTracks result:', result ? `ok=${result.ok} err=${result.error || 'none'} tracks=${result.tracks?.length || 0}` : 'null');
+      return result;
+    } catch (e) {
+      console.warn('[YouTubeRuntime] listTracks error:', e.message);
+      return null;
+    }
+  }
+
+  async _fetchTrackViaBackground(videoId, selection) {
+    console.log('[YouTubeRuntime] fetchTrack via background, selection:', JSON.stringify(selection));
+    try {
+      const tab = await chrome.tabs.getCurrent();
+      if (!tab) { console.warn('[YouTubeRuntime] No current tab'); return null; }
+      const result = await new Promise((resolve) => {
+        const port = chrome.runtime.connect({ name: 'fetch-via-iframe' });
+        let settled = false;
+        const timeout = setTimeout(() => {
+          if (settled) return; settled = true;
+          console.warn('[YouTubeRuntime] fetchTrack port timeout');
+          port.disconnect(); resolve(null);
+        }, 60000);
+        port.onMessage.addListener((msg) => {
+          if (settled) return; settled = true;
+          clearTimeout(timeout); port.disconnect(); resolve(msg);
+        });
+        port.onDisconnect.addListener(() => {
+          if (settled) return; settled = true;
+          clearTimeout(timeout); resolve(null);
+        });
+        port.postMessage({ phase: 'fetchTrack', tabId: tab.id, videoId, ...selection });
+      });
+      console.log('[YouTubeRuntime] fetchTrack result:', result ? `ok=${result.ok} err=${result.error || 'none'} textLen=${result.text?.length || 0}` : 'null');
+      if (!result || result.error || !result.ok || !result.text) return null;
+
       let data;
-      try {
-        data = JSON.parse(result.text);
-      } catch (e) {
+      try { data = JSON.parse(result.text); } catch (e) {
         console.warn('[YouTubeRuntime] JSON parse failed:', e.message);
         return null;
       }
       console.log('[YouTubeRuntime] json3 OK, events:', data?.events?.length || 0);
+
+      let translationData = null;
+      if (result.translationText) {
+        try { translationData = JSON.parse(result.translationText); } catch (e) {
+          console.warn('[YouTubeRuntime] translation JSON parse failed:', e.message);
+        }
+      }
+
       return {
         data,
-        track: result.track || { languageCode: 'en', kind: '', name: '' }
+        track: result.track || { languageCode: 'en', kind: '', name: '' },
+        translationData,
+        translationTrack: result.translationTrack || null,
+        useMachineTranslation: !!result.useMachineTranslation
       };
     } catch (e) {
-      console.warn('[YouTubeRuntime] Background fetch error:', e.message);
+      console.warn('[YouTubeRuntime] fetchTrack error:', e.message);
       return null;
     }
   }

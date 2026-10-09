@@ -2,7 +2,7 @@
 // All external dependencies injected via initPlayerSetup(deps, state)
 
 import { translateAllSubtitles } from './player-translate.js';
-import { showTrackSelector } from '../../sidepanel/modules/caption-track-fetch.js';
+import { showTrackSelector } from './track-selector-ui.js';
 import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
 import { subtitleSegmenter } from '../../modules/subtitle-segmenter.js';
 import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';

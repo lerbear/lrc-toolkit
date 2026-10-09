@@ -15,8 +15,8 @@ export {
   segmentWithTokenizer,
   annotateVocab,
   convertLinesToSubtitlesData,
-  _tokenizeSubtitleLines
-} from './subtitle-segment-annotate.js';
+  tokenizeSubtitleLines as _tokenizeSubtitleLines
+} from '../../modules/subtitle-annotate-core.js';
 
 export {
   processSubtitles,
@@ -44,10 +44,13 @@ export {
   _normalizeLang,
   _isChineseLang,
   _trackLabel,
-  showTrackSelector,
   loadWebSubtitles,
   loadYouTubeSubtitles
 } from './caption-track-fetch.js';
+
+export {
+  showTrackSelector
+} from './track-selector-ui.js';
 
 export {
   _sidepanelMusicSource,

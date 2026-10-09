@@ -6,7 +6,7 @@
  * are moved here to avoid esbuild bundling order issues with circular deps.
  */
 
-export const OPTIONS_STORAGE_KEY = 'lrc_toolkit_settings';
+export { OPTIONS_STORAGE_KEY, SKIP_POS_JA, SKIP_WORDS_JA } from '../../modules/vocab-constants.js';
 
 export const state = {
     videoTitle: '',
@@ -25,22 +25,5 @@ export const SUBTITLE_EXTENSIONS = new Set(['srt', 'vtt', 'ass', 'lrc', 'json3',
 
 export const FILE_STORE_DB = 'LrcToolkitFileStore';
 export const FILE_STORE_OBJ = 'files';
-
-export const SKIP_POS_JA = new Set(['助詞', '補助記号', '記号', '空白', '接尾辞']);
-
-export const SKIP_WORDS_JA = new Set([
-    'する', 'いる', 'ある', 'なる', 'できる', 'くる', 'いく', 'みる', 'いう',
-    'これ', 'それ', 'あれ', 'ここ', 'そこ', 'あそこ', 'こちら', 'そちら', 'あちら',
-    'この', 'その', 'あの', 'どの', 'こんな', 'そんな', 'あんな',
-    'わたし', '私', 'あなた', '彼', '彼女',
-    'もの', 'こと', 'ところ', 'とき', 'ひと', 'まえ', 'なか', 'うえ', 'した', 'そと', 'よこ',
-    'いい', 'よい', 'わるい', 'おおきい', 'ちいさい', 'たかい', 'ひくい',
-    'ひとつ', 'ふたつ', 'みっつ',
-    'あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ',
-    'さ', 'し', 'す', 'せ', 'そ', 'た', 'ち', 'つ', 'て', 'と',
-    'な', 'に', 'ぬ', 'ね', 'の', 'は', 'ひ', 'ふ', 'へ', 'ほ',
-    'ま', 'み', 'む', 'め', 'も', 'や', 'ゆ', 'よ', 'ら', 'り',
-    'る', 'れ', 'ろ', 'わ', 'を', 'ん',
-]);
 
 export { subtitlesContainer, setSubtitlesContainer } from '../../player/modules/app-state.js';

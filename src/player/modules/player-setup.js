@@ -2,10 +2,10 @@
 // All external dependencies injected via initPlayerSetup(deps, state)
 
 import { translateAllSubtitles } from './player-translate.js';
-import { showTrackSelector } from '../../sidepanel/modules/caption-track-fetch.js';
+import { showTrackSelector } from './track-selector-ui.js';
 import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
 import { subtitleSegmenter } from '../../modules/subtitle-segmenter.js';
-import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../sidepanel/modules/subtitle-segment-annotate.js';
+import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';
 
 let _deps = {};
 let _state = {};
@@ -19,10 +19,50 @@ export async function loadAndApplySettings() {
     const result = await chrome.storage.local.get('lrc_toolkit_settings');
     const settings = result.lrc_toolkit_settings;
     if (!settings) return;
-    if (settings.darkMode) {
-        document.body.classList.add('dark-mode');
+    if (settings.darkMode !== undefined) {
+        document.body.classList.toggle('dark-mode', settings.darkMode);
     }
-    // Restore mask settings to global state (used by non-extension app.js)
+    if (settings.fontScale !== undefined) {
+        document.documentElement.style.setProperty('--card-scale', settings.fontScale);
+    }
+    if (settings.cardWidth !== undefined) {
+        document.documentElement.style.setProperty('--card-max-width', settings.cardWidth + 'px');
+    }
+    if (settings.showRuby !== undefined) {
+        document.body.classList.toggle('hide-ruby', !settings.showRuby);
+        const cb = document.getElementById('show-ruby-checkbox');
+        if (cb) cb.checked = settings.showRuby;
+    }
+    if (settings.showSpeaker !== undefined) {
+        document.body.classList.toggle('hide-speaker', !settings.showSpeaker);
+        const cb = document.getElementById('show-speaker-checkbox');
+        if (cb) cb.checked = settings.showSpeaker;
+    }
+    if (settings.showTranslation !== undefined) {
+        document.body.classList.toggle('hide-translation', !settings.showTranslation);
+        const cb = document.getElementById('show-translation-checkbox');
+        if (cb) cb.checked = settings.showTranslation;
+    }
+    if (settings.showNotes !== undefined) {
+        document.body.classList.toggle('hide-notes', !settings.showNotes);
+        const cb = document.getElementById('show-notes-checkbox');
+        if (cb) cb.checked = settings.showNotes;
+    }
+    if (settings.showPosColor !== undefined) {
+        document.body.classList.toggle('hide-pos-color', !settings.showPosColor);
+        const cb = document.getElementById('show-pos-color-checkbox');
+        if (cb) cb.checked = settings.showPosColor;
+    }
+    if (settings.showUnderline !== undefined) {
+        document.body.classList.toggle('hide-underline', !settings.showUnderline);
+        const cb = document.getElementById('show-underline-checkbox');
+        if (cb) cb.checked = settings.showUnderline;
+    }
+    if (settings.showHighlight !== undefined) {
+        document.body.classList.toggle('hide-highlight', !settings.showHighlight);
+        const cb = document.getElementById('show-highlight-checkbox');
+        if (cb) cb.checked = settings.showHighlight;
+    }
     if (settings.speakerMaskMode !== undefined) {
         window.isSpeakerMaskMode = settings.speakerMaskMode;
         const cb = document.getElementById('speaker-mask-mode-checkbox');
@@ -1449,7 +1489,7 @@ async function _applyJson3DirectPath(rawJson3, lang, cues) {
     }
 
     if (lang === 'ja') {
-        try { await annotateVocab(lines); } catch (e) { console.warn('[Player] annotateVocab failed:', e.message); }
+        try { await annotateVocab(lines, _deps.dictManager); } catch (e) { console.warn('[Player] annotateVocab failed:', e.message); }
     }
 
     const subtitlesData = convertLinesToSubtitlesData(lines);

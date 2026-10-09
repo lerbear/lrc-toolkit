@@ -19,7 +19,7 @@ import { findCompanionVideoTab } from './sidepanel-tab-migration.js';
 import { setStatus, dictManager } from './sidepanel-chrome-bridge.js';
 import { translateAllSubtitles, translationSettings } from './sidepanel-translate.js';
 import { initChapters, initDynamicTags, renderFiltersSidepanel, showPlayer } from '../app.js';
-import { state, OPTIONS_STORAGE_KEY, LANG_FLAGS, MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, subtitlesContainer, SKIP_POS_JA, SKIP_WORDS_JA } from './sidepanel-shared.js';
+import { state, OPTIONS_STORAGE_KEY, MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, subtitlesContainer, SKIP_POS_JA, SKIP_WORDS_JA } from './sidepanel-shared.js';
 import { processSubtitles, processXmlSubtitles, processBilibiliSubtitles } from './subtitle-format-parser.js';
 import { _initAfterDataLoaded } from './subtitle-init.js';
 
@@ -437,133 +437,9 @@ export async function fetchBilibiliSubtitleTracksFromApi(tabId, trackData) {
 }
 
 
-export function _normalizeLang(code) {
-    const lower = (code || '').toLowerCase();
-    if (lower.startsWith('ja')) return 'ja';
-    if (lower.startsWith('zh') || lower.startsWith('yue')) return 'zh';
-    if (lower.startsWith('en')) return 'en';
-    if (lower.startsWith('ko')) return 'ko';
-    if (lower.startsWith('fr')) return 'fr';
-    if (lower.startsWith('de')) return 'de';
-    if (lower.startsWith('es')) return 'es';
-    if (lower.startsWith('ru')) return 'ru';
-    return 'other';
-}
+import { showTrackSelector } from './track-selector-ui.js';
 
-export function _isChineseLang(code, name) {
-    const lower = (code || '').toLowerCase();
-    if (lower.startsWith('zh') || lower.startsWith('yue') || lower.startsWith('ai-zh')) return true;
-    // B站 lan_doc (stored in name) may contain Chinese characters even if lan code is unusual
-    if (name && /中文|簡體|繁體|简体|繁体/.test(name)) return true;
-    return false;
-}
-
-export function _trackLabel(t) {
-    const norm = _normalizeLang(t.languageCode);
-    const flag = LANG_FLAGS[norm] || '📝';
-    const isAI = t.kind === 1 || (t.name && t.name.includes('AI')) || (t.name && t.name.includes('自动'));
-    const label = t.name || t.languageCode || 'Unknown';
-    const suffix = isAI ? ' (AI)' : '';
-    return `${flag} ${label}${suffix}`;
-}
-
-export function showTrackSelector(tracks, site) {
-    return new Promise((resolve) => {
-        // Sort: foreign languages first, Chinese last; within same group, preserve original order
-        const sorted = tracks.map((t, i) => ({ ...t, _origIndex: i }));
-        sorted.sort((a, b) => {
-            const aZh = _isChineseLang(a.languageCode, a.name);
-            const bZh = _isChineseLang(b.languageCode, b.name);
-            if (aZh !== bZh) return aZh ? 1 : -1;
-            return a._origIndex - b._origIndex;
-        });
-
-        // Default main: first non-Chinese, or first track
-        let defaultMain = 0;
-        for (let i = 0; i < sorted.length; i++) {
-            if (!_isChineseLang(sorted[i].languageCode, sorted[i].name)) { defaultMain = i; break; }
-        }
-
-        // Default translation: 'track:<idx>' for Chinese track, or 'none'
-        let defaultTransValue = 'none';
-        if (sorted.length > 1) {
-            if (!_isChineseLang(sorted[defaultMain].languageCode, sorted[defaultMain].name)) {
-                const zhIdx = sorted.findIndex(t => _isChineseLang(t.languageCode, t.name));
-                if (zhIdx >= 0) defaultTransValue = 'track:' + zhIdx;
-            } else {
-                const foreignIdx = sorted.findIndex(t => !_isChineseLang(t.languageCode, t.name));
-                if (foreignIdx >= 0) defaultTransValue = 'track:' + foreignIdx;
-            }
-        }
-
-        // Build modal with dropdown selects
-        const overlay = document.createElement('div');
-        overlay.id = 'track-selector-overlay';
-        overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;';
-
-        const isDark = document.body.classList.contains('dark-mode');
-        const bg = isDark ? '#1e1e2e' : '#fff';
-        const fg = isDark ? '#cdd6f4' : '#1e1e2e';
-        const border = isDark ? '#45475a' : '#e5e7eb';
-        const mutedFg = isDark ? '#a6adc8' : '#6b7280';
-        const accentBorder = '#4f86f7';
-        const selectBg = isDark ? '#313244' : '#f3f4f6';
-
-        const modal = document.createElement('div');
-        modal.style.cssText = `background:${bg};color:${fg};border-radius:12px;padding:20px;min-width:260px;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,0.3);`;
-
-        // Main track select
-        let html = `<div style="font-size:15px;font-weight:600;margin-bottom:14px;">选择字幕轨道</div>`;
-
-        html += `<div style="font-size:12px;font-weight:500;color:${mutedFg};margin-bottom:4px;">原文轨道</div>`;
-        html += `<select id="track-selector-main" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${selectBg};color:${fg};font-size:13px;cursor:pointer;margin-bottom:12px;appearance:auto;">`;
-        for (let i = 0; i < sorted.length; i++) {
-            html += `<option value="${i}"${i === defaultMain ? ' selected' : ''}>${_trackLabel(sorted[i])}</option>`;
-        }
-        html += `</select>`;
-
-        // Translation select: track options + special options (none, machine)
-        html += `<div style="font-size:12px;font-weight:500;color:${mutedFg};margin-bottom:4px;">翻译轨道</div>`;
-        html += `<select id="track-selector-trans" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid ${border};background:${selectBg};color:${fg};font-size:13px;cursor:pointer;margin-bottom:14px;appearance:auto;">`;
-        html += `<option value="none"${defaultTransValue === 'none' ? ' selected' : ''}>无</option>`;
-        html += `<option value="machine">机翻（Google / 微软）</option>`;
-        html += `<optgroup label="字幕轨道">`;
-        for (let i = 0; i < sorted.length; i++) {
-            const v = 'track:' + i;
-            html += `<option value="${v}"${defaultTransValue === v ? ' selected' : ''}>${_trackLabel(sorted[i])}</option>`;
-        }
-        html += `</optgroup>`;
-        html += `</select>`;
-
-        html += `<div style="display:flex;gap:8px;justify-content:flex-end;">`;
-        html += `<button id="track-selector-cancel" style="padding:6px 16px;border-radius:6px;border:1px solid ${border};background:transparent;color:${fg};font-size:13px;cursor:pointer;">取消</button>`;
-        html += `<button id="track-selector-ok" style="padding:6px 16px;border-radius:6px;border:none;background:${accentBorder};color:#fff;font-size:13px;cursor:pointer;font-weight:500;">加载</button>`;
-        html += `</div>`;
-
-        modal.innerHTML = html;
-        overlay.appendChild(modal);
-        document.body.appendChild(overlay);
-
-        modal.querySelector('#track-selector-ok').addEventListener('click', () => {
-            const mainIdx = parseInt(modal.querySelector('#track-selector-main').value);
-            const transVal = modal.querySelector('#track-selector-trans').value;
-            overlay.remove();
-
-            const result = { trackIndex: sorted[mainIdx]._origIndex };
-            if (transVal === 'machine') {
-                result.useMachineTranslation = true;
-            } else if (transVal.startsWith('track:')) {
-                result.translationTrackIndex = sorted[parseInt(transVal.split(':')[1])]._origIndex;
-            }
-            // else: 'none' → no translation
-            resolve(result);
-        });
-
-        const cancel = () => { overlay.remove(); resolve(null); };
-        modal.querySelector('#track-selector-cancel').addEventListener('click', cancel);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) cancel(); });
-    });
-}
+export { normalizeLang as _normalizeLang, isChineseLang as _isChineseLang, trackLabel as _trackLabel } from '../../modules/track-selector-logic.js';
 
 export async function loadWebSubtitles() {
     const btnLoadSubtitles = document.getElementById('btn-load-subtitles');

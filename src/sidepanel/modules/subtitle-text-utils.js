@@ -1,20 +1,10 @@
 // ============================================================
-// subtitle-text-utils.js - 纯工具函数（叶子节点，打破循环依赖）
+// subtitle-text-utils.js - re-export 共享层（过渡期兼容下划线别名）
 // ============================================================
 
-export function _kataToHira(str) {
-    return str.replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
-}
-
-export function _detectLangSimple(text) {
-    const sample = text.substring(0, 500);
-    const hiragana = (sample.match(/[\u3040-\u309F]/g) || []).length;
-    const katakana = (sample.match(/[\u30A0-\u30FF]/g) || []).length;
-    const kanji = (sample.match(/[\u4E00-\u9FFF]/g) || []).length;
-    const latinCount = (sample.match(/[a-zA-Z]/g) || []).length;
-    // 日文，有平假名或片假名（假名是日文独有标志）
-    if (hiragana + katakana > 0) return 'ja';
-    // 纯汉字（无假名）：中文
-    if (kanji > latinCount * 0.5) return 'zh';
-    return 'en';
-}
+export {
+    kataToHira,
+    detectLangSimple,
+    kataToHira as _kataToHira,
+    detectLangSimple as _detectLangSimple,
+} from '../../modules/subtitle-text-utils.js';

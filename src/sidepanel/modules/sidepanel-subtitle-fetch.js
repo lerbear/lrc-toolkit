@@ -15,8 +15,8 @@ export {
   segmentWithTokenizer,
   annotateVocab,
   convertLinesToSubtitlesData,
-  _tokenizeSubtitleLines
-} from './subtitle-segment-annotate.js';
+  tokenizeSubtitleLines as _tokenizeSubtitleLines
+} from '../../modules/subtitle-annotate-core.js';
 
 export {
   processSubtitles,

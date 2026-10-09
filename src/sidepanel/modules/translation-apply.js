@@ -19,7 +19,8 @@ import { ccActive, activateCC } from './sidepanel-cc-inject.js';
 import { showPlayer } from '../app.js';
 import { state, OPTIONS_STORAGE_KEY, LANG_FLAGS, subtitlesContainer, SKIP_POS_JA, SKIP_WORDS_JA } from './sidepanel-shared.js';
 import { processSubtitles, parseAss } from './subtitle-format-parser.js';
-import { annotateVocab, convertLinesToSubtitlesData } from './subtitle-segment-annotate.js';
+import { annotateVocab, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';
+import { dictManager } from './sidepanel-chrome-bridge.js';
 import { _initAfterDataLoaded } from './subtitle-init.js';
 import { _detectLangSimple, _kataToHira } from './subtitle-text-utils.js';
 
@@ -109,7 +110,7 @@ export async function _applyVerbatimLinesInSidepanel(verbatimLines, translation)
     }
 
     if (detectedLang === 'ja') {
-        await annotateVocab(segmentedLines);
+        await annotateVocab(segmentedLines, dictManager);
     }
 
     AppState.subtitlesData = convertLinesToSubtitlesData(segmentedLines);
@@ -351,7 +352,7 @@ export async function loadSubtitleFromLrcText(text, title, translationText) {
     }
 
     if (lang === 'ja') {
-        await annotateVocab(lines);
+        await annotateVocab(lines, dictManager);
     }
 
     AppState.subtitlesData = convertLinesToSubtitlesData(lines);

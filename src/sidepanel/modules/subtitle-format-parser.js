@@ -13,7 +13,8 @@ import { mediaEngine } from './sidepanel-media-engine.js';
 import { ccActive, activateCC } from './sidepanel-cc-inject.js';
 import { translateAllSubtitles, translationSettings } from './sidepanel-translate.js';
 import { state, OPTIONS_STORAGE_KEY, LANG_FLAGS, subtitlesContainer } from './sidepanel-shared.js';
-import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from './subtitle-segment-annotate.js';
+import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';
+import { dictManager } from './sidepanel-chrome-bridge.js';
 import { _initAfterDataLoaded } from './subtitle-init.js';
 
 export async function processSubtitles(jsonData, lang) {
@@ -79,7 +80,7 @@ export async function processSubtitles(jsonData, lang) {
     }
 
     if (lang === 'ja') {
-        await annotateVocab(lines);
+        await annotateVocab(lines, dictManager);
     }
 
     AppState.subtitlesData = convertLinesToSubtitlesData(lines);
@@ -174,7 +175,7 @@ export async function processXmlSubtitles(xmlText, lang) {
     }
 
     if (lang === 'ja') {
-        await annotateVocab(lines);
+        await annotateVocab(lines, dictManager);
     }
 
     AppState.subtitlesData = convertLinesToSubtitlesData(lines);
@@ -312,7 +313,7 @@ export async function processBilibiliSubtitles(jsonData, lang = 'auto') {
 
     // Annotate vocabulary for Japanese
     if (lang === 'ja') {
-        await annotateVocab(lines);
+        await annotateVocab(lines, dictManager);
     }
 
     console.log('[LRC Toolkit] Bilibili subtitles processed:', lines.length, 'lines, lang:', lang);

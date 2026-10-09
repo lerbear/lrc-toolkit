@@ -8,7 +8,8 @@ import { _renderSubtitleCards } from '../../player/modules/subtitle-render.js';
 import { showPlayer } from '../app.js';
 import { state, OPTIONS_STORAGE_KEY, MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, FILE_STORE_DB, FILE_STORE_OBJ } from './sidepanel-shared.js';
 import { processSubtitles, parseSrtOrVtt, parseLrc, parseAss } from './subtitle-format-parser.js';
-import { _tokenizeSubtitleLines, convertLinesToSubtitlesData } from './subtitle-segment-annotate.js';
+import { tokenizeSubtitleLines, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';
+import { dictManager } from './sidepanel-chrome-bridge.js';
 import { _initAfterDataLoaded } from './subtitle-init.js';
 
 export async function handleFileUpload(e) {
@@ -28,7 +29,7 @@ export async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            await _tokenizeSubtitleLines(lines);
+            await tokenizeSubtitleLines(lines, dictManager);
             AppState.subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();
@@ -39,7 +40,7 @@ export async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            await _tokenizeSubtitleLines(lines);
+            await tokenizeSubtitleLines(lines, dictManager);
             AppState.subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();
@@ -50,7 +51,7 @@ export async function handleFileUpload(e) {
                 alert('未找到字幕内容');
                 return;
             }
-            await _tokenizeSubtitleLines(lines);
+            await tokenizeSubtitleLines(lines, dictManager);
             AppState.subtitlesData = convertLinesToSubtitlesData(lines);
             _renderSubtitleCards();
             _initAfterDataLoaded();

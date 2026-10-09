@@ -5,7 +5,7 @@ import { translateAllSubtitles } from './player-translate.js';
 import { showTrackSelector } from '../../sidepanel/modules/caption-track-fetch.js';
 import { parseJson3, detectLanguage, segmentJapaneseSubtitles, segmentEnglishSubtitles, segmentSubtitlesUnified } from '../../modules/subtitle-processor.js';
 import { subtitleSegmenter } from '../../modules/subtitle-segmenter.js';
-import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../sidepanel/modules/subtitle-segment-annotate.js';
+import { segmentWithTokenizer, annotateVocab, convertLinesToSubtitlesData } from '../../modules/subtitle-annotate-core.js';
 
 let _deps = {};
 let _state = {};
@@ -1449,7 +1449,7 @@ async function _applyJson3DirectPath(rawJson3, lang, cues) {
     }
 
     if (lang === 'ja') {
-        try { await annotateVocab(lines); } catch (e) { console.warn('[Player] annotateVocab failed:', e.message); }
+        try { await annotateVocab(lines, _deps.dictManager); } catch (e) { console.warn('[Player] annotateVocab failed:', e.message); }
     }
 
     const subtitlesData = convertLinesToSubtitlesData(lines);

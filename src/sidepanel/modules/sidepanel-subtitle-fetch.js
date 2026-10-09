@@ -44,10 +44,13 @@ export {
   _normalizeLang,
   _isChineseLang,
   _trackLabel,
-  showTrackSelector,
   loadWebSubtitles,
   loadYouTubeSubtitles
 } from './caption-track-fetch.js';
+
+export {
+  showTrackSelector
+} from './track-selector-ui.js';
 
 export {
   _sidepanelMusicSource,
